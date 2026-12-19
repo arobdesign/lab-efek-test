@@ -101,6 +101,7 @@ button{font:inherit;color:inherit}
 <script>
 const API_KEY="";
 const CODE_URL="https://cdn.jsdelivr.net/gh/arobdesign/lab-efek-test@main/";
+const CODE_URL2="https://raw.githubusercontent.com/arobdesign/lab-efek-test/main/";
 const MODELS=['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3-flash-preview','gemini-2.5-flash'];
 (()=>{const q=s=>document.querySelector(s);const F={efek:q('#fEfek'),anim:q('#fAnim')},SRC={efek:'srcEfek',anim:'srcAnim'},loaded={};
 let LANG=(()=>{let l='';try{l=localStorage.getItem('gerak.ui')||''}catch(e){}if(!l){const n=navigator.language||'';l=/^ar/i.test(n)?'ar':/^en/i.test(n)?'en':'id'}return['id','en','ar'].includes(l)?l:'id'})();
@@ -110,7 +111,7 @@ function setLang(l,from){if(!['id','en','ar'].includes(l))return;LANG=l;try{loca
 const T={id:{load:'Memuat aplikasi…',nourl:'CODE_URL masih kosong. Isi dengan link folder kode aplikasi.',net:'Kode aplikasi gagal diambil. Cek koneksi internet atau link CODE_URL.',old:'Browser ini terlalu lama. Coba Chrome atau Safari terbaru.'},en:{load:'Loading app…',nourl:'CODE_URL is empty. Fill it with the app code folder link.',net:'Could not load the app code. Check your connection or the CODE_URL link.',old:'This browser is too old. Try the latest Chrome or Safari.'},ar:{load:'جارٍ تحميل التطبيق…',nourl:'CODE_URL فارغ. ضع فيه رابط مجلد كود التطبيق.',net:'تعذّر تحميل كود التطبيق. تحقّق من الاتصال أو من رابط CODE_URL.',old:'هذا المتصفح قديم جدًا. جرّب أحدث Chrome أو Safari.'}};
 function say(k,err){const m=q('#loadMsg');m.textContent=T[LANG][k];m.classList.toggle('err',!!err);m.hidden=false}
 async function load(k){if(loaded[k])return true;if(!CODE_URL){say('nourl',true);return false}
- say('load');try{const r=await fetch(CODE_URL.replace(/\/?$/,'/')+(k==='efek'?'efek.html':'anim.html'),{cache:'no-cache'});if(!r.ok)throw new Error(r.status);const txt=await r.text();if(!/<.html>\s*$/i.test(txt.trim()))throw new Error('cut');
+ say('load');try{let txt='',err=null;for(const base of [CODE_URL,CODE_URL2]){if(!base)continue;try{const r=await fetch(base.replace(/\/?$/,'/')+(k==='efek'?'efek.html':'anim.html'),{cache:'no-cache'});if(!r.ok)throw new Error(r.status);txt=await r.text();if(!/<.html>\s*$/i.test(txt.trim()))throw new Error('cut');err=null;break}catch(e){err=e;console.log(base,e)}}if(err)throw err;
   F[k].addEventListener('load',()=>{F[k].contentWindow.postMessage({type:'fx-lang',l:LANG},'*')},{once:true});F[k].srcdoc=txt;loaded[k]=true;q('#loadMsg').hidden=true;return true}catch(e){console.log(e);say('net',true);return false}}
 async function mode(m){if(m==='menu'){q('#home').hidden=false;q('#homeLang').hidden=false;return}if(!F[m])return;q('#home').hidden=true;q('#homeLang').hidden=true;const ok=await load(m);if(!ok){q('#home').hidden=false;q('#homeLang').hidden=false;return}for(const k in F)F[k].hidden=k!==m}
 q('#pickEfek').onclick=()=>mode('efek');q('#pickAnim').onclick=()=>mode('anim');q('#homeLang').onchange=e=>setLang(e.target.value);
@@ -129,7 +130,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!q('#home').hidden&&(loaded.
 homeLang();
 })();
 
-(()=>{const base=typeof CODE_URL==='string'?CODE_URL:'';document.querySelectorAll('#home img[data-src]').forEach(im=>{fetch(base.replace(/\/?$/,'/')+im.dataset.src).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>{im.onload=()=>im.classList.add('on');im.src=URL.createObjectURL(b)}).catch(()=>{})})})();
+(()=>{const base=typeof CODE_URL==='string'?CODE_URL:'';document.querySelectorAll('#home img[data-src]').forEach(im=>{fetch(base.replace(/\/?$/,'/')+im.dataset.src).then(r=>{if(!r.ok)throw 0;return r}).catch(()=>fetch('https://raw.githubusercontent.com/arobdesign/lab-efek-test/main/'+im.dataset.src)).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>{im.onload=()=>im.classList.add('on');im.src=URL.createObjectURL(b)}).catch(()=>{})})})();
 </script>
 </body>
 </html>
