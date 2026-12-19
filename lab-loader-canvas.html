@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab efek premium</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Cairo:wght@500;600;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0a0a0c;--p1:#121216;--p2:#18181e;--p3:#202028;--line:#26262f;--ink:#f2f2f5;--mute:#9a9aa8;--ac:#5b4ef5;--ac2:#7c70ff;--ar:720/1280;--arn:.5625;--thmin:96px}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0a0a0c;color:#f2f2f5;font:14px/1.45 Inter,Cairo,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit}
+.frame{position:fixed;inset:0;border:0;width:100%;height:100%;display:block;background:#0a0a0c}.frame[hidden]{display:none}
+#homeLang{position:fixed;top:14px;inset-inline-end:16px;z-index:70;min-height:38px;border-radius:12px;border:1px solid #26262f;background:#18181e;color:#f2f2f5;padding:0 10px}
+#homeLang[hidden]{display:none}
+#loadMsg{position:fixed;inset:auto 0 24px 0;margin:auto;width:max-content;max-width:90vw;z-index:80;background:#18181e;border:1px solid #33334a;border-radius:12px;padding:10px 16px;color:#f2f2f5}
+#loadMsg[hidden]{display:none}#loadMsg.err{border-color:#ff5a3c;color:#ffd0c4}
+
+#home{position:fixed;inset:0;z-index:50;background:#0b0b0c;overflow:auto;padding:0 24px 40px}
+#home[hidden]{display:none}
+.hw{width:min(1080px,100%);margin:0 auto}
+.hbar{display:flex;align-items:center;justify-content:space-between;gap:16px;height:64px;border-bottom:1px solid #1d1d20;margin-bottom:clamp(28px,6vh,64px)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px;letter-spacing:-.01em;color:#ededee}
+.brand i{width:22px;height:22px;border-radius:6px;background:#ededee;position:relative;flex:none}
+.brand i::after{content:'';position:absolute;inset:6px 5px 6px 8px;background:#0b0b0c;clip-path:polygon(0 0,100% 50%,0 100%)}
+[dir=rtl] .brand i::after{transform:scaleX(-1)}
+.brand small{font-weight:500;color:#77777f;font-size:13px;padding-inline-start:10px;border-inline-start:1px solid #2a2a2e}
+.hintro{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px 48px;align-items:end;margin-bottom:32px}
+.hw h1{font-size:clamp(28px,3.6vw,44px);line-height:1.08;letter-spacing:-.025em;margin:0;font-weight:600;color:#f4f4f5;max-width:16ch}
+.hw .sub{color:#8d8d96;font-size:15px;line-height:1.55;margin:0;max-width:44ch;justify-self:end}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.choice{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;border-radius:14px;background:#111113;border:1px solid #222226;overflow:hidden;transition:border-color .2s,background .2s}
+.choice:hover{border-color:#3a3a40;background:#131316}
+.choice:focus-visible{outline:2px solid #ededee;outline-offset:3px}
+.cv{position:relative;aspect-ratio:16/9;background:#0e0e10;border-bottom:1px solid #1d1d20;display:flex;align-items:center;justify-content:center;gap:12px;overflow:hidden}
+.cv .fr{display:block;height:84%;aspect-ratio:9/16;border-radius:8px;background:#19191c;box-shadow:0 0 0 1px #ffffff12;overflow:hidden;transition:transform .35s cubic-bezier(.2,.7,.2,1)}
+.cv .fr img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s}
+.cv .fr img.on{opacity:1}
+.cv .fr:nth-child(2){height:92%}
+.choice:hover .fr:nth-child(1){transform:translateX(-4px)}.choice:hover .fr:nth-child(3){transform:translateX(4px)}
+.cb{padding:22px 24px 24px;display:flex;flex-direction:column;gap:10px;flex:1}
+.cb .lbl{font-size:12.5px;font-weight:500;color:#77777f;display:flex;gap:10px}
+.cb .lbl b{font-weight:600;color:#a9a9b1;font-variant-numeric:tabular-nums}
+.cb h2{margin:0;font-size:21px;font-weight:600;letter-spacing:-.015em;color:#f4f4f5}
+.cb p{margin:0;color:#8d8d96;font-size:14.5px;line-height:1.55;max-width:46ch}
+.specs{display:grid;grid-template-columns:repeat(3,1fr);margin:10px 0 4px;border-top:1px solid #1f1f23;border-bottom:1px solid #1f1f23}
+.specs span{display:flex;flex-direction:column;gap:2px;padding:12px 0 12px 14px;border-inline-start:1px solid #1f1f23;font-size:12.5px;color:#77777f}
+.specs span:first-child{border-inline-start:0;padding-inline-start:0}
+[dir=rtl] .specs span{padding:12px 14px 12px 0}[dir=rtl] .specs span:first-child{padding-inline-start:0;padding-inline-end:0}
+.specs b{font-size:17px;font-weight:600;color:#ededee;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.cta{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:10px;min-height:40px;padding:0 16px;border-radius:10px;background:#ededee;color:#0b0b0c;font-weight:600;font-size:14px;transition:background .2s}
+.cta svg{width:14px;height:14px;transition:transform .2s}
+[dir=rtl] .cta svg{transform:scaleX(-1)}
+.choice:hover .cta{background:#fff}.choice:hover .cta svg{transform:translateX(3px)}
+[dir=rtl] .choice:hover .cta svg{transform:scaleX(-1) translateX(3px)}
+.hnote{color:#606068;font-size:13px;margin:20px 2px 0}
+#homeLang{top:13px;inset-inline-end:max(24px,calc((100vw - 1080px)/2));min-height:36px;border-radius:9px;border:1px solid #2a2a2e;background:#111113;color:#ededee;font-size:13px}
+@media (max-width:820px){.hintro{grid-template-columns:1fr}.hw .sub{justify-self:start}.choices{grid-template-columns:1fr}}
+@media (max-width:480px){#home{padding:0 16px 32px}.brand small{display:none}.cb{padding:18px}.cv{gap:8px}}
+
+</style>
+</head>
+<body>
+<div id="home" role="dialog" aria-modal="true" aria-labelledby="hh">
+ <div class="hw">
+  <div class="hbar"><span class="brand"><i aria-hidden="true"></i><span>Lab Efek</span><small>Studio video</small></span></div>
+  <div class="hintro">
+   <h1 id="hh">Mau bikin video apa hari ini?</h1>
+   <p class="sub">Pilih cara mulai. Kamu bisa pindah kapan aja lewat tombol menu di bar atas.</p>
+  </div>
+  <div class="choices">
+   <button class="choice" id="pickEfek">
+    <span class="cv" aria-hidden="true"><span class="fr"><img alt="" data-src="home/e1.webp"></span><span class="fr"><img alt="" data-src="home/e2.webp"></span><span class="fr"><img alt="" data-src="home/e3.webp"></span></span>
+    <span class="cb">
+     <span class="lbl"><b>01</b><span>Udah punya video</span></span>
+     <h2>Efek di video kamu</h2>
+     <p>Upload video kamu lagi ngomong. Efek, teks, dan transisi ditempel otomatis dan ngikutin gerak badan kamu.</p>
+     <span class="specs"><span><b>21</b>template</span><span><b>90+</b>efek &amp; transisi</span><span><b>9:16</b>atau 16:9</span></span>
+     <span class="cta"><span>Upload video</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
+    </span>
+   </button>
+   <button class="choice" id="pickAnim">
+    <span class="cv" aria-hidden="true"><span class="fr"><img alt="" data-src="home/a1.webp"></span><span class="fr"><img alt="" data-src="home/a2.webp"></span><span class="fr"><img alt="" data-src="home/a3.webp"></span></span>
+    <span class="cb">
+     <span class="lbl"><b>02</b><span>Belum punya video</span></span>
+     <h2>Animasi dari ide</h2>
+     <p>Tulis satu ide. Jadi video animasi lengkap dengan naskah, suara narator, dan musik.</p>
+     <span class="specs"><span><b>79</b>gaya animasi</span><span><b>3</b>bahasa</span><span><b>MP4</b>siap upload</span></span>
+     <span class="cta"><span>Pilih gaya</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
+    </span>
+   </button>
+  </div>
+  <p class="hnote">Contoh di atas dibuat langsung pakai aplikasi ini.</p>
+ </div>
+</div>
+
+<select id="homeLang" aria-label="Bahasa tampilan"><option value="id">Bahasa Indonesia</option><option value="en">English</option><option value="ar">العربية</option></select>
+<iframe class="frame" id="fEfek" title="Efek di video" allow="fullscreen; autoplay" hidden></iframe>
+<iframe class="frame" id="fAnim" title="Animasi dari ide" allow="fullscreen; autoplay" hidden></iframe>
+<p id="loadMsg" role="status" hidden></p>
+<script>
+const API_KEY="";
+const CODE_URL="https://cdn.jsdelivr.net/gh/arobdesign/lab-efek-test@main/";
+const MODELS=['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3-flash-preview','gemini-2.5-flash'];
+(()=>{const q=s=>document.querySelector(s);const F={efek:q('#fEfek'),anim:q('#fAnim')},SRC={efek:'srcEfek',anim:'srcAnim'},loaded={};
+let LANG=(()=>{let l='';try{l=localStorage.getItem('gerak.ui')||''}catch(e){}if(!l){const n=navigator.language||'';l=/^ar/i.test(n)?'ar':/^en/i.test(n)?'en':'id'}return['id','en','ar'].includes(l)?l:'id'})();
+const HD={"en": {"Mau bikin video apa hari ini?": "What video are you making today?", "Udah punya video": "I have a video", "Efek di video kamu": "Effects on your video", "Belum punya video": "No video yet", "Animasi dari ide": "Animation from an idea", "Efek di video": "Video effects", "Efek": "Effects", "Lab Efek": "Lab Efek", "Studio video": "Video studio", "Pilih cara mulai. Kamu bisa pindah kapan aja lewat tombol menu di bar atas.": "Pick how to start. You can switch anytime from the menu button in the top bar.", "Upload video kamu lagi ngomong. Efek, teks, dan transisi ditempel otomatis dan ngikutin gerak badan kamu.": "Upload a video of you talking. Effects, text and transitions are added automatically and follow your movement.", "template": "templates", "efek & transisi": "effects & transitions", "atau 16:9": "or 16:9", "Upload video": "Upload video", "Tulis satu ide. Jadi video animasi lengkap dengan naskah, suara narator, dan musik.": "Write one idea. Get a full animated video with script, narration and music.", "gaya animasi": "animation styles", "bahasa": "languages", "siap upload": "ready to post", "Pilih gaya": "Choose a style", "Contoh di atas dibuat langsung pakai aplikasi ini.": "The examples above were made with this app."}, "ar": {"Mau bikin video apa hari ini?": "ما الفيديو الذي ستصنعه اليوم؟", "Udah punya video": "لدي فيديو", "Efek di video kamu": "مؤثرات على الفيديو الخاص بك", "Belum punya video": "ليس لدي فيديو", "Animasi dari ide": "رسوم متحركة من فكرة", "Efek di video": "مؤثرات الفيديو", "Efek": "المؤثرات", "Lab Efek": "مختبر المؤثرات", "Studio video": "استوديو الفيديو", "Pilih cara mulai. Kamu bisa pindah kapan aja lewat tombol menu di bar atas.": "اختر طريقة البدء. يمكنك التبديل في أي وقت من زر القائمة في الشريط العلوي.", "Upload video kamu lagi ngomong. Efek, teks, dan transisi ditempel otomatis dan ngikutin gerak badan kamu.": "ارفع فيديو لك وأنت تتحدث. تُضاف المؤثرات والنصوص والانتقالات تلقائيًا وتتبع حركتك.", "template": "قالبًا", "efek & transisi": "مؤثر وانتقال", "atau 16:9": "أو 16:9", "Upload video": "ارفع فيديو", "Tulis satu ide. Jadi video animasi lengkap dengan naskah, suara narator, dan musik.": "اكتب فكرة واحدة. واحصل على فيديو متحرك كامل بالنص والتعليق الصوتي والموسيقى.", "gaya animasi": "نمط رسوم", "bahasa": "لغات", "siap upload": "جاهز للنشر", "Pilih gaya": "اختر نمطًا", "Contoh di atas dibuat langsung pakai aplikasi ini.": "الأمثلة أعلاه مصنوعة بهذا التطبيق."}};const HN=[];{const w=document.createTreeWalker(q('#home'),NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const t=n.nodeValue.trim();if(t&&HD.en[t]!==undefined)HN.push([n,n.nodeValue,t])}}
+function homeLang(){HN.forEach(([n,raw,t])=>{n.nodeValue=raw.replace(t,LANG==='id'?t:(HD[LANG][t]||t))});document.documentElement.lang=LANG;document.documentElement.dir=LANG==='ar'?'rtl':'ltr';q('#homeLang').value=LANG}
+function setLang(l,from){if(!['id','en','ar'].includes(l))return;LANG=l;try{localStorage.setItem('gerak.ui',l)}catch(e){}homeLang();for(const k in F)if(k!==from&&loaded[k]&&F[k].contentWindow)F[k].contentWindow.postMessage({type:'fx-lang',l},'*')}
+const T={id:{load:'Memuat aplikasi…',nourl:'CODE_URL masih kosong. Isi dengan link folder kode aplikasi.',net:'Kode aplikasi gagal diambil. Cek koneksi internet atau link CODE_URL.',old:'Browser ini terlalu lama. Coba Chrome atau Safari terbaru.'},en:{load:'Loading app…',nourl:'CODE_URL is empty. Fill it with the app code folder link.',net:'Could not load the app code. Check your connection or the CODE_URL link.',old:'This browser is too old. Try the latest Chrome or Safari.'},ar:{load:'جارٍ تحميل التطبيق…',nourl:'CODE_URL فارغ. ضع فيه رابط مجلد كود التطبيق.',net:'تعذّر تحميل كود التطبيق. تحقّق من الاتصال أو من رابط CODE_URL.',old:'هذا المتصفح قديم جدًا. جرّب أحدث Chrome أو Safari.'}};
+function say(k,err){const m=q('#loadMsg');m.textContent=T[LANG][k];m.classList.toggle('err',!!err);m.hidden=false}
+async function load(k){if(loaded[k])return true;if(!CODE_URL){say('nourl',true);return false}
+ say('load');try{const r=await fetch(CODE_URL.replace(/\/?$/,'/')+(k==='efek'?'efek.html':'anim.html'),{cache:'no-cache'});if(!r.ok)throw new Error(r.status);const txt=await r.text();if(!/<.html>\s*$/i.test(txt.trim()))throw new Error('cut');
+  F[k].addEventListener('load',()=>{F[k].contentWindow.postMessage({type:'fx-lang',l:LANG},'*')},{once:true});F[k].srcdoc=txt;loaded[k]=true;q('#loadMsg').hidden=true;return true}catch(e){console.log(e);say('net',true);return false}}
+async function mode(m){if(m==='menu'){q('#home').hidden=false;q('#homeLang').hidden=false;return}if(!F[m])return;q('#home').hidden=true;q('#homeLang').hidden=true;const ok=await load(m);if(!ok){q('#home').hidden=false;q('#homeLang').hidden=false;return}for(const k in F)F[k].hidden=k!==m}
+q('#pickEfek').onclick=()=>mode('efek');q('#pickAnim').onclick=()=>mode('anim');q('#homeLang').onchange=e=>setLang(e.target.value);
+function srcOf(w){for(const k in F)if(F[k].contentWindow===w)return k;return null}
+function b64(buf){const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
+async function gem(body){let last=new Error('Gemini tidak menjawab');for(const m of MODELS){for(let a=0;a<3;a++){let r;try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+API_KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch(e){last=e;await new Promise(z=>setTimeout(z,1200*(a+1)));continue}
+ if(r.ok)return r.json();const tx=await r.text();last=new Error(m+' ('+r.status+'): '+tx.slice(0,160));if(r.status===429||r.status>=500){await new Promise(z=>setTimeout(z,1600*2**a));continue}break}}throw last}
+addEventListener('message',async e=>{const k=srcOf(e.source);if(!k)return;const d=e.data||{};
+ if(d.type==='fx-mode')mode(d.mode);
+ else if(d.type==='fx-lang')setLang(d.l,k);
+ else if(d.type==='fx-save'&&d.data){const a=document.createElement('a');a.href=URL.createObjectURL(d.data);a.download=d.filename||'video.mp4';document.body.appendChild(a);a.click();a.remove()}
+ else if(d.type==='gk-fetch'){try{const r=await fetch(d.url,d.opts);e.source.postMessage({type:'gk-fetch-res',id:d.id,status:r.status,text:await r.text()},'*')}catch(err){e.source.postMessage({type:'gk-fetch-res',id:d.id,error:String(err&&err.message||err)},'*')}}
+ else if(d.type==='fx-asr'){try{const j=await gem({contents:[{role:'user',parts:[{inlineData:{mimeType:'audio/wav',data:b64(d.wav)}},{text:d.prompt||''}]}],generationConfig:{responseMimeType:'application/json',responseSchema:d.schema,temperature:.3}});
+  const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').replace(/```json|```/g,'').trim();e.source.postMessage({type:'fx-asr-res',id:d.id,data:JSON.parse(t)},'*')}catch(err){e.source.postMessage({type:'fx-asr-res',id:d.id,error:String(err&&err.message||err)},'*')}}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!q('#home').hidden&&(loaded.efek||loaded.anim))mode(loaded.anim&&!F.anim.hidden?'anim':'efek')});
+homeLang();
+})();
+
+(()=>{const base=typeof CODE_URL==='string'?CODE_URL:'';document.querySelectorAll('#home img[data-src]').forEach(im=>{fetch(base.replace(/\/?$/,'/')+im.dataset.src).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>{im.onload=()=>im.classList.add('on');im.src=URL.createObjectURL(b)}).catch(()=>{})})})();
+</script>
+</body>
+</html>
