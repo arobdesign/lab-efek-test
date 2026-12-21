@@ -17,17 +17,27 @@ html,body{margin:0;height:100%;background:#0f0d0b;color:#f3ead8;font:15px/1.5 sy
 <script>
 // Loader kecil untuk Gemini Canvas. Aplikasi lengkapnya diambil dari GitHub lewat jsDelivr.
 const API_KEY = "";
-const CODE_URLS = [
-  "https://cdn.jsdelivr.net/gh/arobdesign/lab-efek-test@main/studio-arab/studio.html",
-  "https://raw.githubusercontent.com/arobdesign/lab-efek-test/main/studio-arab/studio.html"
-];
+const REPO = "arobdesign/lab-efek-test", FILE = "studio-arab/studio.html";
+
+// Selalu ambil versi terbaru: tanya GitHub commit terakhir, lalu ambil file di commit itu
+// (jsDelivr per-commit tidak pernah basi). Kalau gagal, pakai raw GitHub dengan cache-buster.
+async function codeUrls() {
+  const urls = [];
+  try {
+    const r = await fetch("https://api.github.com/repos/" + REPO + "/commits/main", { cache: "no-store" });
+    if (r.ok) { const sha = (await r.json()).sha; if (sha) urls.push("https://cdn.jsdelivr.net/gh/" + REPO + "@" + sha + "/" + FILE, "https://raw.githubusercontent.com/" + REPO + "/" + sha + "/" + FILE); }
+  } catch (e) { console.log("github api", e); }
+  urls.push("https://raw.githubusercontent.com/" + REPO + "/main/" + FILE + "?t=" + Date.now());
+  urls.push("https://cdn.jsdelivr.net/gh/" + REPO + "@main/" + FILE);
+  return urls;
+}
 const app = document.getElementById("app");
 const msg = document.getElementById("msg");
 
 async function loadApp() {
-  for (const url of CODE_URLS) {
+  for (const url of await codeUrls()) {
     try {
-      const r = await fetch(url, { cache: "no-cache" });
+      const r = await fetch(url, { cache: "no-store" });
       if (!r.ok) throw new Error(r.status);
       const html = await r.text();
       if (!/<\/html>\s*$/i.test(html.trim())) throw new Error("file terpotong");
