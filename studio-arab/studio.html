@@ -3818,7 +3818,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         vox(1.7, 0.06, 0.8, "#8a5530", 2.4, 0.83, -2.6);
         vox(0.3, 0.06, 0.4, "#ffffff", 2.2, 0.88, -2.6);
         vox(0.12, 0.2, 0.12, "#e8586a", 2.8, 0.95, -2.6);
-        for (const [x, z] of [[-3, -0.4], [-3, 1], [3.4, -0.4], [3.4, 1]]) {
+        for (const [x, z] of [[-3.4, -2.2], [-3.4, -1], [3.6, -1.2], [3.6, -0.1]]) {
           vox(0.9, 0.06, 0.6, "#c8945a", x, 0.72, z);
           for (const [dx, dz] of [[-0.38, -0.25], [0.38, -0.25], [-0.38, 0.25], [0.38, 0.25]]) vox(0.06, 0.7, 0.06, "#5a5a62", x + dx, 0.35, z + dz);
           vox(0.5, 0.06, 0.45, "#3a8ad8", x, 0.42, z + 0.6);
@@ -3879,6 +3879,481 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     b_sekolah: () => {
       for (const z of [-2.2, 0.2]) shaft(-4.1, 2.9, z, 1.3, 5.5, 0.65, Math.PI / 2, "#fff6dc", 0.15);
       motes(-1, 1.8, -1, 6, 3, 3, 50, "#fff6dc", 0.03);
+    }
+  });
+  var bCar = (x, z, c, ry = 0) => {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = ry;
+    G.add(g);
+    const prev = G;
+    G = g;
+    vox(2, 0.5, 0.95, c, 0, 0.45, 0);
+    vox(1.1, 0.42, 0.88, c, -0.1, 0.9, 0);
+    box(1, 0.34, 0.9, glowM("#9ad0f0", "#3a7ab0", 0.25), -0.1, 0.9, 0, false);
+    for (const [wx, wz] of [[-0.62, -0.45], [0.62, -0.45], [-0.62, 0.45], [0.62, 0.45]]) vox(0.38, 0.38, 0.14, "#1e1e24", wx, 0.2, wz);
+    box(0.06, 0.14, 0.24, glowM("#fff6d0", "#fff0b0", 1.5), 1, 0.5, 0.28);
+    box(0.06, 0.14, 0.24, glowM("#fff6d0", "#fff0b0", 1.5), 1, 0.5, -0.28);
+    G = prev;
+    return g;
+  };
+  var bShop = (x, z, w, c, sign, sbg) => {
+    vox(w, 3.2, 2.2, c, x, 1.6, z - 1.1);
+    box(w - 0.6, 1.6, 0.08, glowM("#bfe3ff", "#4a8ac0", 0.3), x, 1.1, z + 0.01, false);
+    plane(w - 0.4, 0.55, new THREE.MeshBasicMaterial({ map: signTex(sign, sbg, "#ffffff") }), x, 2.55, z + 0.04);
+  };
+  var bDhow = (x, z, s = 1) => {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.scale.setScalar(s);
+    G.add(g);
+    const prev = G;
+    G = g;
+    for (let i = 0; i < 5; i++) vox(3.4 - i * 0.5, 0.25, 1.2 - i * 0.12, "#8a5530", -0.15 * i, 0.35 - i * 0.12 + 0.5, 0);
+    vox(0.12, 3, 0.12, "#6a3e22", 0, 2.1, 0);
+    const sail = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.2, 1.8), bm("#f6efe0", 0.9));
+    sail.position.set(0.1, 2.3, 0);
+    sail.rotation.x = 0.15;
+    sail.rotation.y = Math.PI / 2;
+    g.add(sail);
+    G = prev;
+    const z0 = z, seed = x;
+    anim((t2) => {
+      g.position.y = Math.sin(t2 * 1.2 + seed) * 0.06 - 0.15;
+      g.rotation.z = Math.sin(t2 * 0.9 + seed) * 0.03;
+      g.position.z = z0;
+    });
+  };
+  var bGoal = (x, z, ry) => {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = ry;
+    G.add(g);
+    const prev = G;
+    G = g;
+    for (const dx of [-1.6, 1.6]) vox(0.12, 1.6, 0.12, "#ffffff", dx, 0.8, 0);
+    vox(3.32, 0.12, 0.12, "#ffffff", 0, 1.6, 0);
+    box(3.2, 1.5, 0.04, std("#ffffff", 0.9, 0, { transparent: true, opacity: 0.35 }), 0, 0.8, -0.5, false);
+    G = prev;
+  };
+  ENVS.push(
+    {
+      id: "b_masjid",
+      style: "block",
+      name: { id: "Masjid blok", ar: "\u0645\u0633\u062C\u062F \u0627\u0644\u0628\u0644\u0648\u0643\u0627\u062A", en: "Block mosque" },
+      enter: 2.6,
+      tags: "mosque, prayer, Friday, Ramadan, imam, Quran, Eid, good deeds",
+      mood: { bg: "#f6efe4", hemi: ["#fff8ec", "#c8b090", 1.35], sun: ["#fff0d0", 2.2, [3, 7, 4]], exposure: 1.05 },
+      spots: [{ x: 0.65, y: 0, z: 0 }, { x: -0.7, y: 0, z: -0.1 }, { x: -1.6, y: 0, z: -1.6 }, { x: 1.6, y: 0, z: -1.7 }],
+      build: () => {
+        floor(14, 14, std("#ffffff", 0.95, 0, { map: tex(256, 256, (g) => {
+          for (let r = 0; r < 4; r++) {
+            g.fillStyle = r % 2 ? "#1f6a4a" : "#247a54";
+            g.fillRect(0, r * 64, 256, 64);
+            g.fillStyle = "#e0b04a";
+            for (let i = 0; i < 4; i++) {
+              g.beginPath();
+              g.moveTo(i * 64 + 32, r * 64 + 8);
+              g.lineTo(i * 64 + 52, r * 64 + 30);
+              g.lineTo(i * 64 + 52, r * 64 + 60);
+              g.lineTo(i * 64 + 12, r * 64 + 60);
+              g.lineTo(i * 64 + 12, r * 64 + 30);
+              g.closePath();
+              g.fill();
+              g.fillStyle = r % 2 ? "#1f6a4a" : "#247a54";
+              g.fillRect(i * 64 + 20, r * 64 + 34, 24, 22);
+              g.fillStyle = "#e0b04a";
+            }
+          }
+        }, [4, 4]) }));
+        bwall(14, 6, "#f6f1e6", 0, -3.6, 0, [6, 3]);
+        bwall(10, 6, "#f6f1e6", -4.2, 1, Math.PI / 2, [4, 3]);
+        bwall(10, 6, "#f6f1e6", 4.2, 1, -Math.PI / 2, [4, 3]);
+        for (let i = 0; i < 4; i++) vox(2.2 - i * 0.35, 3.4 - i * 0.25, 0.1, ["#d9a43a", "#1f5a8a", "#2a6a9a", "#f6e6c0"][i], 0, (3.4 - i * 0.25) / 2, -3.55 + i * 0.02);
+        plane(1.8, 0.5, new THREE.MeshBasicMaterial({ map: signTex("\u0627\u0644\u0644\u0647 \u0623\u0643\u0628\u0631", "#1f5a3a", "#f2d27a") }), 0, 4.1, -3.5);
+        vox(0.9, 0.2, 0.7, "#8a5530", 2, 0.1, -3);
+        for (let i = 0; i < 3; i++) vox(0.8, 0.2, 0.25, "#8a5530", 2, 0.3 + i * 0.25, -3.25 + i * 0);
+        for (const x of [-3.3, -1.9, 1.9, 3.3]) {
+          vox(0.5, 5.2, 0.5, "#efe6d2", x, 2.6, -2.4);
+          vox(0.7, 0.2, 0.7, "#d9a43a", x, 5.2, -2.4);
+        }
+        for (const sx of [-2.6, 2.6]) {
+          vox(1.2, 2, 0.08, "#d9a43a", sx, 3.2, -3.55);
+          box(1, 1.8, 0.09, glowM("#9ad0f0", "#5a9ad0", 0.5), sx, 3.2, -3.54, false);
+        }
+        for (let i = 0; i < 8; i++) {
+          const a = i / 8 * Math.PI * 2;
+          vox(0.04, 1, 0.04, "#3a2a1e", Math.cos(a) * 1, 5.3, -1.4 + Math.sin(a) * 1);
+          box(0.22, 0.28, 0.22, glowM("#ffd890", "#ffc870", 1.4), Math.cos(a) * 1, 4.7, -1.4 + Math.sin(a) * 1);
+        }
+        light("#ffd890", 4, 8, 0, 4.5, -1.4);
+        for (const x of [-3.4, 3.4]) {
+          vox(0.6, 1, 0.4, "#8a5530", x, 0.5, -3.3);
+          for (let k = 0; k < 4; k++) vox(0.12, 0.3, 0.22, ["#b8323c", "#1f5a8a", "#2f8f6a", "#d9a43a"][k], x - 0.2 + k * 0.13, 1.15, -3.3);
+        }
+      }
+    },
+    {
+      id: "b_kafe",
+      style: "block",
+      name: { id: "Kafe karak blok", ar: "\u0643\u0648\u0641\u064A \u0627\u0644\u0628\u0644\u0648\u0643\u0627\u062A", en: "Block karak caf\xE9" },
+      enter: 2.4,
+      tags: "caf\xE9, karak tea, coffee shop, friends hanging out, ordering, barista, chatting, dessert",
+      mood: { bg: "#3a2a24", hemi: ["#ffe8cc", "#6a4a30", 1.2], sun: ["#ffd8a0", 1.8, [3, 6, 4]], exposure: 1.1 },
+      spots: [{ x: 0.6, y: 0, z: 0 }, { x: -0.7, y: 0, z: -0.1 }, { x: 1.6, y: 0, z: -1.9 }, { x: -1.7, y: 0.15, z: -1, sit: true }],
+      build: () => {
+        floor(14, 14, std("#ffffff", 0.8, 0, { map: plankTex("#8a5a3a", [5, 5]) }));
+        bwall(14, 5, "#6a3e2a", 0, -3.6, 0, [6, 2.5]);
+        bwall(10, 5, "#7a4a32", -4.2, 1, Math.PI / 2, [4, 2.5]);
+        bwall(10, 5, "#7a4a32", 4.2, 1, -Math.PI / 2, [4, 2.5]);
+        vox(3.4, 1, 0.8, "#2f6f6a", 1.6, 0.5, -2.7);
+        vox(3.5, 0.08, 0.9, "#e8dcc8", 1.6, 1.04, -2.7);
+        for (let i = 0; i < 5; i++) {
+          vox(0.1, 0.14, 0.1, "#ffffff", 0.4 + i * 0.25, 1.15, -2.55);
+          vox(0.08, 0.03, 0.08, "#c8803a", 0.4 + i * 0.25, 1.23, -2.55);
+        }
+        vox(0.3, 0.35, 0.3, "#c0c0c8", 2.8, 1.25, -2.8);
+        vox(0.5, 0.5, 0.4, "#2a2a30", 2.2, 1.33, -3);
+        plane(2.4, 1.2, new THREE.MeshBasicMaterial({ map: tex(512, 256, (g) => {
+          g.fillStyle = "#1e1e22";
+          g.fillRect(0, 0, 512, 256);
+          g.fillStyle = "#f6e6c0";
+          g.font = "bold 46px 'Noto Kufi Arabic','Cairo',Tahoma,sans-serif";
+          g.textAlign = "center";
+          g.direction = "rtl";
+          g.fillText("\u0643\u0631\u0643 \u0662 \u0631\u064A\u0627\u0644", 256, 90);
+          g.fillText("\u0642\u0647\u0648\u0629 \u0665 \u0631\u064A\u0627\u0644", 256, 170);
+          g.fillStyle = "#ffb347";
+          g.fillText("\u2615", 70, 140);
+        }) }), 1.6, 2.7, -3.55);
+        vox(0.9, 0.06, 0.9, "#e8dcc8", -1.7, 0.75, -1.6);
+        vox(0.12, 0.72, 0.12, "#2a2a30", -1.7, 0.37, -1.6);
+        vox(0.5, 0.42, 0.5, "#c8803a", -1.7, 0.21, -0.95);
+        vox(0.5, 0.5, 0.1, "#c8803a", -1.7, 0.6, -0.72);
+        vox(0.1, 0.1, 0.1, "#ffffff", -1.85, 0.84, -1.55);
+        vox(0.1, 0.1, 0.1, "#ffffff", -1.55, 0.84, -1.65);
+        for (const [x, z] of [[-3.2, -2.6], [3.4, -0.6]]) {
+          vox(0.5, 0.45, 0.5, "#c9884a", x, 0.22, z);
+          bTree(x, z, 0.4);
+        }
+        for (const x of [-2.4, 0, 2.4]) {
+          vox(0.04, 1.2, 0.04, "#2a2a30", x, 4.4, -1.2);
+          box(0.3, 0.3, 0.3, glowM("#ffd27a", "#ffb347", 1.6), x, 3.7, -1.2);
+          light("#ffc27a", 2.4, 5, x, 3.6, -1.2);
+        }
+      }
+    },
+    {
+      id: "b_klinik",
+      style: "block",
+      name: { id: "Klinik blok", ar: "\u0639\u064A\u0627\u062F\u0629 \u0627\u0644\u0628\u0644\u0648\u0643\u0627\u062A", en: "Block clinic" },
+      enter: 2.4,
+      tags: "doctor, clinic, sick, medicine, hospital, check-up, nurse, health, injection",
+      mood: { bg: "#eef6f8", hemi: ["#f4fbff", "#a8b8b8", 1.4], sun: ["#ffffff", 2.2, [-3, 6, 4]], exposure: 1.05 },
+      spots: [{ x: 0.6, y: 0, z: 0 }, { x: -0.7, y: 0, z: -0.1 }, { x: 1.7, y: 0, z: -1.6 }, { x: -1.9, y: 0.25, z: -2.1, sit: true }],
+      build: () => {
+        tileFloor(14, 14, "#dfeef0", 4, [7, 7], 0, 0, 0.04);
+        bwall(14, 5, "#f4fbfc", 0, -3.6, 0, [6, 2.5]);
+        bwall(10, 5, "#e4f2f4", -4.2, 1, Math.PI / 2, [4, 2.5]);
+        bwall(10, 5, "#f4fbfc", 4.2, 1, -Math.PI / 2, [4, 2.5]);
+        vox(14, 0.9, 0.06, "#7ac0c8", 0, 0.45, -3.56);
+        vox(1.9, 0.55, 0.8, "#e8eef0", -1.9, 0.28, -2.55);
+        vox(1.9, 0.12, 0.8, "#7ac0c8", -1.9, 0.6, -2.55);
+        vox(0.5, 0.16, 0.7, "#ffffff", -2.6, 0.72, -2.55);
+        vox(1.5, 0.75, 0.7, "#c8945a", 1.9, 0.38, -2.6);
+        vox(0.6, 0.4, 0.05, "#2a2a30", 1.9, 1, -2.8);
+        box(0.54, 0.34, 0.06, glowM("#7ad0e8", "#3a9ab0", 0.8), 1.9, 1, -2.77, false);
+        vox(0.9, 1.8, 0.5, "#f6f6f6", 3.5, 0.9, -3.2);
+        for (let i = 0; i < 6; i++) vox(0.12, 0.2, 0.12, ["#e8586a", "#3aa0e8", "#f6c94a"][i % 3], 3.2 + i % 3 * 0.3, 1.2 + Math.floor(i / 3) * 0.4, -2.95);
+        plane(0.8, 1.2, new THREE.MeshBasicMaterial({ map: tex(128, 192, (g) => {
+          g.fillStyle = "#fff";
+          g.fillRect(0, 0, 128, 192);
+          g.fillStyle = "#222";
+          let y = 30;
+          for (const s of [40, 28, 20, 14, 10]) {
+            g.font = `bold ${s}px Arial`;
+            g.textAlign = "center";
+            g.fillText("E F P".slice(0, 5), 64, y);
+            y += s + 10;
+          }
+        }) }), 0, 2.4, -3.54);
+        plane(0.9, 0.9, new THREE.MeshBasicMaterial({ map: tex(128, 128, (g) => {
+          g.fillStyle = "#fff";
+          g.fillRect(0, 0, 128, 128);
+          g.fillStyle = "#e0242c";
+          g.beginPath();
+          g.arc(64, 64, 44, 0, 7);
+          g.fill();
+          g.fillStyle = "#fff";
+          g.beginPath();
+          g.arc(80, 58, 40, 0, 7);
+          g.fill();
+        }) }), -1.9, 2.6, -3.54);
+        for (const x of [-2, 0, 2]) box(1.4, 0.1, 0.4, glowM("#ffffff", "#ffffff", 0.7), x, 4.95, -1);
+      }
+    },
+    {
+      id: "b_pantai",
+      style: "block",
+      name: { id: "Pantai blok", ar: "\u0634\u0627\u0637\u0626 \u0627\u0644\u0628\u0644\u0648\u0643\u0627\u062A", en: "Block beach" },
+      enter: 2.8,
+      tags: "beach, sea, corniche, fishing, boat, dhow, swimming, sunset, holiday, weekend",
+      mood: { bg: "#ffc890", hemi: ["#fff0dc", "#c8a070", 1.4], sun: ["#ffd4a0", 2.8, [-5, 6, 3]], exposure: 1.02, fog: ["#ffd8b0", 18, 50] },
+      spots: [{ x: 0.7, y: 0, z: 0.2 }, { x: -0.7, y: 0, z: 0.1 }, { x: 2, y: 0, z: -1.2 }, { x: -2.1, y: 0.05, z: -1, sit: true }],
+      build: () => {
+        tileFloor(60, 14, "#f0d8a0", 4, [30, 7], 0, 4);
+        const sea = box(80, 0.2, 40, bm("#2a8ad0", 0.15, { emissive: "#1a5a9a", emissiveIntensity: 0.25 }), 0, -0.05, -23, false);
+        void sea;
+        for (let i = 0; i < 10; i++) {
+          const w = box(3 + hash(i) * 3, 0.06, 0.25, bm("#ffffff", 0.5, { emissive: "#ffffff", emissiveIntensity: 0.4 }), -14 + i * 3.2, 0.07, -3.6 - hash(i * 2) * 2, false);
+          const x0 = w.position.x, z0 = w.position.z;
+          anim((t2) => {
+            w.position.z = z0 + Math.sin(t2 * 0.8 + i) * 0.3;
+            w.position.x = x0 + Math.sin(t2 * 0.3 + i) * 0.4;
+          });
+        }
+        plane(80, 24, new THREE.MeshBasicMaterial({ map: skyTex("#ff8a5a", "#ffd8a0"), fog: false }), 0, 7, -40);
+        box(2.4, 2.4, 0.2, new THREE.MeshBasicMaterial({ color: "#fff0a0", fog: false }), 6, 3, -39.6, false);
+        bDhow(-5, -9, 1.2);
+        bDhow(7, -14, 1);
+        vox(0.08, 2.2, 0.08, "#f6f1e6", 2.6, 1.1, -2);
+        for (let i = 0; i < 4; i++) vox(1.8 - i * 0.4, 0.12, 1.8 - i * 0.4, i % 2 ? "#ffffff" : "#e8283c", 2.6, 2.2 + i * 0.1, -2);
+        floor(1.6, 1, std("#ffffff", 0.9, 0, { map: awningTex("#3a8ad8", "#f6ecd8") }), 0.01, -1.2);
+        vox(0.5, 0.4, 0.4, "#3a8ad8", -3.2, 0.2, -1.6);
+        vox(0.52, 0.06, 0.42, "#ffffff", -3.2, 0.42, -1.6);
+        for (const [w, y] of [[0.6, 0.15], [0.4, 0.4], [0.22, 0.6]]) vox(w, 0.25, w, "#e0c080", 3.4, y, 0.4);
+        vox(1.4, 0.35, 0.6, "#a8743a", -2.1, 0.17, -1.35);
+        bPalm(-4.6, -2, 1.2);
+        bPalm(5.2, -1.6, 1.1);
+        bPalm(-7, 0, 1.3);
+        for (const [x, y, z, s] of [[-12, 9, -30, 1.6], [4, 11, -32, 1.8], [14, 9, -30, 1.4]]) bCloud(x, y, z, s);
+      }
+    },
+    {
+      id: "b_kebun",
+      style: "block",
+      name: { id: "Kebun kurma blok", ar: "\u0645\u0632\u0631\u0639\u0629 \u0627\u0644\u0646\u062E\u064A\u0644", en: "Block date farm" },
+      enter: 2.8,
+      tags: "farm, date palms, harvest, goats, camel, countryside, grandfather, work outside, well",
+      mood: { bg: "#a8d8f0", hemi: ["#f0f8ff", "#a89060", 1.4], sun: ["#fff0d0", 3, [4, 8, 3]], exposure: 1, fog: ["#d0ecff", 16, 42] },
+      spots: [{ x: 0.7, y: 0, z: 0.1 }, { x: -0.7, y: 0, z: 0 }, { x: 1.9, y: 0, z: -1.4 }, { x: -1.9, y: 0.15, z: -1.7, sit: true }],
+      build: () => {
+        tileFloor(60, 60, "#c8a060", 4, [30, 30], 0, 0, 0.1);
+        for (let x = -12; x <= 12; x += 3) for (const z of [-4.5, -8, -11.5]) bPalm(x + (z === -8 ? 1.5 : 0), z, 1.2 + hash(x + z) * 0.4);
+        bSky("#4aa6f2", "#d6f0ff", -18);
+        bSun(-7, 10, -17.8);
+        vox(1.2, 0.7, 1.2, "#b8a080", 3.2, 0.35, -2.2);
+        box(1, 0.05, 1, bm("#2a6ab0", 0.2), 3.2, 0.69, -2.2, false);
+        for (const dx of [-0.5, 0.5]) vox(0.1, 1.4, 0.1, "#6a3e22", 3.2 + dx, 1.2, -2.2);
+        vox(1.2, 0.1, 0.1, "#6a3e22", 3.2, 1.9, -2.2);
+        for (let x = -5.5; x <= -2.8; x += 0.45) vox(0.08, 0.7, 0.08, "#8a5530", x, 0.35, -3);
+        vox(2.8, 0.06, 0.06, "#8a5530", -4.15, 0.6, -3);
+        const goat = (gx, gz, c) => {
+          vox(0.6, 0.35, 0.3, c, gx, 0.5, gz);
+          vox(0.25, 0.25, 0.22, c, gx + 0.38, 0.72, gz);
+          vox(0.06, 0.12, 0.06, "#4a3a2a", gx + 0.35, 0.9, gz);
+          for (const [lx, lz] of [[-0.2, -0.1], [-0.2, 0.1], [0.2, -0.1], [0.2, 0.1]]) vox(0.08, 0.35, 0.08, c, gx + lx, 0.17, gz + lz);
+        };
+        goat(-4.6, -3.6, "#f4f0e8");
+        goat(-3.6, -3.9, "#3a2a24");
+        for (const x of [1.2, 1.8]) {
+          vox(0.5, 0.4, 0.5, "#c8a060", x, 0.2, -2.6);
+          for (let i = 0; i < 4; i++) vox(0.1, 0.1, 0.1, "#6a2a14", x - 0.12 + i % 2 * 0.24, 0.44, -2.6 - 0.1 + Math.floor(i / 2) * 0.2);
+        }
+        vox(1.4, 0.1, 0.55, "#a8743a", -1.9, 0.42, -1.9);
+        vox(1.4, 0.5, 0.1, "#a8743a", -1.9, 0.72, -2.17);
+        for (const dx of [-0.6, 0.6]) vox(0.1, 0.4, 0.5, "#6a3e22", -1.9 + dx, 0.2, -1.9);
+        bCamel(5.2, -3.2, -0.6);
+        for (const [x, y, z, s] of [[-10, 9, -22, 1.3], [3, 11, -24, 1.5], [12, 9, -22, 1.2]]) bCloud(x, y, z, s);
+      }
+    },
+    {
+      id: "b_bola",
+      style: "block",
+      name: { id: "Lapangan bola blok", ar: "\u0645\u0644\u0639\u0628 \u0627\u0644\u0628\u0644\u0648\u0643\u0627\u062A", en: "Block football pitch" },
+      enter: 2.8,
+      tags: "football, soccer, sport, match, goal, team, coach, playing, stadium, competition",
+      mood: { bg: "#8fd0ff", hemi: ["#eaf6ff", "#5a9a4a", 1.45], sun: ["#fff6e0", 3, [3, 9, 4]], exposure: 1, fog: ["#c8e8ff", 20, 50] },
+      spots: [{ x: 0.7, y: 0, z: 0 }, { x: -0.7, y: 0, z: -0.1 }, { x: 2.2, y: 0, z: -1.6 }, { x: -2.2, y: 0, z: -1.5 }],
+      build: () => {
+        floor(60, 60, std("#ffffff", 0.9, 0, { map: tex(256, 256, (g) => {
+          for (let i = 0; i < 8; i++) {
+            g.fillStyle = i % 2 ? "#4aae3c" : "#55bc46";
+            g.fillRect(i * 32, 0, 32, 256);
+          }
+        }, [15, 15]) }));
+        box(20, 0.02, 0.1, bm("#ffffff", 0.6), 0, 0.01, -3, false);
+        const cc = add(new THREE.RingGeometry(1.8, 1.9, 40).rotateX(-Math.PI / 2), bm("#ffffff", 0.6), 0, 0.012, -3, false, false);
+        void cc;
+        bGoal(0, -9, 0);
+        vox(3.6, 0.02, 0.1, "#ffffff", 0, 0.01, -7);
+        for (let r = 0; r < 4; r++) vox(26, 0.5, 1, ["#c8c8d0", "#b8b8c0"][r % 2], 0, 0.25 + r * 0.5, -12 - r * 1, false);
+        const fans = [];
+        for (let i = 0; i < 70; i++) {
+          const r = i % 4, x = -12 + i * 2.7 % 24;
+          const f = vox(0.4, 0.55, 0.3, ["#e8283c", "#ffffff", "#2a6ad8", "#f6c94a", "#2f8f6a"][i % 5], x, 0.8 + r * 0.5, -11.9 - r * 1, false);
+          fans.push(f);
+        }
+        anim((t2) => fans.forEach((f, i) => {
+          f.position.y = 0.8 + i % 4 * 0.5 + Math.max(0, Math.sin(t2 * 6 + i * 1.7)) * 0.15;
+        }));
+        const ball = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), bm("#ffffff", 0.5));
+        ball.castShadow = true;
+        G.add(ball);
+        anim((t2) => {
+          const u = t2 * 0.5 % 1;
+          ball.position.set(-1.2 + u * 0.6, 0.12 + Math.abs(Math.sin(t2 * 6)) * 0.25, 1);
+          ball.rotation.set(t2 * 4, t2 * 3, 0);
+        });
+        for (const x of [-9, 9]) {
+          vox(0.3, 9, 0.3, "#5a5a62", x, 4.5, -10);
+          box(1.6, 0.8, 0.3, glowM("#ffffff", "#ffffff", 1.2), x, 9.2, -10);
+        }
+        vox(3, 1.2, 0.1, "#1e1e24", 5, 3.5, -10.5);
+        plane(2.8, 1, new THREE.MeshBasicMaterial({ map: signTex("\u0662 - \u0661", "#1e1e24", "#ffd23a") }), 5, 3.5, -10.44);
+        for (const [x, y, z, s] of [[-12, 12, -24, 1.4], [6, 13, -26, 1.6]]) bCloud(x, y, z, s);
+      }
+    },
+    {
+      id: "b_bandara",
+      style: "block",
+      name: { id: "Bandara blok", ar: "\u0645\u0637\u0627\u0631 \u0627\u0644\u0628\u0644\u0648\u0643\u0627\u062A", en: "Block airport" },
+      enter: 2.6,
+      tags: "airport, travel, flight, trip, Umrah, Hajj, holiday, family arrives, luggage, saying goodbye",
+      mood: { bg: "#eef4fa", hemi: ["#f6faff", "#a8a8b0", 1.4], sun: ["#ffffff", 2.4, [-3, 7, 4]], exposure: 1.05 },
+      spots: [{ x: 0.65, y: 0, z: 0 }, { x: -0.7, y: 0, z: -0.1 }, { x: 2, y: 0, z: -1.5 }, { x: -1.9, y: 0.15, z: -2.2, sit: true }],
+      build: () => {
+        tileFloor(20, 20, "#e8e8ee", 4, [10, 10], 0, 0, 0.03);
+        plane(20, 6, new THREE.MeshBasicMaterial({ map: skyTex("#4aa6f2", "#e0f2ff") }), 0, 3, -6);
+        for (let x = -9; x <= 9; x += 1.5) vox(0.1, 6, 0.1, "#5a5a62", x, 3, -3.7);
+        box(20, 6, 0.05, std("#bfe3ff", 0.1, 0, { transparent: true, opacity: 0.18 }), 0, 3, -3.65, false);
+        const pl = new THREE.Group();
+        G.add(pl);
+        {
+          const prev = G;
+          G = pl;
+          vox(6, 0.9, 0.9, "#ffffff", 0, 1.6, 0);
+          vox(0.9, 0.7, 0.8, "#2a6ad8", 2.9, 1.7, 0);
+          vox(1.2, 0.1, 6, "#e8e8f0", 0.2, 1.5, 0);
+          vox(0.8, 1.2, 0.1, "#2a6ad8", -2.7, 2.4, 0);
+          box(0.25, 0.25, 0.92, glowM("#3a5a8a", "#2a4a7a", 0.3), 2.2, 1.8, 0, false);
+          G = prev;
+        }
+        anim((t2) => {
+          pl.position.set(-10 + t2 * 1.2 % 22, 0, -9);
+        });
+        vox(20, 0.02, 4, "#5a5a62", 0, 5e-3, -9);
+        vox(3, 1, 0.7, "#2a6ad8", 1.8, 0.5, -2.8);
+        vox(3.1, 0.08, 0.8, "#f6f6f6", 1.8, 1.04, -2.8);
+        plane(3.2, 1.2, new THREE.MeshBasicMaterial({ map: tex(512, 192, (g) => {
+          g.fillStyle = "#14161e";
+          g.fillRect(0, 0, 512, 192);
+          g.fillStyle = "#ffd23a";
+          g.font = "bold 30px 'Noto Kufi Arabic',Arial";
+          g.textAlign = "left";
+          ["RUH  \u0627\u0644\u0631\u064A\u0627\u0636  10:30", "DXB  \u062F\u0628\u064A  11:15", "CAI  \u0627\u0644\u0642\u0627\u0647\u0631\u0629  12:40"].forEach((s, i) => g.fillText(s, 24, 50 + i * 52));
+        }) }), 1.8, 2.4, -3.6);
+        for (const dx of [0, 0.6, 1.2]) vox(0.5, 0.45, 0.5, "#4a4a52", -2.5 + dx, 0.22, -2.4);
+        vox(1.8, 0.4, 0.1, "#4a4a52", -1.9, 0.6, -2.65);
+        vox(0.45, 0.65, 0.28, "#e8586a", -0.2, 0.33, -1);
+        vox(0.05, 0.3, 0.05, "#2a2a30", -0.2, 0.8, -1);
+        vox(0.4, 0.55, 0.25, "#3a8ad8", 3.4, 0.28, -1.4);
+        for (const x of [-3, 0, 3]) box(2, 0.1, 0.5, glowM("#ffffff", "#ffffff", 0.7), x, 5.6, -1);
+      }
+    },
+    {
+      id: "b_jalan",
+      style: "block",
+      name: { id: "Jalan raya blok", ar: "\u0634\u0627\u0631\u0639 \u0627\u0644\u0628\u0644\u0648\u0643\u0627\u062A", en: "Block city street" },
+      enter: 2.8,
+      tags: "street, car, driving, traffic, shopping street, city, taxi, waiting, crossing the road, petrol",
+      mood: { bg: "#ffd8b0", hemi: ["#fff0e0", "#a89070", 1.4], sun: ["#ffd8a8", 2.8, [-4, 6, 4]], exposure: 1.02, fog: ["#ffe0c0", 16, 45] },
+      spots: [{ x: 0.7, y: 0.12, z: 0.3 }, { x: -0.7, y: 0.12, z: 0.2 }, { x: 2.1, y: 0.12, z: -0.6 }, { x: -2.2, y: 0.27, z: -0.7, sit: true }],
+      build: () => {
+        tileFloor(60, 14, "#d8d0c4", 4, [30, 7], 0.12, 5.2);
+        vox(60, 0.11, 14, "#c8c0b4", 0, 0.055, 5.2, false);
+        vox(60, 0.14, 0.2, "#f6c94a", 0, 0.07, -1.75, false);
+        floor(60, 8, std("#3a3a42", 0.9), 0, -6);
+        for (let x = -28; x < 28; x += 3) box(1.4, 0.01, 0.16, bm("#f6f6f6", 0.6), x, 0.012, -6, false);
+        for (let i = 0; i < 6; i++) box(0.5, 0.01, 2.6, bm("#f6f6f6", 0.6), -4.6 + i * 0.8 - 10, 0.013, -6, false);
+        const cars = [bCar(0, -4.8, "#e8283c"), bCar(0, -7.2, "#2a6ad8", Math.PI), bCar(0, -4.8, "#f6c94a")];
+        anim((t2) => {
+          cars[0].position.x = -24 + t2 * 4 % 48;
+          cars[1].position.x = 24 - (t2 * 3 + 10) % 48;
+          cars[2].position.x = -24 + (t2 * 4 + 22) % 48;
+        });
+        bShop(-5.5, -10.4, 3.4, "#f2e0bc", "\u0628\u0642\u0627\u0644\u0629", "#2f8f6a");
+        bShop(-1.8, -10.4, 3.4, "#f6efe2", "\u0645\u0637\u0639\u0645", "#b8323c");
+        bShop(1.9, -10.4, 3.4, "#e8d6b8", "\u062D\u0644\u0627\u0642", "#2a6ad8");
+        bShop(5.6, -10.4, 3.4, "#f0dcc0", "\u062D\u0644\u0648\u064A\u0627\u062A", "#c45ae8");
+        for (const [x, h, c] of [[-9, 6, "#d8c8b0"], [-3.6, 8, "#e8dcc8"], [3.8, 7, "#d0c0a8"], [9, 9, "#e0d0b8"]]) vox(3.4, h, 2, c, x, h / 2, -14);
+        vox(1.4, 0.1, 0.55, "#5a5a62", -2.2, 0.55, -0.95);
+        vox(1.4, 0.5, 0.1, "#5a5a62", -2.2, 0.85, -1.22);
+        bLamp(-3.4, -0.8, 2.6);
+        bLamp(3.4, -0.8, 2.6);
+        bPalm(-6, -0.6, 1);
+        bPalm(6.2, -0.4, 1.1);
+        vox(0.12, 2.4, 0.12, "#2a2a30", 1.4, 1.32, -1.2);
+        vox(0.3, 0.8, 0.3, "#1e1e24", 1.4, 2.7, -1.2);
+        const lamps = [box(0.18, 0.18, 0.1, glowM("#ff3a3a", "#ff2a2a", 1.8), 1.4, 2.95, -1.04, false), box(0.18, 0.18, 0.1, glowM("#3aff6a", "#2aff5a", 1.8), 1.4, 2.5, -1.04, false)];
+        anim((t2) => {
+          const red = Math.floor(t2 / 4) % 2 === 0;
+          lamps[0].material.emissiveIntensity = red ? 1.8 : 0.1;
+          lamps[1].material.emissiveIntensity = red ? 0.1 : 1.8;
+        });
+        for (const [x, y, z, s] of [[-12, 11, -26, 1.4], [5, 12, -28, 1.6]]) bCloud(x, y, z, s);
+      }
+    }
+  );
+  Object.assign(LIFE, {
+    b_masjid: () => {
+      for (const sx of [-2.6, 2.6]) shaft(sx, 3.6, -3.4, 1, 6, 0.6, 0, "#ffeac0", 0.14);
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * Math.PI * 2;
+        glow(Math.cos(a) * 1, 4.7, -1.4 + Math.sin(a) * 1, 0.6, "#ffd890", 0.05);
+      }
+      motes(0, 2, -1.4, 6, 3.2, 3, 60, "#ffe6b0");
+      flicker(0.06);
+    },
+    b_kafe: () => {
+      for (const x of [-2.4, 0, 2.4]) glow(x, 3.7, -1.2, 1.1, "#ffb347");
+      steam(2.8, 1.45, -2.8, 6);
+      steam(-1.85, 0.92, -1.55, 3);
+      steam(-1.55, 0.92, -1.65, 3);
+      motes(0, 1.8, -1.2, 6, 2.6, 3, 50, "#ffd8a0", 0.03);
+      bulbs(-3.8, 3.8, 4.2, -0.6, 0.4, 16, ["#ffd27a", "#ffb05a"]);
+      flicker(0.1);
+    },
+    b_klinik: () => {
+      for (const x of [-2, 0, 2]) glow(x, 4.85, -1, 1.6, "#ffffff", 0, 0.3);
+      glow(1.9, 1, -2.75, 0.6, "#7ad0e8", 0.04, 0.5);
+      motes(0, 1.8, -1, 6, 3, 3, 30, "#ffffff", 0.025, 0.5);
+    },
+    b_pantai: () => {
+      glints(0, 0.06, -12, 40, 16, 50);
+      motes(0, 1.5, -1, 8, 2.5, 4, 25, "#ffffff", 0.03, 0.5);
+      glow(6, 3, -39, 6, "#ffcf80", 0.02, 0.5);
+    },
+    b_kebun: () => {
+      leaves(0, -2, 10, 6, 4.5, 16, ["#c8a050", "#8a7a3a"], 0.11);
+      motes(0, 1.4, -1.5, 9, 2.6, 5, 60, "#ffe8a8", 0.035);
+      shaft(-2, 8, -7, 2.4, 10, 0.45, 0.25, "#fff2c8", 0.08);
+      shaft(2.5, 8, -8, 2.4, 10, 0.45, -0.2, "#fff2c8", 0.08);
+    },
+    b_bola: () => {
+      for (const x of [-9, 9]) glow(x, 9.2, -9.8, 3, "#ffffff", 0, 0.5);
+      motes(0, 2, -2, 10, 3, 6, 40, "#ffffff", 0.03, 0.5);
+    },
+    b_bandara: () => {
+      for (const x of [-3, 0, 3]) glow(x, 5.5, -1, 1.8, "#ffffff", 0, 0.3);
+      shaft(-2.5, 5.5, -3.5, 2, 7, 0.6, 0, "#fff6e0", 0.1);
+      shaft(2.5, 5.5, -3.5, 2, 7, 0.6, 0, "#fff6e0", 0.1);
+      glow(1.8, 2.4, -3.5, 1.4, "#ffd23a", 0, 0.2);
+    },
+    b_jalan: () => {
+      motes(0, 1.6, -1, 8, 3, 4, 40, "#ffe0a0", 0.03);
+      for (const x of [-3.4, 3.4]) glow(x, 2.72, -0.8, 0.7, "#ffd27a", 0.03, 0.45);
+      bulbs(-7, 7, 3.4, -9.2, 0.35, 20);
     }
   });
 
@@ -6562,9 +7037,17 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     en: { tts: "English", ai: "natural conversational English", bcp: "en-US" }
   };
   var DIALECT = {
-    gulf: { tts: "everyday Gulf (Saudi Khaleeji) colloquial Arabic with a natural Saudi accent", ai: "everyday spoken Gulf/Saudi Arabic (Khaleeji ammiyah) as people really talk at home and in the street, NOT Modern Standard Arabic: use words like \u0648\u064A\u0646\u060C \u0634\u0644\u0648\u0646\u0643\u060C \u0632\u064A\u0646\u060C \u0648\u0627\u064A\u062F\u060C \u0623\u0628\u064A\u060C \u0644\u064A\u0634\u060C \u064A\u0627 \u0631\u062C\u0627\u0644\u060C \u0647\u0644\u0627 \u0648\u0627\u0644\u0644\u0647\u060C \u0627\u0644\u062D\u064A\u0646\u060C \u0634\u0646\u0648/\u0648\u0634\u060C \u062E\u0644\u0627\u0635\u060C \u064A\u0627\u0644\u0644\u0647; never use \u0625\u0644\u0649 \u0623\u064A\u0646 / \u0645\u0627\u0630\u0627 / \u0644\u0645\u0627\u0630\u0627 / \u0633\u0648\u0641; no diacritics" },
-    egy: { tts: "everyday Egyptian colloquial Arabic with a natural Cairo accent", ai: "everyday spoken Egyptian Arabic (Masri ammiyah), NOT Modern Standard Arabic: use words like \u0641\u064A\u0646\u060C \u0625\u0632\u064A\u0643\u060C \u0639\u0627\u0645\u0644 \u0625\u064A\u0647\u060C \u0643\u062F\u0647\u060C \u0639\u0627\u064A\u0632\u060C \u0644\u064A\u0647\u060C \u064A\u0644\u0627\u060C \u0623\u0648\u064A\u060C \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u0628\u062A\u0627\u0639; never use \u0625\u0644\u0649 \u0623\u064A\u0646 / \u0645\u0627\u0630\u0627 / \u0644\u0645\u0627\u0630\u0627 / \u0633\u0648\u0641; no diacritics" },
-    lev: { tts: "everyday Levantine (Shami) colloquial Arabic with a natural Syrian/Lebanese accent", ai: "everyday spoken Levantine Arabic (Shami ammiyah), NOT Modern Standard Arabic: use words like \u0648\u064A\u0646\u060C \u0643\u064A\u0641\u0643\u060C \u0634\u0648\u060C \u0647\u0644\u0642\u060C \u0628\u062F\u064A\u060C \u0644\u064A\u0634\u060C \u0645\u0646\u064A\u062D\u060C \u0643\u062A\u064A\u0631\u060C \u064A\u0644\u0627\u060C \u0647\u064A\u0643; never use \u0625\u0644\u0649 \u0623\u064A\u0646 / \u0645\u0627\u0630\u0627 / \u0644\u0645\u0627\u0630\u0627 / \u0633\u0648\u0641; no diacritics" },
+    gulf: { tts: "everyday Gulf (Khaleeji) colloquial Arabic with a natural Gulf accent", ai: "everyday spoken Gulf (Khaleeji) Arabic (ammiyah) as people really talk at home and in the street, NOT Modern Standard Arabic: use words like \u0648\u064A\u0646\u060C \u0634\u0644\u0648\u0646\u0643\u060C \u0632\u064A\u0646\u060C \u0648\u0627\u064A\u062F\u060C \u0623\u0628\u064A\u060C \u0644\u064A\u0634\u060C \u064A\u0627 \u0631\u062C\u0627\u0644\u060C \u0647\u0644\u0627 \u0648\u0627\u0644\u0644\u0647\u060C \u0627\u0644\u062D\u064A\u0646\u060C \u0634\u0646\u0648/\u0648\u0634\u060C \u062E\u0644\u0627\u0635\u060C \u064A\u0627\u0644\u0644\u0647; never use \u0625\u0644\u0649 \u0623\u064A\u0646 / \u0645\u0627\u0630\u0627 / \u0644\u0645\u0627\u0630\u0627 / \u0633\u0648\u0641; no diacritics" },
+    saudi: { tts: "everyday Saudi (Najdi, Riyadh) colloquial Arabic with a natural Saudi Najdi accent", ai: "everyday spoken Saudi (Najdi, Riyadh) Arabic (ammiyah) as people really talk at home and in the street, NOT Modern Standard Arabic: use words like \u0648\u0634\u060C \u0648\u0634\u0644\u0648\u0646\u0643\u060C \u0623\u0628\u064A\u060C \u0627\u0644\u062D\u064A\u0646\u060C \u0645\u0631\u0647\u060C \u0632\u064A\u0646\u060C \u064A\u0627 \u0634\u064A\u062E\u060C \u062A\u0631\u0649\u060C \u0643\u0630\u0627\u060C \u0647\u0644\u0627 \u0648\u0627\u0644\u0644\u0647\u060C \u0637\u064A\u0628\u060C \u0644\u064A\u0647; never use \u0625\u0644\u0649 \u0623\u064A\u0646 / \u0645\u0627\u0630\u0627 / \u0644\u0645\u0627\u0630\u0627 / \u0633\u0648\u0641; no diacritics" },
+    emirati: { tts: "everyday Emirati colloquial Arabic with a natural Emirati accent", ai: "everyday spoken Emirati Arabic (ammiyah) as people really talk at home and in the street, NOT Modern Standard Arabic: use words like \u0634\u0648\u060C \u0634\u062D\u0627\u0644\u0643\u060C \u0648\u0627\u064A\u062F\u060C \u0627\u0644\u062D\u064A\u0646\u060C \u0623\u0628\u0627\u060C \u0632\u064A\u0646\u060C \u0639\u0633\u0628\u060C \u0647\u064A\u0647\u060C \u0644\u064A\u0634\u060C \u064A\u0627\u0644\u0644\u0647\u060C \u0645\u0628; never use \u0625\u0644\u0649 \u0623\u064A\u0646 / \u0645\u0627\u0630\u0627 / \u0644\u0645\u0627\u0630\u0627 / \u0633\u0648\u0641; no diacritics" },
+    kuwaiti: { tts: "everyday Kuwaiti colloquial Arabic with a natural Kuwaiti accent", ai: "everyday spoken Kuwaiti Arabic (ammiyah) as people really talk at home and in the street, NOT Modern Standard Arabic: use words like \u0634\u0646\u0648\u060C \u0634\u0644\u0648\u0646\u0643\u060C \u0648\u0627\u064A\u062F\u060C \u0627\u0644\u062D\u064A\u0646\u060C \u0623\u0628\u064A\u060C \u0632\u064A\u0646\u060C \u0686\u0630\u064A\u060C \u0644\u064A\u0634\u060C \u064A\u0628\u0647\u060C \u0639\u0627\u062F\u060C \u062E\u0648\u0634; never use \u0625\u0644\u0649 \u0623\u064A\u0646 / \u0645\u0627\u0630\u0627 / \u0644\u0645\u0627\u0630\u0627 / \u0633\u0648\u0641; no diacritics" },
+    qatari: { tts: "everyday Qatari colloquial Arabic with a natural Qatari accent", ai: "everyday spoken Qatari Arabic (ammiyah) as people really talk at home and in the street, NOT Modern Standard Arabic: use words like \u0634\u0648/\u0648\u0634\u060C \u0634\u0644\u0648\u0646\u0643\u060C \u0648\u0627\u064A\u062F\u060C \u0627\u0644\u062D\u064A\u0646\u060C \u0623\u0628\u064A\u060C \u0632\u064A\u0646\u060C \u064A\u0627 \u0631\u064A\u0627\u0644\u060C \u0644\u064A\u0634\u060C \u062C\u064A\u060C \u0647\u0644\u0627; never use \u0625\u0644\u0649 \u0623\u064A\u0646 / \u0645\u0627\u0630\u0627 / \u0644\u0645\u0627\u0630\u0627 / \u0633\u0648\u0641; no diacritics" },
+    omani: { tts: "everyday Omani colloquial Arabic with a natural Omani accent", ai: "everyday spoken Omani Arabic (ammiyah) as people really talk at home and in the street, NOT Modern Standard Arabic: use words like \u0648\u064A\u0634\u060C \u0643\u064A\u0641 \u062D\u0627\u0644\u0643\u060C \u0648\u0627\u064A\u062F\u060C \u0627\u0644\u062D\u064A\u0646\u060C \u0623\u0628\u0627\u060C \u0632\u064A\u0646\u060C \u062D\u064A\u0644\u060C \u0644\u064A\u0634\u060C \u0643\u0630\u0627\u0643\u060C \u0645\u0627 \u0634\u064A\u060C \u064A\u0627\u0644\u0644\u0647; never use \u0625\u0644\u0649 \u0623\u064A\u0646 / \u0645\u0627\u0630\u0627 / \u0644\u0645\u0627\u0630\u0627 / \u0633\u0648\u0641; no diacritics" },
+    bahraini: { tts: "everyday Bahraini colloquial Arabic with a natural Bahraini accent", ai: "everyday spoken Bahraini Arabic (ammiyah) as people really talk at home and in the street, NOT Modern Standard Arabic: use words like \u0634\u0646\u0648\u060C \u0634\u0644\u0648\u0646\u0643\u060C \u0648\u0627\u064A\u062F\u060C \u0627\u0644\u062D\u064A\u0646\u060C \u0623\u0628\u064A\u060C \u0632\u064A\u0646\u060C \u0634\u0643\u062B\u0631\u060C \u0644\u064A\u0634\u060C \u0639\u0627\u062F\u060C \u062C\u0630\u064A; never use \u0625\u0644\u0649 \u0623\u064A\u0646 / \u0645\u0627\u0630\u0627 / \u0644\u0645\u0627\u0630\u0627 / \u0633\u0648\u0641; no diacritics" },
+    iraqi: { tts: "everyday Iraqi (Baghdadi) colloquial Arabic with a natural Baghdadi Iraqi accent", ai: "everyday spoken Iraqi (Baghdadi) Arabic (ammiyah) as people really talk at home and in the street, NOT Modern Standard Arabic: use words like \u0634\u0643\u0648 \u0645\u0627\u0643\u0648\u060C \u0634\u0644\u0648\u0646\u0643\u060C \u0647\u0648\u0627\u064A\u0629\u060C \u0647\u0633\u0647\u060C \u0623\u0631\u064A\u062F\u060C \u0632\u064A\u0646\u060C \u0644\u064A\u0634\u060C \u0634\u0646\u0648\u060C \u0643\u0644\u0634\u060C \u0639\u064A\u0646\u064A; never use \u0625\u0644\u0649 \u0623\u064A\u0646 / \u0645\u0627\u0630\u0627 / \u0644\u0645\u0627\u0630\u0627 / \u0633\u0648\u0641; no diacritics" },
+    egy: { tts: "everyday Egyptian (Masri) colloquial Arabic with a natural Cairo accent", ai: "everyday spoken Egyptian (Masri) Arabic (ammiyah) as people really talk at home and in the street, NOT Modern Standard Arabic: use words like \u0641\u064A\u0646\u060C \u0625\u0632\u064A\u0643\u060C \u0639\u0627\u0645\u0644 \u0625\u064A\u0647\u060C \u0643\u062F\u0647\u060C \u0639\u0627\u064A\u0632\u060C \u0644\u064A\u0647\u060C \u064A\u0644\u0627\u060C \u0623\u0648\u064A\u060C \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u0628\u062A\u0627\u0639\u060C \u064A\u0627 \u0639\u0645; never use \u0625\u0644\u0649 \u0623\u064A\u0646 / \u0645\u0627\u0630\u0627 / \u0644\u0645\u0627\u0630\u0627 / \u0633\u0648\u0641; no diacritics" },
+    lev: { tts: "everyday Levantine (Shami) colloquial Arabic with a natural Syrian/Lebanese accent", ai: "everyday spoken Levantine (Shami) Arabic (ammiyah) as people really talk at home and in the street, NOT Modern Standard Arabic: use words like \u0648\u064A\u0646\u060C \u0643\u064A\u0641\u0643\u060C \u0634\u0648\u060C \u0647\u0644\u0642\u060C \u0628\u062F\u064A\u060C \u0644\u064A\u0634\u060C \u0645\u0646\u064A\u062D\u060C \u0643\u062A\u064A\u0631\u060C \u064A\u0644\u0627\u060C \u0647\u064A\u0643\u060C \u062A\u0643\u0631\u0645; never use \u0625\u0644\u0649 \u0623\u064A\u0646 / \u0645\u0627\u0630\u0627 / \u0644\u0645\u0627\u0630\u0627 / \u0633\u0648\u0641; no diacritics" },
+    maghrebi: { tts: "everyday Moroccan Darija colloquial Arabic with a natural Moroccan accent", ai: "everyday spoken Moroccan Darija Arabic (ammiyah) as people really talk at home and in the street, NOT Modern Standard Arabic: use words like \u0641\u064A\u0646\u060C \u0644\u0627\u0628\u0627\u0633\u060C \u0648\u0627\u0634\u060C \u0628\u0632\u0627\u0641\u060C \u062F\u0627\u0628\u0627\u060C \u0628\u063A\u064A\u062A\u060C \u0639\u0644\u0627\u0634\u060C \u0645\u0632\u064A\u0627\u0646\u060C \u0634\u0646\u0648\u060C \u0635\u0627\u0641\u064A\u060C \u064A\u0627\u0644\u0627\u0647; never use \u0625\u0644\u0649 \u0623\u064A\u0646 / \u0645\u0627\u0630\u0627 / \u0644\u0645\u0627\u0630\u0627 / \u0633\u0648\u0641; no diacritics" },
     fusha: { tts: "Modern Standard Arabic", ai: "simple Modern Standard Arabic without diacritics" }
   };
   var langAI = () => P.lang === "ar" ? DIALECT[P.dialect || "gulf"].ai : LANGN[P.lang].ai;
@@ -6749,6 +7232,7 @@ ${L2.text}` }] }], generationConfig: { responseModalities: ["AUDIO"], speechConf
     }
     return oc.startRendering();
   }
+  var AI_SETS = [];
   async function aiScript(idea, secs) {
     const nScenes = secs <= 15 ? 1 : secs <= 30 ? 2 : secs <= 45 ? 3 : 4;
     const nLines = Math.max(3, Math.round((secs - nScenes * 2.6) / 2.8));
@@ -6760,7 +7244,8 @@ Story idea: ${idea}
 The video must last about ${secs} seconds. Write exactly ${nScenes} scene(s) with about ${nLines} dialogue lines in total, spread evenly over the scenes. Each scene: pick the ONE set whose "Good for" list best matches what happens in that scene ${isBlock() ? "" : "(for example eating goes to sufra/restoran, cooking to dapur, a doctor to klinik, shopping to baqala or souq, travel to matar, prayer to masjidDalam)"}, then 2-3 characters. Each line is 6-10 words (about 2.5 seconds spoken), written in ${langAI()}. Give every line a mood (the face the speaker makes): ${MOODS.join(", ")}. Vary the moods so the faces change, with real comic reactions.
 The first speaker usually walks in (masuk=true, a standing spot). Others are already on set. One character per spot.
 Keep Islamic values and Gulf/Levant cultural warmth, no invented facts. The title (judul) must also be in that language.
-Available sets (id, name, spots):
+${AI_SETS.length ? `Prefer these sets when they fit: ${AI_SETS.join(", ")}.
+` : ""}Available sets (id, name, spots):
 ${envList}
 Characters (id = name, role):
 ${castList}`;
@@ -6831,7 +7316,7 @@ textarea,select,input[type=text]{width:100%;background:rgba(0,0,0,.25);border:1p
 textarea:focus,select:focus,input:focus{border-color:rgba(224,176,74,.6);box-shadow:0 0 0 3px rgba(224,176,74,.12)}
 textarea{resize:vertical;min-height:46px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--ln);background:var(--pn);border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer}
-.chip:hover{border-color:rgba(224,176,74,.5)}
+.chip:hover{border-color:rgba(224,176,74,.5)}.chip.on{border-color:var(--gold);color:var(--gold2);background:rgba(224,176,74,.14)}.ideah{font-size:12px;color:var(--mu);margin:4px 0 6px}.tnote{font-size:12.5px;color:var(--gold2);background:rgba(224,176,74,.08);border:1px solid rgba(224,176,74,.25);border-radius:10px;padding:8px 10px;margin-bottom:10px}
 .tgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .tpl{position:relative;border:1px solid var(--ln);border-radius:14px;overflow:hidden;cursor:pointer;background:#000;padding:0;text-align:start}
 .tpl img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;transition:transform .3s}
@@ -6953,10 +7438,9 @@ textarea{resize:vertical;min-height:46px}
     stToon: ["\u{1F3A8} \u0643\u0631\u062A\u0648\u0646", "\u{1F3A8} Cartoon"],
     stBlock: ["\u{1F9F1} \u0628\u0644\u0648\u0643\u0627\u062A", "\u{1F9F1} Blocks"],
     dialL: ["\u0627\u0644\u0644\u0647\u062C\u0629", "Arabic dialect"],
-    dGulf: ["\u062E\u0644\u064A\u062C\u064A", "Gulf"],
-    dEgy: ["\u0645\u0635\u0631\u064A", "Egyptian"],
-    dLev: ["\u0634\u0627\u0645\u064A", "Levantine"],
-    dFus: ["\u0641\u0635\u062D\u0649", "Fusha"],
+    ideaH: ["\u0623\u0641\u0643\u0627\u0631 \u0644\u0647\u0630\u0627 \u0627\u0644\u0645\u0643\u0627\u0646", "Ideas for this place"],
+    ideaMore: ["\u{1F500} \u0623\u0641\u0643\u0627\u0631 \u0623\u062E\u0631\u0649", "\u{1F500} More ideas"],
+    ideaTpl: ["\u0627\u0644\u0642\u0627\u0644\u0628 \u062C\u0627\u0647\u0632 \u25B6 \u0634\u0627\u0647\u062F\u0647\u060C \u0623\u0648 \u0627\u062E\u062A\u0631 \u0641\u0643\u0631\u0629 \u0648\u0627\u0635\u0646\u0639 \u0646\u0633\u062E\u0629 \u062C\u062F\u064A\u062F\u0629", "Template ready \u25B6 watch it, or pick an idea and make a new version"],
     aiBtn: ["\u0627\u0643\u062A\u0628 \u0627\u0644\u0633\u064A\u0646\u0627\u0631\u064A\u0648", "Write the script"],
     aiBusy: ["\u062C\u0627\u0631\u064D \u0627\u0644\u0643\u062A\u0627\u0628\u0629\u2026", "Writing\u2026"],
     sDur: ["\u0627\u0644\u0645\u062F\u0629", "Length"],
@@ -6995,10 +7479,10 @@ textarea{resize:vertical;min-height:46px}
 <div class="tabs"><button data-tab="tpl" class="on" data-i="tTpl"></button><button data-tab="ai" data-i="tAi"></button><button data-tab="ed" data-i="tEd"></button></div>
 <div id="pane-tpl" class="box"><div class="h" data-i="tplH"></div><div class="tgrid" id="tg"></div></div>
 <div id="pane-ai" class="box" hidden><div class="h" data-i="aiH"></div>
-<textarea id="idea" rows="4" data-ip="ideaPh"></textarea>
-<div class="chips" id="ideas" style="margin:8px 0 12px"></div>
+<div class="tnote" id="tnote" hidden data-i="ideaTpl"></div><textarea id="idea" rows="4" data-ip="ideaPh"></textarea>
+<div class="ideah" id="ideah" data-i="ideaH"></div><div class="chips" id="ideas" style="margin:0 0 6px"></div><button class="chip" id="moreideas" data-i="ideaMore" style="margin-bottom:12px"></button>
 <div class="lbl" data-i="durL"></div><div class="seg" id="nseg" style="width:max-content;margin-bottom:12px"><button data-n="15"></button><button data-n="30" class="on"></button><button data-n="45"></button><button data-n="60"></button></div>
-<div id="dialbox"><div class="lbl" data-i="dialL"></div><div class="seg" id="dseg" style="width:max-content;margin-bottom:12px"><button data-d="gulf" class="on" data-i="dGulf"></button><button data-d="egy" data-i="dEgy"></button><button data-d="lev" data-i="dLev"></button><button data-d="fusha" data-i="dFus"></button></div></div>
+<div id="dialbox"><div class="lbl" data-i="dialL"></div><div class="chips" id="dseg" style="margin-bottom:12px"></div></div>
 <button class="btn gold" id="ai" style="width:100%;justify-content:center" data-i="aiBtn"></button></div>
 <div id="pane-ed" hidden></div>
 </aside>
@@ -7084,7 +7568,8 @@ textarea{resize:vertical;min-height:46px}
       templates();
       changed();
       seek(0);
-      go("studio", "tpl");
+      go("studio");
+      ideaFromTemplate(T);
     });
     fillHomeThumbs();
   }
@@ -7124,8 +7609,8 @@ textarea{resize:vertical;min-height:46px}
     $$("#nseg button").forEach((b) => b.textContent = AR(b.dataset.n) + SEC());
     const db = $("#dialbox");
     if (db) db.hidden = P.lang !== "ar";
-    $("#ideas").innerHTML = IDEAS[UI].map((x) => `<button class="chip">${esc(x)}</button>`).join("");
-    $$("#ideas .chip").forEach((b) => b.onclick = () => $("#idea").value = b.textContent);
+    renderIdeas();
+    renderDialects();
   }
   var claudeTTS = null;
   if (false) {
@@ -7235,7 +7720,7 @@ textarea{resize:vertical;min-height:46px}
       TPL_ON = el.dataset.t;
       changed();
       seek(0);
-      toast(t("\u062A\u0645 \u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0642\u0627\u0644\u0628 \xB7 \u0627\u0636\u063A\u0637 \u25B6 \u0644\u0644\u062A\u0634\u063A\u064A\u0644", "Template loaded \xB7 press \u25B6 to play"));
+      ideaFromTemplate(TEMPLATES.find((x) => x.id === el.dataset.t));
     });
     $$(".tpl").forEach((x) => x.classList.toggle("on", x.dataset.t === TPL_ON));
     let i = 0;
@@ -7279,14 +7764,91 @@ textarea{resize:vertical;min-height:46px}
     setStyle(b.dataset.style);
     toast(t("\u062A\u0645 \u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u0646\u0645\u0637", "Style changed"));
   });
-  var IDEAS = {
-    ar: ["\u062C\u062D\u0627 \u064A\u0628\u064A\u0639 \u062D\u0645\u0627\u0631\u0647 \u0641\u064A \u0627\u0644\u0633\u0648\u0642", "\u0637\u0641\u0644 \u064A\u062A\u0639\u0644\u0645 \u0622\u062F\u0627\u0628 \u0627\u0644\u0636\u064A\u0627\u0641\u0629", "\u0645\u0648\u0638\u0641 \u062C\u062F\u064A\u062F \u0641\u064A \u0623\u0648\u0644 \u064A\u0648\u0645 \u0639\u0645\u0644", "\u0642\u0635\u0629 \u0627\u0644\u0643\u0631\u0645 \u0641\u064A \u0644\u064A\u0644\u0629 \u0627\u0644\u0635\u062D\u0631\u0627\u0621", "\u0635\u062F\u064A\u0642\u0627\u0646 \u064A\u062A\u0633\u0627\u0628\u0642\u0627\u0646 \u0625\u0644\u0649 \u0635\u0644\u0627\u0629 \u0627\u0644\u062C\u0645\u0639\u0629"],
-    en: ["Juha sells his donkey in the souq", "A kid learns how to host guests", "A new employee's first day", "A tale of generosity on a desert night", "Two friends race to Friday prayer"]
+  var IB = {
+    b_majlis: [["\u0636\u064A\u0641 \u0645\u0627 \u064A\u0648\u0642\u0641 \u0639\u0646 \u0634\u0631\u0628 \u0627\u0644\u0642\u0647\u0648\u0629", "A guest who never stops drinking coffee"], ["\u0627\u0644\u0648\u0644\u062F \u064A\u0642\u062F\u0645 \u0627\u0644\u0642\u0647\u0648\u0629 \u0644\u0623\u0648\u0644 \u0645\u0631\u0629", "The boy serves coffee for the first time"], ["\u0627\u0644\u062C\u062F \u064A\u062D\u0643\u064A \u0639\u0646 \u0627\u0644\u0623\u064A\u0627\u0645 \u0627\u0644\u062D\u0644\u0648\u0629", "Grandpa tells stories of the good old days"], ["\u0645\u064A\u0646 \u064A\u062F\u0641\u0639 \u0627\u0644\u0639\u0634\u0627\u0621\u061F \u0645\u0633\u0627\u0628\u0642\u0629 \u0643\u0631\u0645", "Who pays for dinner? A generosity contest"]],
+    b_souq: [["\u0645\u0641\u0627\u0635\u0644\u0629 \u0639\u0644\u0649 \u0628\u0637\u064A\u062E\u0629", "Haggling over a watermelon"], ["\u0627\u0644\u062A\u0627\u062C\u0631 \u064A\u0628\u064A\u0639 \u0639\u0637\u0631 \u063A\u0631\u064A\u0628", "The merchant sells a strange perfume"], ["\u0627\u0644\u0648\u0644\u062F \u0636\u0627\u0639 \u0641\u064A \u0627\u0644\u0633\u0648\u0642", "The kid gets lost in the souq"], ["\u0623\u0628\u0648 \u0633\u0627\u0644\u0645 \u064A\u0646\u0633\u0649 \u0627\u0644\u0623\u0633\u0639\u0627\u0631", "Abu Salem forgets all his prices"]],
+    b_desa: [["\u0627\u0644\u062C\u064A\u0631\u0627\u0646 \u064A\u062A\u0633\u0627\u0628\u0642\u0648\u0646 \u0639\u0644\u0649 \u0623\u062D\u0644\u0649 \u0632\u064A\u0646\u0629 \u0631\u0645\u0636\u0627\u0646", "Neighbours compete for the best Ramadan lights"], ["\u0642\u0637\u0648\u0629 \u0627\u0644\u062D\u0627\u0631\u0629 \u0633\u0631\u0642\u062A \u0627\u0644\u0633\u0645\u0643", "The street cat steals the fish"], ["\u0645\u0633\u0627\u0639\u062F\u0629 \u0627\u0644\u062C\u0627\u0631 \u0627\u0644\u0639\u062C\u0648\u0632", "Helping the old neighbour"], ["\u0627\u0644\u062C\u0645\u0644 \u062F\u062E\u0644 \u0627\u0644\u062D\u0627\u0631\u0629", "A camel wanders into the neighbourhood"]],
+    b_taman: [["\u0646\u0632\u0647\u0629 \u0627\u0644\u0639\u0627\u0626\u0644\u0629 \u0648\u0627\u0644\u0631\u064A\u062D \u062A\u0637\u064A\u0631 \u0627\u0644\u0633\u0641\u0631\u0629", "Family picnic, the wind blows the mat away"], ["\u0627\u0644\u0648\u0644\u062F \u064A\u062A\u0639\u0644\u0645 \u0631\u0643\u0648\u0628 \u0627\u0644\u0633\u064A\u0643\u0644", "The kid learns to ride a bike"], ["\u0645\u0633\u0627\u0628\u0642\u0629 \u062C\u0631\u064A \u0628\u064A\u0646 \u0627\u0644\u062C\u062F \u0648\u0627\u0644\u062D\u0641\u064A\u062F", "A race between grandpa and grandson"], ["\u062A\u0646\u0638\u064A\u0641 \u0627\u0644\u062D\u062F\u064A\u0642\u0629 \u0645\u0639 \u0627\u0644\u0623\u0635\u062F\u0642\u0627\u0621", "Cleaning the park with friends"]],
+    b_gurun: [["\u062D\u0643\u0627\u064A\u0629 \u0627\u0644\u0646\u0627\u0642\u0629 \u0627\u0644\u0636\u0627\u064A\u0639\u0629", "The story of the lost camel"], ["\u0627\u0644\u0643\u0634\u062A\u0629 \u0648\u0627\u0644\u0634\u0627\u064A \u0627\u062D\u062A\u0631\u0642", "Desert camping and the tea burns"], ["\u0639\u062F \u0627\u0644\u0646\u062C\u0648\u0645 \u0645\u0639 \u0627\u0644\u062C\u062F", "Counting stars with grandpa"], ["\u0636\u064A\u0641 \u063A\u0631\u064A\u0628 \u064A\u062C\u064A \u0644\u0644\u062E\u064A\u0645\u0629 \u0628\u0627\u0644\u0644\u064A\u0644", "A strange guest visits the tent at night"]],
+    b_rumah: [["\u0645\u064A\u0646 \u0623\u0643\u0644 \u0627\u0644\u0643\u0628\u0633\u0629\u061F", "Who ate the kabsa?"], ["\u0627\u0644\u0631\u064A\u0645\u0648\u062A \u0636\u0627\u0639", "The TV remote is missing"], ["\u0627\u0644\u0623\u0645 \u062A\u0637\u0628\u062E \u0648\u0627\u0644\u0643\u0644 \u062C\u0648\u0639\u0627\u0646", "Mum cooks and everyone is starving"], ["\u0627\u0644\u0648\u0644\u062F \u064A\u062D\u0627\u0648\u0644 \u064A\u0646\u0638\u0641 \u0627\u0644\u0628\u064A\u062A", "The kid tries to clean the house"]],
+    b_sekolah: [["\u0627\u0644\u0648\u0627\u062C\u0628 \u0623\u0643\u0644\u062A\u0647 \u0627\u0644\u0639\u0646\u0632\u0629", "The goat ate my homework"], ["\u0623\u0648\u0644 \u064A\u0648\u0645 \u0641\u064A \u0627\u0644\u0645\u062F\u0631\u0633\u0629", "First day at school"], ["\u0627\u0644\u0627\u062E\u062A\u0628\u0627\u0631 \u0627\u0644\u0645\u0641\u0627\u062C\u0626", "The surprise test"], ["\u0637\u0627\u0644\u0628 \u064A\u0639\u0644\u0645 \u0627\u0644\u0645\u0639\u0644\u0645 \u0634\u064A \u062C\u062F\u064A\u062F", "A student teaches the teacher something new"]],
+    b_masjid: [["\u0627\u0644\u0633\u0628\u0627\u0642 \u0644\u0635\u0644\u0627\u0629 \u0627\u0644\u062C\u0645\u0639\u0629", "Racing to Friday prayer"], ["\u0627\u0644\u0648\u0644\u062F \u064A\u062D\u0641\u0638 \u0623\u0648\u0644 \u0633\u0648\u0631\u0629", "The kid memorises his first surah"], ["\u0645\u064A\u0646 \u0623\u062E\u0630 \u0627\u0644\u0646\u0639\u0627\u0644\u061F", "Who took my sandals?"], ["\u062A\u062C\u0647\u064A\u0632 \u0627\u0644\u0645\u0633\u062C\u062F \u0644\u0631\u0645\u0636\u0627\u0646", "Getting the mosque ready for Ramadan"]],
+    b_kafe: [["\u0637\u0644\u0628 \u0643\u0631\u0643 \u0648\u062C\u0627\u0647 \u0634\u064A \u062B\u0627\u0646\u064A", "Ordered karak, got something else"], ["\u0627\u0644\u0623\u0635\u062F\u0642\u0627\u0621 \u064A\u062A\u0642\u0627\u0633\u0645\u0648\u0646 \u0627\u0644\u062D\u0633\u0627\u0628", "Friends splitting the bill"], ["\u0627\u0644\u0628\u0627\u0631\u064A\u0633\u062A\u0627 \u0627\u0644\u062C\u062F\u064A\u062F \u0645\u0631\u062A\u0628\u0643", "The new barista is confused"], ["\u0623\u0643\u0628\u0631 \u0643\u0648\u0628 \u0643\u0631\u0643 \u0628\u0627\u0644\u0639\u0627\u0644\u0645", "The biggest karak cup in the world"]],
+    b_klinik: [["\u0627\u0644\u0648\u0644\u062F \u062E\u0627\u064A\u0641 \u0645\u0646 \u0627\u0644\u0625\u0628\u0631\u0629", "The kid is scared of the injection"], ["\u0645\u0631\u064A\u0636 \u064A\u0623\u0643\u0644 \u062D\u0644\u0648\u064A\u0627\u062A \u0648\u0647\u0648 \u0639\u0646\u062F\u0647 \u0633\u0643\u0631", "A diabetic patient sneaking sweets"], ["\u0627\u0644\u062F\u0643\u062A\u0648\u0631 \u0646\u0641\u0633\u0647 \u0645\u0631\u064A\u0636", "The doctor is sick himself"], ["\u0641\u062D\u0635 \u0627\u0644\u0646\u0638\u0631 \u0627\u0644\u0645\u0636\u062D\u0643", "The funny eye test"]],
+    b_pantai: [["\u0635\u064A\u062F \u0627\u0644\u0633\u0645\u0643 \u0648\u0637\u0644\u0639 \u062C\u0648\u062A\u064A", "Fishing and catching a shoe"], ["\u0628\u0646\u0627\u0621 \u0642\u0644\u0639\u0629 \u0631\u0645\u0644 \u0642\u0628\u0644 \u0627\u0644\u0645\u0648\u062C", "Building a sandcastle before the wave"], ["\u0631\u062D\u0644\u0629 \u0628\u0627\u0644\u0633\u0646\u0628\u0648\u0643", "A trip on the dhow"], ["\u0627\u0644\u0634\u0645\u0633 \u062D\u0631\u0642\u062A \u0623\u0628\u0648 \u0633\u0627\u0644\u0645", "Abu Salem gets sunburned"]],
+    b_kebun: [["\u062D\u0635\u0627\u062F \u0627\u0644\u062A\u0645\u0631 \u0645\u0639 \u0627\u0644\u062C\u062F", "Harvesting dates with grandpa"], ["\u0627\u0644\u0639\u0646\u0632\u0629 \u0647\u0631\u0628\u062A \u0645\u0646 \u0627\u0644\u062D\u0638\u064A\u0631\u0629", "The goat escapes the pen"], ["\u0627\u0644\u0628\u0626\u0631 \u0641\u064A\u0647 \u0635\u062F\u0649 \u063A\u0631\u064A\u0628", "The well has a strange echo"], ["\u0645\u064A\u0646 \u0623\u062D\u0644\u0649 \u062A\u0645\u0631\u061F \u0645\u0633\u0627\u0628\u0642\u0629", "Whose dates are sweetest? A contest"]],
+    b_bola: [["\u0645\u0628\u0627\u0631\u0627\u0629 \u0627\u0644\u062D\u0627\u0631\u0629 \u0627\u0644\u0646\u0647\u0627\u0626\u064A\u0629", "The neighbourhood final"], ["\u0627\u0644\u062C\u062F \u064A\u0635\u064A\u0631 \u062D\u0627\u0631\u0633 \u0645\u0631\u0645\u0649", "Grandpa becomes the goalkeeper"], ["\u0627\u0644\u0643\u0631\u0629 \u0637\u0627\u062D\u062A \u0639\u0646\u062F \u0627\u0644\u062C\u064A\u0631\u0627\u0646", "The ball lands at the neighbours'"], ["\u0627\u0644\u0645\u062F\u0631\u0628 \u064A\u0639\u0637\u064A \u062E\u0637\u0629 \u063A\u0631\u064A\u0628\u0629", "The coach has a weird plan"]],
+    b_bandara: [["\u0627\u0644\u0639\u0627\u0626\u0644\u0629 \u0631\u0627\u064A\u062D\u0629 \u0639\u0645\u0631\u0629", "The family is going for Umrah"], ["\u0627\u0644\u0634\u0646\u0637\u0629 \u0636\u0627\u0639\u062A", "The suitcase is lost"], ["\u0627\u0633\u062A\u0642\u0628\u0627\u0644 \u0627\u0644\u0623\u0628 \u0628\u0639\u062F \u0633\u0641\u0631 \u0637\u0648\u064A\u0644", "Welcoming dad after a long trip"], ["\u0627\u0644\u0648\u0644\u062F \u0623\u0648\u0644 \u0645\u0631\u0629 \u064A\u0631\u0643\u0628 \u0637\u064A\u0627\u0631\u0629", "The kid's first flight"]],
+    b_jalan: [["\u062A\u0639\u0644\u064A\u0645 \u0627\u0644\u0648\u0644\u062F \u064A\u0642\u0637\u0639 \u0627\u0644\u0634\u0627\u0631\u0639", "Teaching the kid to cross the road"], ["\u0623\u0628\u0648 \u0633\u0627\u0644\u0645 \u064A\u062F\u0648\u0631 \u0645\u0648\u0642\u0641", "Abu Salem looking for parking"], ["\u0632\u062D\u0645\u0629 \u0642\u0628\u0644 \u0627\u0644\u0641\u0637\u0648\u0631", "Traffic jam before iftar"], ["\u0627\u0644\u062D\u0644\u0627\u0642 \u0642\u0635 \u063A\u0644\u0637", "The barber's haircut goes wrong"]],
+    kantor: [["\u0645\u0648\u0638\u0641 \u062C\u062F\u064A\u062F \u0641\u064A \u0623\u0648\u0644 \u064A\u0648\u0645", "A new employee's first day"], ["\u0627\u0644\u0627\u062C\u062A\u0645\u0627\u0639 \u0627\u0644\u0644\u064A \u0645\u0627 \u064A\u062E\u0644\u0635", "The meeting that never ends"], ["\u0627\u0644\u0645\u062F\u064A\u0631 \u064A\u0628\u064A \u0627\u0644\u062A\u0642\u0631\u064A\u0631 \u0627\u0644\u062D\u064A\u0646", "The boss wants the report now"], ["\u0627\u0644\u0637\u0627\u0628\u0639\u0629 \u062E\u0631\u0628\u062A", "The printer breaks down"]]
   };
-  $$("#dseg button").forEach((b) => b.onclick = () => {
-    P.dialect = b.dataset.d;
-    $$("#dseg button").forEach((x) => x.classList.toggle("on", x === b));
-  });
+  var IB_MAP = { majlis: "b_majlis", souq: "b_souq", jalan: "b_jalan", baqala: "b_jalan", taman: "b_taman", gurun: "b_gurun", rumah: "b_rumah", kamar: "b_rumah", dapur: "b_rumah", sufra: "b_rumah", sekolah: "b_sekolah", masjid: "b_masjid", masjidDalam: "b_masjid", kafe: "b_kafe", restoran: "b_kafe", klinik: "b_klinik", pantai: "b_pantai", mazraa: "b_kebun", matar: "b_bandara" };
+  var IB_GEN = [
+    ["\u062C\u062D\u0627 \u064A\u0628\u064A\u0639 \u062D\u0645\u0627\u0631\u0647 \u0641\u064A \u0627\u0644\u0633\u0648\u0642", "Juha sells his donkey in the souq"],
+    ["\u0637\u0641\u0644 \u064A\u062A\u0639\u0644\u0645 \u0622\u062F\u0627\u0628 \u0627\u0644\u0636\u064A\u0627\u0641\u0629", "A kid learns how to host guests"],
+    ["\u0642\u0635\u0629 \u0627\u0644\u0643\u0631\u0645 \u0641\u064A \u0644\u064A\u0644\u0629 \u0627\u0644\u0635\u062D\u0631\u0627\u0621", "A tale of generosity on a desert night"],
+    ["\u0623\u0648\u0644 \u064A\u0648\u0645 \u0635\u064A\u0627\u0645 \u0644\u0644\u0648\u0644\u062F", "The kid's first day of fasting"],
+    ["\u0639\u064A\u062F\u064A\u0629 \u0627\u0644\u0639\u064A\u062F \u0648\u064A\u0646 \u0631\u0627\u062D\u062A\u061F", "Where did the Eid money go?"],
+    ["\u0627\u0644\u062C\u062F\u0629 \u062A\u0639\u0644\u0645 \u0627\u0644\u062D\u0641\u064A\u062F\u0629 \u0627\u0644\u0637\u0628\u062E", "Grandma teaches cooking"],
+    ["\u062A\u062D\u062F\u064A \u0645\u0627 \u0646\u0633\u062A\u062E\u062F\u0645 \u0627\u0644\u062C\u0648\u0627\u0644 \u064A\u0648\u0645 \u0643\u0627\u0645\u0644", "A whole day without phones"],
+    ["\u0627\u0644\u0635\u062F\u0642 \u064A\u0646\u062C\u064A: \u0642\u0635\u0629 \u0642\u0635\u064A\u0631\u0629", "Honesty saves the day"],
+    ["\u0645\u0642\u0644\u0628 \u0627\u0644\u0623\u0635\u062F\u0642\u0627\u0621 \u0641\u064A \u0627\u0644\u0636\u064A\u0641", "Friends prank the guest"],
+    ["\u0627\u0644\u0648\u0644\u062F \u064A\u0628\u064A \u064A\u0635\u064A\u0631 \u062A\u0627\u062C\u0631", "The kid wants to be a merchant"],
+    ["\u0633\u0628\u0627\u0642 \u0627\u0644\u0647\u062C\u0646 \u0627\u0644\u0635\u063A\u064A\u0631", "A little camel race"],
+    ["\u0627\u0644\u0628\u062D\u062B \u0639\u0646 \u0627\u0644\u0647\u0644\u0627\u0644", "Looking for the new moon"],
+    ["\u064A\u0648\u0645 \u0627\u0644\u0631\u064A\u0627\u0636\u0629 \u0627\u0644\u0639\u0627\u0626\u0644\u064A", "Family sports day"],
+    ["\u0627\u0644\u0636\u064A\u0641 \u064A\u062A\u0643\u0644\u0645 \u0644\u0647\u062C\u0629 \u062B\u0627\u0646\u064A\u0629", "The guest speaks another dialect"],
+    ["\u0627\u0644\u0623\u0628 \u064A\u062A\u0639\u0644\u0645 \u0627\u0644\u062A\u0643\u0646\u0648\u0644\u0648\u062C\u064A\u0627", "Dad learns new technology"],
+    ["\u0647\u062F\u064A\u0629 \u0645\u0641\u0627\u062C\u0623\u0629 \u0644\u0644\u0623\u0645", "A surprise gift for mum"]
+  ];
+  var IDEA_OFF = 0;
+  function ideaList() {
+    const envs = [...new Set(P.scenes.map((s) => s.env))].map((e) => IB[e] ? e : IB_MAP[e]).filter(Boolean);
+    const local = envs.flatMap((e) => IB[e] || []), other = Object.entries(IB).filter(([k]) => !envs.includes(k)).flatMap(([, v]) => v);
+    return [...local, ...IB_GEN, ...other];
+  }
+  function renderIdeas() {
+    const all = ideaList(), n = 8, start = all.length ? IDEA_OFF % all.length : 0, pick = [];
+    for (let k = 0; k < Math.min(n, all.length); k++) pick.push(all[(start + k) % all.length]);
+    $("#ideas").innerHTML = pick.map(([a, e]) => `<button class="chip">${esc(t(a, e))}</button>`).join("");
+    $$("#ideas .chip").forEach((b) => b.onclick = () => {
+      $("#idea").value = b.textContent;
+      $$("#ideas .chip").forEach((x) => x.classList.toggle("on", x === b));
+    });
+  }
+  $("#moreideas").onclick = () => {
+    IDEA_OFF += 8;
+    renderIdeas();
+  };
+  function ideaFromTemplate(T) {
+    AI_SETS = [...new Set(T.scenes.map((s) => s.env))];
+    IDEA_OFF = 0;
+    $("#idea").value = tName(T);
+    $("#tnote").hidden = false;
+    renderIdeas();
+    tab("ai");
+  }
+  var DIALECTS = [
+    ["gulf", "\u{1F334} \u062E\u0644\u064A\u062C\u064A", "\u{1F334} Gulf"],
+    ["saudi", "\u{1F1F8}\u{1F1E6} \u0633\u0639\u0648\u062F\u064A", "\u{1F1F8}\u{1F1E6} Saudi"],
+    ["emirati", "\u{1F1E6}\u{1F1EA} \u0625\u0645\u0627\u0631\u0627\u062A\u064A", "\u{1F1E6}\u{1F1EA} Emirati"],
+    ["kuwaiti", "\u{1F1F0}\u{1F1FC} \u0643\u0648\u064A\u062A\u064A", "\u{1F1F0}\u{1F1FC} Kuwaiti"],
+    ["qatari", "\u{1F1F6}\u{1F1E6} \u0642\u0637\u0631\u064A", "\u{1F1F6}\u{1F1E6} Qatari"],
+    ["omani", "\u{1F1F4}\u{1F1F2} \u0639\u0645\u0627\u0646\u064A", "\u{1F1F4}\u{1F1F2} Omani"],
+    ["bahraini", "\u{1F1E7}\u{1F1ED} \u0628\u062D\u0631\u064A\u0646\u064A", "\u{1F1E7}\u{1F1ED} Bahraini"],
+    ["iraqi", "\u{1F1EE}\u{1F1F6} \u0639\u0631\u0627\u0642\u064A", "\u{1F1EE}\u{1F1F6} Iraqi"],
+    ["egy", "\u{1F1EA}\u{1F1EC} \u0645\u0635\u0631\u064A", "\u{1F1EA}\u{1F1EC} Egyptian"],
+    ["lev", "\u{1F1F8}\u{1F1FE} \u0634\u0627\u0645\u064A", "\u{1F1F8}\u{1F1FE} Levantine"],
+    ["maghrebi", "\u{1F1F2}\u{1F1E6} \u0645\u063A\u0631\u0628\u064A", "\u{1F1F2}\u{1F1E6} Moroccan"],
+    ["fusha", "\u{1F4D6} \u0641\u0635\u062D\u0649", "\u{1F4D6} Fusha"]
+  ];
+  function renderDialects() {
+    $("#dseg").innerHTML = DIALECTS.map(([k, a, e]) => `<button class="chip ${P.dialect === k ? "on" : ""}" data-d="${k}">${t(a, e)}</button>`).join("");
+    $$("#dseg .chip").forEach((b) => b.onclick = () => {
+      P.dialect = b.dataset.d;
+      renderDialects();
+    });
+  }
   $$("#nseg button").forEach((b) => b.onclick = () => {
     NSC = +b.dataset.n;
     $$("#nseg button").forEach((x) => x.classList.toggle("on", x === b));
@@ -7668,6 +8230,8 @@ textarea{resize:vertical;min-height:46px}
     try {
       stop();
       await aiScript(idea, NSC);
+      AI_SETS = [];
+      $("#tnote").hidden = true;
       SEL = 0;
       changed();
       seek(0);
