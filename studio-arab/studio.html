@@ -71,8 +71,8 @@ if(window.__studioStarted)return;window.__studioStarted=true;
   };
   var shade = (c, k) => mul(c, [k, k, k]);
   var mix = (a, b, t2) => {
-    const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16);
-    const ch = (s) => Math.round((A >> s & 255) * (1 - t2) + (B >> s & 255) * t2).toString(16).padStart(2, "0");
+    const A2 = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16);
+    const ch = (s) => Math.round((A2 >> s & 255) * (1 - t2) + (B >> s & 255) * t2).toString(16).padStart(2, "0");
     return `#${ch(16)}${ch(8)}${ch(0)}`;
   };
   var rnd = (seed, k) => {
@@ -989,10 +989,10 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         footStroke(p, [fx - side * 2 * u, fy], [fx + side * 11.5 * u, fy + footTilt], footW, footCol);
       }
     }
-    const sway = mode === "run" ? 4.2 * Math.sin(two * phase) : mode === "march" ? 1.8 * Math.sin(two * phase) : mode === "stroll" ? 1.6 * Math.sin(two * phase) : 0;
+    const sway2 = mode === "run" ? 4.2 * Math.sin(two * phase) : mode === "march" ? 1.8 * Math.sin(two * phase) : mode === "stroll" ? 1.6 * Math.sin(two * phase) : 0;
     const poseTilt = mode === "dive" ? 24 * (facing || 1) : mode === "run" ? 11 * (facing || 1) : mode === "crouch" ? 10 * (facing || 1) : mode === "lean" ? 8 * (facing || 1) : 0;
-    const A = tilt + bend + poseTilt + sway;
-    p.rot = A ? [rad(A), 300, hipY] : null;
+    const A2 = tilt + bend + poseTilt + sway2;
+    p.rot = A2 ? [rad(A2), 300, hipY] : null;
     const dress = (!!o.dress || o.torsoMode === "robe") && mode !== "sit" && mode !== "fall";
     const T = {
       a: Bd.tw / 2 * W / 1.04 * clamp(inflate, 0.72, 1.72),
@@ -1300,7 +1300,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     const hxC = 300 + (headOff ? headOff[0] * u : 0);
     const hcC = chin - H2.b + (headOff ? headOff[1] * u : 0);
     const crownC = hcC - H2.b;
-    const Ah = A + headTilt, [cpx, cpy] = rotAbout([300, chin], rad(A), [300, hipY]);
+    const Ah = A2 + headTilt, [cpx, cpy] = rotAbout([300, chin], rad(A2), [300, hipY]);
     p.rot = Ah ? [rad(Ah), hxC, hcC + H2.b, cpx - 300, cpy - chin] : null;
     hatBehind(p, o, H2, hxC, hcC, light2, thick, ow, false);
     const hp = blobPts(hxC, hcC, H2);
@@ -1350,7 +1350,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
   };
   var ik = (hip, ank, l1, l2) => {
     const dx = ank[0] - hip[0], dy = ank[1] - hip[1], d = clamp(Math.hypot(dx, dy), 1, l1 + l2 - 0.01);
-    const A = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)), k = Math.atan2(dy, dx) - A;
+    const A2 = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)), k = Math.atan2(dy, dx) - A2;
     return [hip[0] + l1 * Math.cos(k), hip[1] + l1 * Math.sin(k)];
   };
   var SWING_HIP = 733;
@@ -1833,6 +1833,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       leaf.scale.set(1, 1, 0.25);
       leaf.lookAt(x + Math.cos(a) * 3, topY - 0.35 * s, z + Math.sin(a) * 3);
       leaf.rotateX(Math.PI / 2 + 0.5);
+      leaf.userData.sway = 1;
     }
   };
   var dallah = (x, y, z, s = 1) => {
@@ -1934,7 +1935,13 @@ if(window.__studioStarted)return;window.__studioStarted=true;
   };
   var tree = (x, z, s = 1) => {
     cyl(0.1 * s, 0.16 * s, 1.6 * s, std("#7a5230"), x, 0.8 * s, z, 8);
-    for (const [dx, dy, dz, r] of [[0, 2, 0, 0.8], [0.45, 1.75, 0.2, 0.55], [-0.45, 1.8, -0.1, 0.6], [0.1, 2.5, -0.1, 0.55]]) add(new THREE.SphereGeometry(r * s, 14, 10), std("#4f9e3a", 0.85), x + dx * s, dy * s, z + dz * s);
+    for (const [dx, dy, dz, r] of [[0, 2, 0, 0.8], [0.45, 1.75, 0.2, 0.55], [-0.45, 1.8, -0.1, 0.6], [0.1, 2.5, -0.1, 0.55]]) {
+      const b = add(new THREE.SphereGeometry(r * s, 14, 10), std("#4f9e3a", 0.85), x + dx * s, dy * s, z + dz * s);
+      const x0 = b.position.x, ph = x + dy;
+      anim((t2) => {
+        b.position.x = x0 + Math.sin(t2 * 1.1 + ph) * 0.04 * dy * s;
+      });
+    }
   };
   var ENVS = [
     {
@@ -2985,9 +2992,380 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       }
     }
   ];
+  var A = [];
+  var anim = (f) => {
+    A.push(f);
+  };
+  var hash = (i) => {
+    const s = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  var _rad = null;
+  var radTex = () => _rad || (_rad = tex(128, 128, (g) => {
+    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, "rgba(255,255,255,1)");
+    gr.addColorStop(0.22, "rgba(255,255,255,.6)");
+    gr.addColorStop(0.55, "rgba(255,255,255,.15)");
+    gr.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 128, 128);
+  }));
+  var _shaft = null;
+  var shaftTex = () => _shaft || (_shaft = tex(128, 256, (g) => {
+    const v = g.createLinearGradient(0, 0, 0, 256);
+    v.addColorStop(0, "rgba(255,255,255,0)");
+    v.addColorStop(0.08, "rgba(255,255,255,.9)");
+    v.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = v;
+    g.fillRect(0, 0, 128, 256);
+    g.globalCompositeOperation = "destination-in";
+    const h = g.createLinearGradient(0, 0, 128, 0);
+    h.addColorStop(0, "rgba(0,0,0,0)");
+    h.addColorStop(0.3, "rgba(0,0,0,1)");
+    h.addColorStop(0.7, "rgba(0,0,0,1)");
+    h.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = h;
+    g.fillRect(0, 0, 128, 256);
+  }));
+  var _cloud = null;
+  var cloudTex = () => _cloud || (_cloud = tex(256, 128, (g) => {
+    g.filter = "blur(6px)";
+    g.fillStyle = "rgba(255,255,255,.95)";
+    for (const [x, y, r] of [[70, 80, 36], [110, 62, 46], [160, 70, 40], [195, 86, 28], [130, 90, 40]]) {
+      g.beginPath();
+      g.arc(x, y, r, 0, 6.3);
+      g.fill();
+    }
+  }));
+  var _leaf = null;
+  var leafTex = () => _leaf || (_leaf = tex(64, 64, (g) => {
+    g.fillStyle = "#fff";
+    g.beginPath();
+    g.ellipse(32, 32, 26, 11, 0.6, 0, 6.3);
+    g.fill();
+  }));
+  var glow = (x, y, z, size, color, flick = 0.06, op = 0.7) => {
+    const m = new THREE.SpriteMaterial({ map: radTex(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: op });
+    const s = new THREE.Sprite(m);
+    s.position.set(x, y, z);
+    s.scale.setScalar(size);
+    G.add(s);
+    if (flick) {
+      const seed = hash(x * 7 + z * 3) * 10;
+      anim((t2) => {
+        const k = 1 + flick * (Math.sin(t2 * 8.3 + seed) * 0.6 + Math.sin(t2 * 21.7 + seed * 2) * 0.4);
+        s.scale.setScalar(size * k);
+        m.opacity = op * k;
+      });
+    }
+    return s;
+  };
+  var shaft = (x, y, z, w, len, tilt, ry, color, op = 0.2) => {
+    const grp = new THREE.Group();
+    grp.position.set(x, y, z);
+    grp.rotation.set(0, ry, 0, "YXZ");
+    const inner = new THREE.Group();
+    inner.rotation.x = -tilt;
+    grp.add(inner);
+    const m = new THREE.MeshBasicMaterial({ map: shaftTex(), color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    for (const r of [0, Math.PI / 2]) {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(w, len).translate(0, -len / 2, 0), m);
+      p.rotation.y = r;
+      inner.add(p);
+    }
+    G.add(grp);
+    const seed = hash(x + z) * 6;
+    anim((t2) => {
+      m.opacity = op * (0.85 + 0.15 * Math.sin(t2 * 0.7 + seed));
+    });
+    return grp;
+  };
+  var motes = (cx, cy, cz, w, h, d, n, color, size = 0.035, op = 0.8) => {
+    const geo = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), base = [];
+    for (let i = 0; i < n; i++) base.push(cx + (hash(i) - 0.5) * w, cy + (hash(i + 99) - 0.5) * h, cz + (hash(i + 199) - 0.5) * d);
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    const m = new THREE.PointsMaterial({ map: radTex(), color, size, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true });
+    const pts = new THREE.Points(geo, m);
+    pts.frustumCulled = false;
+    G.add(pts);
+    anim((t2) => {
+      for (let i = 0; i < n; i++) {
+        const ph = hash(i + 7) * 6.28;
+        pos[i * 3] = base[i * 3] + Math.sin(t2 * 0.35 + ph) * 0.18;
+        pos[i * 3 + 1] = base[i * 3 + 1] + Math.sin(t2 * 0.25 + ph * 1.7) * 0.14;
+        pos[i * 3 + 2] = base[i * 3 + 2] + Math.cos(t2 * 0.3 + ph) * 0.12;
+      }
+      geo.attributes.position.needsUpdate = true;
+      m.opacity = op * (0.85 + 0.15 * Math.sin(t2 * 1.3));
+    });
+  };
+  var leaves = (cx, cz, w, d, top, n, colors, size = 0.12) => {
+    for (let c = 0; c < colors.length; c++) {
+      const k = Math.ceil(n / colors.length), geo = new THREE.BufferGeometry(), pos = new Float32Array(k * 3);
+      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      const m = new THREE.PointsMaterial({ map: leafTex(), color: colors[c], size, transparent: true, alphaTest: 0.3, depthWrite: false });
+      const pts = new THREE.Points(geo, m);
+      pts.frustumCulled = false;
+      G.add(pts);
+      anim((t2) => {
+        for (let i = 0; i < k; i++) {
+          const j = i + c * 50, sp = 0.35 + hash(j) * 0.35, ph = hash(j + 3), y = top - (t2 * sp / top + ph) % 1 * top;
+          pos[i * 3] = cx + (hash(j + 5) - 0.5) * w + Math.sin(t2 * 1.4 + j) * 0.35;
+          pos[i * 3 + 1] = y;
+          pos[i * 3 + 2] = cz + (hash(j + 9) - 0.5) * d + Math.cos(t2 * 1.1 + j) * 0.2;
+        }
+        geo.attributes.position.needsUpdate = true;
+      });
+    }
+  };
+  var steam = (x, y, z, n = 6, color = "#ffffff", spread = 0.1, rise = 0.7, size = 0.28, op = 0.28) => {
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.SpriteMaterial({ map: radTex(), color, transparent: true, depthWrite: false, opacity: 0 });
+      const s = new THREE.Sprite(m);
+      G.add(s);
+      const ph = i / n, sx = (hash(i + x * 10) - 0.5) * spread;
+      anim((t2) => {
+        const u = (t2 * 0.45 + ph) % 1;
+        s.position.set(x + sx + Math.sin(t2 * 2 + i) * 0.05 * u, y + u * rise, z);
+        s.scale.setScalar(size * (0.4 + u));
+        m.opacity = op * Math.sin(u * Math.PI);
+      });
+    }
+  };
+  var embers = (x, y, z, n = 24) => {
+    const geo = new THREE.BufferGeometry(), pos = new Float32Array(n * 3);
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    const m = new THREE.PointsMaterial({ map: radTex(), color: "#ffb14a", size: 0.07, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const pts = new THREE.Points(geo, m);
+    pts.frustumCulled = false;
+    G.add(pts);
+    anim((t2) => {
+      for (let i = 0; i < n; i++) {
+        const u = (t2 * (0.3 + hash(i) * 0.3) + hash(i + 4)) % 1;
+        pos[i * 3] = x + Math.sin(t2 * 2 + i * 3) * 0.25 * u;
+        pos[i * 3 + 1] = y + u * 2.4;
+        pos[i * 3 + 2] = z + Math.cos(t2 * 1.7 + i) * 0.2 * u;
+      }
+      geo.attributes.position.needsUpdate = true;
+    });
+  };
+  var bulbs = (x0, x1, y, z, sag, n, colors = ["#ffd27a", "#ff7a6a", "#7ad0ff", "#a8ff8a"]) => {
+    const pts = [];
+    for (let i = 0; i <= 24; i++) {
+      const u = i / 24;
+      pts.push(new THREE.Vector3(lerpN(x0, x1, u), y - sag * 4 * u * (1 - u), z));
+    }
+    G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: "#2a2218" })));
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n, px = lerpN(x0, x1, u), py = y - sag * 4 * u * (1 - u) - 0.06, c = colors[i % colors.length];
+      add(new THREE.SphereGeometry(0.045, 10, 8), new THREE.MeshBasicMaterial({ color: c }), px, py, z, false, false);
+      const g = glow(px, py, z, 0.42, c, 0, 0.55);
+      const seed = hash(i + x0) * 6.28, gm = g.material;
+      anim((t2) => {
+        const k = 0.65 + 0.35 * Math.max(0, Math.sin(t2 * 2.2 + seed));
+        gm.opacity = 0.6 * k;
+        g.scale.setScalar(0.42 * (0.8 + 0.3 * k));
+      });
+    }
+  };
+  var lerpN = (a, b, u) => a + (b - a) * u;
+  var clouds = (n, y, z, w, s = 3) => {
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.SpriteMaterial({ map: cloudTex(), transparent: true, depthWrite: false, opacity: 0.9, fog: false });
+      const sp = new THREE.Sprite(m);
+      G.add(sp);
+      const sc = s * (0.7 + hash(i) * 0.6), y0 = y + hash(i + 2) * 2, sp0 = 0.08 + hash(i + 5) * 0.08;
+      sp.scale.set(sc * 2, sc, 1);
+      anim((t2) => {
+        sp.position.set((hash(i + 8) * w + t2 * sp0) % w - w / 2, y0, z - hash(i + 3) * 4);
+      });
+    }
+  };
+  var stars = (n, y, z, w, h) => {
+    for (let i = 0; i < n; i++) {
+      const g = glow((hash(i) - 0.5) * w, y + hash(i + 1) * h, z, 0.25 + hash(i + 2) * 0.25, "#fff6d8", 0, 0.8);
+      const gm = g.material, ph = hash(i + 3) * 6.28;
+      anim((t2) => {
+        gm.opacity = 0.45 + 0.4 * Math.sin(t2 * (1.5 + hash(i + 4) * 2) + ph);
+      });
+    }
+  };
+  var glints = (cx, y, cz, w, d, n) => {
+    for (let i = 0; i < n; i++) {
+      const g = glow(cx + (hash(i) - 0.5) * w, y, cz + (hash(i + 1) - 0.5) * d, 0.35, "#fffbe8", 0, 0);
+      const gm = g.material, ph = hash(i + 2) * 6.28;
+      anim((t2) => {
+        gm.opacity = Math.max(0, Math.sin(t2 * (2 + hash(i + 3) * 2) + ph)) ** 6 * 0.9;
+      });
+    }
+  };
+  var flicker = (amount = 0.12) => {
+    G.traverse((o) => {
+      if (o.isPointLight) {
+        const l = o, i0 = l.intensity, seed = hash(l.position.x * 5 + l.position.z) * 9;
+        anim((t2) => {
+          l.intensity = i0 * (1 + amount * (Math.sin(t2 * 7.1 + seed) * 0.5 + Math.sin(t2 * 17.3 + seed) * 0.3 + Math.sin(t2 * 3.1 + seed) * 0.2));
+        });
+      }
+    });
+  };
+  var sway = (amt = 0.05) => {
+    for (const o of G.children) {
+      const u = o.userData;
+      if (u.sway) {
+        const r0 = o.rotation.clone(), seed = hash(o.position.x * 3 + o.position.z) * 6.28;
+        anim((t2) => {
+          o.rotation.z = r0.z + Math.sin(t2 * 1.2 + seed) * amt * u.sway;
+          o.rotation.x = r0.x + Math.sin(t2 * 0.9 + seed * 2) * amt * 0.5 * u.sway;
+        });
+      }
+    }
+  };
+  var LIFE = {
+    majlis: () => {
+      for (const sx of [-2.6, 2.6]) {
+        shaft(sx, 2.8, -3.4, 1, 5.2, 0.75, 0, "#ffe2a8", 0.16);
+      }
+      motes(0, 1.6, -1.2, 6, 2.6, 3, 70, "#ffe6b0");
+      glow(0, 3.62, -1.6, 1.4, "#ffb347");
+      for (const sx of [-1.45, 1.45]) glow(sx, 2.55, -3.4, 0.9, "#ffbe70");
+      steam(-0.15, 0.82, -1.55, 5);
+      flicker(0.1);
+    },
+    kantor: () => {
+      for (const z of [-2.2, -0.4]) shaft(-4.1, 3.6, z, 1.2, 6, 0.7, Math.PI / 2, "#fff4dc", 0.13);
+      motes(-1, 1.8, -1, 6, 3, 3, 50, "#fff4dc", 0.03);
+      steam(-1.75, 0.72, -0.5, 4);
+      for (const x of [-2.5, 0, 2.5]) glow(x, 4.85, -1, 1.6, "#fff2d0", 0, 0.35);
+    },
+    kafe: () => {
+      for (const x of [-1.5, 0, 1.5]) glow(x, 3.15, -2.2, 1.2, "#ffd08a");
+      bulbs(-3.8, 3.8, 4.3, -1, 0.45, 18);
+      steam(0.4, 1.2, -3, 5);
+      steam(-0.45, 1.5, -3, 4);
+      motes(0, 1.8, -1.2, 6, 2.6, 3, 60, "#ffd8a0");
+      flicker(0.1);
+    },
+    souq: () => {
+      bulbs(-4, 4, 3.6, -0.4, 0.5, 16);
+      motes(0, 1.6, -0.5, 8, 3, 4, 90, "#ffe0a0", 0.03);
+      clouds(5, 6.5, -14, 30, 3.2);
+      flicker(0.08);
+    },
+    masjid: () => {
+      motes(0, 1.8, -0.8, 8, 3, 4, 70, "#fff0c8", 0.03);
+      clouds(5, 7.5, -16, 32, 3.5);
+      leaves(0, -1, 8, 4, 4.2, 10, ["#f6f0e0", "#ffd7e0"], 0.09);
+    },
+    jalan: () => {
+      bulbs(-3.8, 3.8, 3.4, -0.6, 0.45, 14);
+      motes(0, 1.6, -0.5, 8, 3, 4, 70, "#ffe0a0", 0.03);
+      clouds(5, 7, -15, 30, 3.2);
+      leaves(0, -1, 8, 3, 4, 10, ["#7ab04a", "#d8a03a"], 0.1);
+    },
+    gurun: () => {
+      stars(60, 4, -18, 40, 8);
+      embers(0, 0.35, 0.9, 30);
+      glow(0, 0.45, 0.9, 1.8, "#ff8a2a", 0.15, 0.85);
+      glow(0, 0.3, 0.9, 3.4, "#ff6a1a", 0.1, 0.3);
+      for (const sx of [-2.2, 2.2]) glow(sx, 1.95, -0.9, 0.9, "#ffb86a");
+      steam(0.62, 0.45, 0.7, 4, "#cccccc");
+      flicker(0.25);
+    },
+    sufra: () => {
+      shaft(0, 2.6, -3.4, 1.1, 5, 0.7, 0, "#ffe6b8", 0.18);
+      motes(0, 1.6, -1.4, 5, 2.6, 3, 70, "#ffe6b0");
+      steam(0, 0.3, -1.55, 7, "#ffffff", 0.35, 0.8, 0.32, 0.3);
+      for (const sx of [-1.8, 1.8]) glow(sx, 3.52, -1.5, 1.1, "#ffb347");
+      flicker(0.1);
+    },
+    dapur: () => {
+      shaft(-0.6, 2.5, -3.45, 1, 5, 0.75, 0, "#fff6e0", 0.17);
+      motes(-0.4, 1.6, -1.6, 5, 2.4, 3, 50, "#fff6e0", 0.03);
+      for (const x of [0.65, 1.15]) steam(x, 1.32, -3.2, 6, "#ffffff", 0.12, 0.9, 0.3, 0.3);
+      glow(0.65, 1.02, -3.2, 0.5, "#ff8a3a", 0.2);
+    },
+    restoran: () => {
+      for (const x of [-2.4, -0.1, 2.2]) glow(x, 3.42, -1.6, 1.2, "#ffb347");
+      bulbs(-3.8, 3.8, 4.4, -0.8, 0.4, 18, ["#ffd27a", "#ffb05a"]);
+      steam(-0.1, 1.05, -1.7, 6);
+      motes(0, 1.8, -1.2, 6, 2.6, 3, 50, "#ffd8a0", 0.03);
+      flicker(0.12);
+    },
+    rumah: () => {
+      shaft(1.6, 2.9, -3.4, 1.6, 5, 0.7, 0, "#fff2d6", 0.17);
+      motes(0.6, 1.6, -1.6, 5, 2.6, 3, 60, "#fff0d0");
+      steam(-0.1, 0.52, -1.35, 4);
+      glow(-3.85, 1.35, -1.2, 1.6, "#5a9ae8", 0.05, 0.35);
+      glow(0, 4.85, -1.3, 1.6, "#ffe8c8", 0, 0.4);
+    },
+    kamar: () => {
+      shaft(0.4, 2.85, -3.4, 1.1, 4.8, 0.75, 0, "#bcd4ff", 0.16);
+      glow(1.6, 1.22, -3.15, 0.9, "#ffd59a", 0.05);
+      motes(0, 1.5, -1.6, 5, 2.4, 3, 45, "#dce8ff", 0.03);
+    },
+    sekolah: () => {
+      for (const z of [-2.2, 0.2]) shaft(4.1, 2.9, z, 1.3, 5.5, 0.65, -Math.PI / 2, "#fff6dc", 0.15);
+      motes(1, 1.8, -1, 6, 3, 3, 60, "#fff6dc", 0.03);
+    },
+    klinik: () => {
+      for (const x of [-2, 0, 2]) glow(x, 4.85, -1, 1.6, "#ffffff", 0, 0.3);
+      motes(0, 1.8, -1, 6, 3, 3, 30, "#ffffff", 0.025, 0.5);
+      glow(2.45, 1.1, -1.9, 0.6, "#7ab8c8", 0.03, 0.4);
+    },
+    baqala: () => {
+      for (const x of [-2, 0, 2]) glow(x, 4.85, -1, 1.6, "#fff8e8", 0, 0.3);
+      motes(0, 1.8, -1, 6, 3, 3, 40, "#fff6e0", 0.03);
+      glow(2.3, 1.42, -1.36, 0.4, "#3aa070", 0.03, 0.5);
+    },
+    taman: () => {
+      sway(0.06);
+      leaves(0, -2, 10, 6, 4.5, 30, ["#7ab04a", "#d8a03a", "#c86a2a"]);
+      clouds(6, 7, -14, 34, 3.4);
+      motes(0, 1.4, -1, 8, 2.5, 4, 40, "#fff8c0", 0.04);
+      for (const x of [-1.4, 3]) glow(x, 2.7, -3, 0.7, "#fff0c0", 0.03, 0.4);
+      shaft(-1.5, 7, -5, 2.2, 9, 0.5, 0.3, "#fff6d8", 0.08);
+      shaft(2.2, 7, -6, 2.2, 9, 0.5, -0.2, "#fff6d8", 0.08);
+    },
+    pantai: () => {
+      sway(0.07);
+      clouds(7, 8, -26, 50, 4.5);
+      glints(0, -0.1, -14, 30, 14, 40);
+      for (const x of [-5.2, 0.6, 5.2]) glow(x, 2.9, -2.6, 0.7, "#fff0c0", 0.03, 0.35);
+      motes(0, 1.5, -1, 8, 2.5, 4, 25, "#ffffff", 0.03, 0.5);
+    },
+    mazraa: () => {
+      sway(0.06);
+      leaves(0, -3, 12, 6, 4.5, 22, ["#c8a050", "#8a7a3a"], 0.11);
+      motes(0, 1.4, -1.5, 9, 2.6, 5, 60, "#ffe8a8", 0.035);
+      clouds(6, 8, -18, 40, 4);
+      shaft(-2, 8, -7, 2.4, 10, 0.45, 0.25, "#fff2c8", 0.08);
+      shaft(2.5, 8, -8, 2.4, 10, 0.45, -0.2, "#fff2c8", 0.08);
+    },
+    matar: () => {
+      for (const x of [-3, 0, 3]) glow(x, 5.3, -1, 1.8, "#ffffff", 0, 0.3);
+      shaft(-2.5, 5.5, -3.5, 2, 7, 0.6, 0, "#fff6e0", 0.1);
+      shaft(2.5, 5.5, -3.5, 2, 7, 0.6, 0, "#fff6e0", 0.1);
+      motes(0, 2, -1.5, 8, 3, 3, 40, "#ffffff", 0.03, 0.5);
+    },
+    masjidDalam: () => {
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * Math.PI * 2;
+        glow(Math.cos(a) * 0.8, 4, -1.4 + Math.sin(a) * 0.8, 0.6, "#ffd890", 0.05);
+      }
+      glow(0, 4, -1.4, 2.6, "#ffc870", 0.04, 0.35);
+      for (const x of [-3.2, 3.2]) shaft(x, 5.6, -3.4, 1, 6, 0.55, 0, "#ffeac0", 0.13);
+      motes(0, 2, -1.4, 6, 3.2, 3, 70, "#ffe6b0");
+      flicker(0.08);
+    }
+  };
   var buildEnv = (d, g) => {
     G = g;
+    A = [];
     d.build(g);
+    (LIFE[d.id] || (() => {
+    }))();
+    return A;
   };
 
   // harness/templates.ts
@@ -3001,9 +3379,9 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         env: "majlis",
         cast: [{ who: "host", spot: 0, enter: true }, { who: "tamu", spot: 2 }],
         lines: [
-          L("host", "Assalamualaikum! Selamat datang di majlis saya.", "\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u064A\u0643\u0645! \u0623\u0647\u0644\u0627\u064B \u0648\u0633\u0647\u0644\u0627\u064B \u0641\u064A \u0645\u062C\u0644\u0633\u064A.", "Peace be upon you! Welcome to my majlis."),
-          L("tamu", "Waalaikumsalam, wah kopinya wangi sekali!", "\u0648\u0639\u0644\u064A\u0643\u0645 \u0627\u0644\u0633\u0644\u0627\u0645\u060C \u0645\u0627 \u0623\u0637\u064A\u0628 \u0631\u0627\u0626\u062D\u0629 \u0627\u0644\u0642\u0647\u0648\u0629!", "And upon you peace, that coffee smells amazing!"),
-          L("host", "Silakan duduk, kurmanya baru datang dari Madinah.", "\u062A\u0641\u0636\u0644 \u0628\u0627\u0644\u062C\u0644\u0648\u0633\u060C \u0627\u0644\u062A\u0645\u0631 \u0648\u0635\u0644 \u0645\u0646 \u0627\u0644\u0645\u062F\u064A\u0646\u0629.", "Please sit, the dates just arrived from Madinah.")
+          L("host", "Assalamualaikum! Selamat datang di majlis saya.", "\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u064A\u0643\u0645! \u064A\u0627 \u0647\u0644\u0627 \u0648\u0645\u0631\u062D\u0628\u0627\u060C \u062D\u064A\u0627\u0643 \u0628\u0627\u0644\u0645\u062C\u0644\u0633.", "Peace be upon you! Welcome to my majlis."),
+          L("tamu", "Waalaikumsalam, wah kopinya wangi sekali!", "\u0648\u0639\u0644\u064A\u0643\u0645 \u0627\u0644\u0633\u0644\u0627\u0645\u060C \u0627\u0644\u0644\u0647 \u0627\u0644\u0644\u0647 \u0639\u0644\u0649 \u0631\u064A\u062D\u0629 \u0627\u0644\u0642\u0647\u0648\u0629!", "And upon you peace, that coffee smells amazing!"),
+          L("host", "Silakan duduk, kurmanya baru datang dari Madinah.", "\u062A\u0641\u0636\u0644 \u0627\u0642\u0639\u062F\u060C \u0627\u0644\u062A\u0645\u0631 \u062A\u0648\u0647 \u0648\u0627\u0635\u0644 \u0645\u0646 \u0627\u0644\u0645\u062F\u064A\u0646\u0629.", "Please sit, the dates just arrived from Madinah.")
         ]
       }]
     },
@@ -3015,10 +3393,10 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         env: "kantor",
         cast: [{ who: "host", spot: 2 }, { who: "tamu", spot: 0, enter: true }],
         lines: [
-          L("tamu", "Pak, laporan bulan ini sudah siap.", "\u064A\u0627 \u0623\u0633\u062A\u0627\u0630\u060C \u062A\u0642\u0631\u064A\u0631 \u0647\u0630\u0627 \u0627\u0644\u0634\u0647\u0631 \u062C\u0627\u0647\u0632.", "Sir, this month's report is ready."),
-          L("host", "Bagus! Penjualan kita naik?", "\u0645\u0645\u062A\u0627\u0632! \u0647\u0644 \u0627\u0631\u062A\u0641\u0639\u062A \u0645\u0628\u064A\u0639\u0627\u062A\u0646\u0627\u061F", "Great! Did our sales go up?"),
-          L("tamu", "Naik tiga puluh persen!", "\u0627\u0631\u062A\u0641\u0639\u062A \u062B\u0644\u0627\u062B\u064A\u0646 \u0628\u0627\u0644\u0645\u0626\u0629!", "Up thirty percent!"),
-          L("host", "MasyaAllah, kerja yang hebat.", "\u0645\u0627 \u0634\u0627\u0621 \u0627\u0644\u0644\u0647\u060C \u0639\u0645\u0644 \u0631\u0627\u0626\u0639.", "MashaAllah, great work.")
+          L("tamu", "Pak, laporan bulan ini sudah siap.", "\u064A\u0627 \u0623\u0633\u062A\u0627\u0630\u060C \u062A\u0642\u0631\u064A\u0631 \u0647\u0627\u0644\u0634\u0647\u0631 \u062C\u0627\u0647\u0632.", "Sir, this month's report is ready."),
+          L("host", "Bagus! Penjualan kita naik?", "\u0632\u064A\u0646! \u0645\u0628\u064A\u0639\u0627\u062A\u0646\u0627 \u0632\u0627\u062F\u062A\u061F", "Great! Did our sales go up?"),
+          L("tamu", "Naik tiga puluh persen!", "\u0632\u0627\u062F\u062A \u062B\u0644\u0627\u062B\u064A\u0646 \u0628\u0627\u0644\u0645\u064A\u0629!", "Up thirty percent!"),
+          L("host", "MasyaAllah, kerja yang hebat.", "\u0645\u0627 \u0634\u0627\u0621 \u0627\u0644\u0644\u0647\u060C \u0634\u063A\u0644 \u064A\u0628\u064A\u0636 \u0627\u0644\u0648\u062C\u0647.", "MashaAllah, great work.")
         ]
       }]
     },
@@ -3030,10 +3408,10 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         env: "kafe",
         cast: [{ who: "pedagang", spot: 2 }, { who: "wanita", spot: 0, enter: true }],
         lines: [
-          L("wanita", "Satu kopi Arab dan kurma ya.", "\u0642\u0647\u0648\u0629 \u0639\u0631\u0628\u064A\u0629 \u0648\u0627\u062D\u062F\u0629 \u0645\u0639 \u062A\u0645\u0631 \u0645\u0646 \u0641\u0636\u0644\u0643.", "One Arabic coffee and dates, please."),
-          L("pedagang", "Siap! Kopi paling wangi di kota.", "\u062D\u0627\u0636\u0631! \u0623\u0637\u064A\u0628 \u0642\u0647\u0648\u0629 \u0641\u064A \u0627\u0644\u0645\u062F\u064A\u0646\u0629.", "Coming up! The best coffee in town."),
+          L("wanita", "Satu kopi Arab dan kurma ya.", "\u0644\u0648 \u0633\u0645\u062D\u062A\u060C \u0641\u0646\u062C\u0627\u0644 \u0642\u0647\u0648\u0629 \u0639\u0631\u0628\u064A\u0629 \u0645\u0639 \u062A\u0645\u0631.", "One Arabic coffee and dates, please."),
+          L("pedagang", "Siap! Kopi paling wangi di kota.", "\u0623\u0628\u0634\u0631\u064A! \u0623\u062D\u0644\u0649 \u0642\u0647\u0648\u0629 \u0641\u064A \u0627\u0644\u062F\u064A\u0631\u0629.", "Coming up! The best coffee in town."),
           L("wanita", "Berapa semuanya?", "\u0643\u0645 \u0627\u0644\u062D\u0633\u0627\u0628\u061F", "How much is it?"),
-          L("pedagang", "Gratis untuk pelanggan pertama hari ini.", "\u0645\u062C\u0627\u0646\u0627\u064B \u0644\u0623\u0648\u0644 \u0632\u0628\u0648\u0646\u0629 \u0627\u0644\u064A\u0648\u0645.", "Free for today's first customer.")
+          L("pedagang", "Gratis untuk pelanggan pertama hari ini.", "\u0628\u0628\u0644\u0627\u0634 \u0644\u0623\u0648\u0644 \u0632\u0628\u0648\u0646\u0629 \u0627\u0644\u064A\u0648\u0645.", "Free for today's first customer.")
         ]
       }]
     },
@@ -3045,10 +3423,10 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         env: "souq",
         cast: [{ who: "pedagang", spot: 2 }, { who: "tamu", spot: 0, enter: true }],
         lines: [
-          L("tamu", "Berapa harga karpet merah ini?", "\u0628\u0643\u0645 \u0647\u0630\u0647 \u0627\u0644\u0633\u062C\u0627\u062F\u0629 \u0627\u0644\u062D\u0645\u0631\u0627\u0621\u061F", "How much is this red carpet?"),
-          L("pedagang", "Lima ratus riyal saja, Saudaraku.", "\u062E\u0645\u0633\u0645\u0626\u0629 \u0631\u064A\u0627\u0644 \u0641\u0642\u0637 \u064A\u0627 \u0623\u062E\u064A.", "Only five hundred riyals, my brother."),
-          L("tamu", "Tiga ratus ya?", "\u062B\u0644\u0627\u062B\u0645\u0626\u0629\u061F", "Three hundred?"),
-          L("pedagang", "Empat ratus, harga teman!", "\u0623\u0631\u0628\u0639\u0645\u0626\u0629\u060C \u0633\u0639\u0631 \u0627\u0644\u0623\u0635\u062F\u0642\u0627\u0621!", "Four hundred, a friend's price!")
+          L("tamu", "Berapa harga karpet merah ini?", "\u0628\u0643\u0645 \u0647\u0627\u0644\u0632\u0648\u0644\u064A\u0629 \u0627\u0644\u062D\u0645\u0631\u0627\u061F", "How much is this red carpet?"),
+          L("pedagang", "Lima ratus riyal saja, Saudaraku.", "\u0628\u0633 \u062E\u0645\u0633\u0645\u064A\u0629 \u0631\u064A\u0627\u0644 \u064A\u0627 \u062E\u0648\u064A.", "Only five hundred riyals, my brother."),
+          L("tamu", "Tiga ratus ya?", "\u062B\u0644\u0627\u062B\u0645\u064A\u0629\u061F", "Three hundred?"),
+          L("pedagang", "Empat ratus, harga teman!", "\u0623\u0631\u0628\u0639\u0645\u064A\u0629\u060C \u0633\u0639\u0631 \u062E\u0627\u0635 \u0644\u0643!", "Four hundred, a friend's price!")
         ]
       }]
     },
@@ -3060,10 +3438,10 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         env: "masjid",
         cast: [{ who: "ustadz", spot: 1 }, { who: "anak", spot: 0, enter: true }],
         lines: [
-          L("anak", "Ustadz, kenapa kita harus senyum?", "\u064A\u0627 \u0634\u064A\u062E\u060C \u0644\u0645\u0627\u0630\u0627 \u0646\u0628\u062A\u0633\u0645\u061F", "Teacher, why should we smile?"),
-          L("ustadz", "Senyummu kepada saudaramu adalah sedekah.", "\u062A\u0628\u0633\u0645\u0643 \u0641\u064A \u0648\u062C\u0647 \u0623\u062E\u064A\u0643 \u0635\u062F\u0642\u0629.", "Your smile to your brother is charity."),
-          L("anak", "Gampang, dan dapat pahala!", "\u0633\u0647\u0644\u060C \u0648\u0641\u064A\u0647 \u0623\u062C\u0631!", "Easy, and it earns reward!"),
-          L("ustadz", "Betul, ayo mulai hari ini.", "\u0635\u062D\u064A\u062D\u060C \u0644\u0646\u0628\u062F\u0623 \u0645\u0646 \u0627\u0644\u064A\u0648\u0645.", "Right, let's start today.")
+          L("anak", "Ustadz, kenapa kita harus senyum?", "\u064A\u0627 \u0634\u064A\u062E\u060C \u0644\u064A\u0634 \u0646\u0628\u062A\u0633\u0645\u061F", "Teacher, why should we smile?"),
+          L("ustadz", "Senyummu kepada saudaramu adalah sedekah.", "\u062A\u0628\u0633\u0645\u0643 \u0641\u064A \u0648\u062C\u0647 \u0623\u062E\u0648\u0643 \u0635\u062F\u0642\u0629.", "Your smile to your brother is charity."),
+          L("anak", "Gampang, dan dapat pahala!", "\u0633\u0647\u0644\u0629\u060C \u0648\u0641\u064A\u0647\u0627 \u0623\u062C\u0631 \u0628\u0639\u062F!", "Easy, and it earns reward!"),
+          L("ustadz", "Betul, ayo mulai hari ini.", "\u0635\u062D\u060C \u064A\u0644\u0627 \u0646\u0628\u062F\u0623 \u0645\u0646 \u0627\u0644\u064A\u0648\u0645.", "Right, let's start today.")
         ]
       }]
     },
@@ -3075,9 +3453,9 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         env: "jalan",
         cast: [{ who: "host", spot: 0, enter: true }, { who: "tamu", spot: 1, enter: true }],
         lines: [
-          L("host", "Khalid! Lama tidak jumpa!", "\u062E\u0627\u0644\u062F! \u0632\u0645\u0627\u0646 \u0645\u0627 \u0634\u0641\u062A\u0643!", "Khalid! Long time no see!"),
-          L("tamu", "Ahmad! Apa kabar, Saudaraku?", "\u0623\u062D\u0645\u062F! \u0643\u064A\u0641 \u062D\u0627\u0644\u0643 \u064A\u0627 \u0623\u062E\u064A\u061F", "Ahmad! How are you, brother?"),
-          L("host", "Alhamdulillah baik. Mampir ke rumah ya!", "\u0627\u0644\u062D\u0645\u062F \u0644\u0644\u0647 \u0628\u062E\u064A\u0631. \u062A\u0641\u0636\u0644 \u0625\u0644\u0649 \u0627\u0644\u0628\u064A\u062A!", "Alhamdulillah, good. Come over to my house!")
+          L("host", "Khalid! Lama tidak jumpa!", "\u062E\u0627\u0644\u062F! \u0645\u0646 \u0632\u0645\u0627\u0646 \u0645\u0627 \u0634\u0641\u062A\u0643!", "Khalid! Long time no see!"),
+          L("tamu", "Ahmad! Apa kabar, Saudaraku?", "\u0623\u062D\u0645\u062F! \u0634\u0644\u0648\u0646\u0643 \u064A\u0627 \u062E\u0648\u064A\u061F", "Ahmad! How are you, brother?"),
+          L("host", "Alhamdulillah baik. Mampir ke rumah ya!", "\u0627\u0644\u062D\u0645\u062F \u0644\u0644\u0647 \u0628\u062E\u064A\u0631. \u062A\u0639\u0627\u0644 \u0627\u0644\u0628\u064A\u062A!", "Alhamdulillah, good. Come over to my house!")
         ]
       }]
     },
@@ -3089,9 +3467,9 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         env: "gurun",
         cast: [{ who: "host", spot: 2 }, { who: "anak", spot: 0, enter: true }],
         lines: [
-          L("anak", "Kakek, ceritakan tentang bintang!", "\u064A\u0627 \u062C\u062F\u064A\u060C \u0627\u062D\u0643\u0650 \u0644\u064A \u0639\u0646 \u0627\u0644\u0646\u062C\u0648\u0645!", "Grandpa, tell me about the stars!"),
-          L("host", "Dulu para musafir memakai bintang sebagai petunjuk jalan.", "\u0642\u062F\u064A\u0645\u0627\u064B \u0643\u0627\u0646 \u0627\u0644\u0645\u0633\u0627\u0641\u0631\u0648\u0646 \u064A\u0647\u062A\u062F\u0648\u0646 \u0628\u0627\u0644\u0646\u062C\u0648\u0645.", "Long ago, travellers used the stars to find their way."),
-          L("anak", "Keren, tanpa GPS!", "\u0631\u0627\u0626\u0639\u060C \u0628\u062F\u0648\u0646 \u062E\u0631\u0627\u0626\u0637!", "Cool, no GPS needed!")
+          L("anak", "Kakek, ceritakan tentang bintang!", "\u064A\u0628\u0647\u060C \u0639\u0644\u0645\u0646\u064A \u0639\u0646 \u0627\u0644\u0646\u062C\u0648\u0645!", "Grandpa, tell me about the stars!"),
+          L("host", "Dulu para musafir memakai bintang sebagai petunjuk jalan.", "\u0632\u0645\u0627\u0646\u060C \u0627\u0644\u0645\u0633\u0627\u0641\u0631\u064A\u0646 \u064A\u0645\u0634\u0648\u0646 \u0639\u0644\u0649 \u0627\u0644\u0646\u062C\u0648\u0645.", "Long ago, travellers used the stars to find their way."),
+          L("anak", "Keren, tanpa GPS!", "\u0648\u0646\u0627\u0633\u0629\u060C \u0628\u062F\u0648\u0646 \u062E\u0631\u0627\u064A\u0637!", "Cool, no GPS needed!")
         ]
       }]
     },
@@ -3101,16 +3479,16 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       nameEn: "A day with Ahmed (3 scenes)",
       scenes: [
         { env: "kantor", cast: [{ who: "host", spot: 2 }, { who: "wanita", spot: 0, enter: true }], lines: [
-          L("wanita", "Rapatnya selesai, Pak Ahmad.", "\u0627\u0646\u062A\u0647\u0649 \u0627\u0644\u0627\u062C\u062A\u0645\u0627\u0639 \u064A\u0627 \u0623\u0633\u062A\u0627\u0630 \u0623\u062D\u0645\u062F.", "The meeting is over, Mr. Ahmad."),
-          L("host", "Alhamdulillah. Waktunya ngopi!", "\u0627\u0644\u062D\u0645\u062F \u0644\u0644\u0647. \u062D\u0627\u0646 \u0648\u0642\u062A \u0627\u0644\u0642\u0647\u0648\u0629!", "Alhamdulillah. Coffee time!")
+          L("wanita", "Rapatnya selesai, Pak Ahmad.", "\u062E\u0644\u0635 \u0627\u0644\u0627\u062C\u062A\u0645\u0627\u0639 \u064A\u0627 \u0623\u0633\u062A\u0627\u0630 \u0623\u062D\u0645\u062F.", "The meeting is over, Mr. Ahmad."),
+          L("host", "Alhamdulillah. Waktunya ngopi!", "\u0627\u0644\u062D\u0645\u062F \u0644\u0644\u0647. \u064A\u0644\u0627 \u0648\u0642\u062A \u0627\u0644\u0642\u0647\u0648\u0629!", "Alhamdulillah. Coffee time!")
         ] },
         { env: "kafe", cast: [{ who: "pedagang", spot: 2 }, { who: "host", spot: 0, enter: true }], lines: [
-          L("host", "Seperti biasa, kopi Arab tanpa gula.", "\u0643\u0627\u0644\u0639\u0627\u062F\u0629\u060C \u0642\u0647\u0648\u0629 \u0639\u0631\u0628\u064A\u0629 \u0628\u062F\u0648\u0646 \u0633\u0643\u0631.", "The usual, Arabic coffee, no sugar."),
-          L("pedagang", "Siap, Pak Ahmad!", "\u062D\u0627\u0636\u0631 \u064A\u0627 \u0623\u0633\u062A\u0627\u0630 \u0623\u062D\u0645\u062F!", "Right away, Mr. Ahmad!")
+          L("host", "Seperti biasa, kopi Arab tanpa gula.", "\u0645\u062B\u0644 \u0627\u0644\u0639\u0627\u062F\u0629\u060C \u0642\u0647\u0648\u0629 \u0639\u0631\u0628\u064A\u0629 \u0628\u062F\u0648\u0646 \u0633\u0643\u0631.", "The usual, Arabic coffee, no sugar."),
+          L("pedagang", "Siap, Pak Ahmad!", "\u0623\u0628\u0634\u0631 \u064A\u0627 \u0623\u0633\u062A\u0627\u0630 \u0623\u062D\u0645\u062F!", "Right away, Mr. Ahmad!")
         ] },
         { env: "majlis", cast: [{ who: "host", spot: 0, enter: true }, { who: "anak", spot: 1 }], lines: [
           L("anak", "Ayah pulang!", "\u0628\u0627\u0628\u0627 \u0631\u062C\u0639!", "Dad is home!"),
-          L("host", "Ayo kita makan malam bersama.", "\u0647\u064A\u0627 \u0646\u062A\u0639\u0634\u0649 \u0645\u0639\u0627\u064B.", "Let's have dinner together.")
+          L("host", "Ayo kita makan malam bersama.", "\u064A\u0644\u0627 \u0646\u062A\u0639\u0634\u0649 \u0633\u0648\u0627.", "Let's have dinner together.")
         ] }
       ]
     },
@@ -3122,10 +3500,10 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         env: "sufra",
         cast: [{ who: "host", spot: 0, enter: true }, { who: "wanita", spot: 2 }, { who: "anak", spot: 3 }],
         lines: [
-          L("host", "Assalamualaikum, baunya enak sekali!", "\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u064A\u0643\u0645\u060C \u0645\u0627 \u0623\u0637\u064A\u0628 \u0647\u0630\u0647 \u0627\u0644\u0631\u0627\u0626\u062D\u0629!", "Peace be upon you, something smells delicious!"),
-          L("wanita", "Kabsa ayam kesukaanmu, ayo duduk.", "\u0643\u0628\u0633\u0629 \u062F\u062C\u0627\u062C \u0643\u0645\u0627 \u062A\u062D\u0628\u0647\u0627\u060C \u062A\u0641\u0636\u0644 \u0627\u062C\u0644\u0633.", "Chicken kabsa, just how you like it. Come sit."),
-          L("anak", "Ayah, aku yang bantu taruh kurmanya!", "\u064A\u0627 \u0623\u0628\u064A\u060C \u0623\u0646\u0627 \u0633\u0627\u0639\u062F\u062A \u0641\u064A \u0648\u0636\u0639 \u0627\u0644\u062A\u0645\u0631!", "Dad, I helped put out the dates!"),
-          L("host", "MasyaAllah, bismillah, mari makan.", "\u0645\u0627 \u0634\u0627\u0621 \u0627\u0644\u0644\u0647\u060C \u0628\u0633\u0645 \u0627\u0644\u0644\u0647\u060C \u0647\u064A\u0627 \u0646\u0623\u0643\u0644.", "MashaAllah. Bismillah, let's eat.")
+          L("host", "Assalamualaikum, baunya enak sekali!", "\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u064A\u0643\u0645\u060C \u0648\u0634 \u0647\u0627\u0644\u0631\u064A\u062D\u0629 \u0627\u0644\u062D\u0644\u0648\u0629!", "Peace be upon you, something smells delicious!"),
+          L("wanita", "Kabsa ayam kesukaanmu, ayo duduk.", "\u0643\u0628\u0633\u0629 \u062F\u062C\u0627\u062C \u0645\u062B\u0644 \u0645\u0627 \u062A\u062D\u0628\u0647\u0627\u060C \u062A\u0641\u0636\u0644 \u0627\u0642\u0639\u062F.", "Chicken kabsa, just how you like it. Come sit."),
+          L("anak", "Ayah, aku yang bantu taruh kurmanya!", "\u064A\u0628\u0647\u060C \u0623\u0646\u0627 \u0633\u0627\u0639\u062F\u062A \u0648\u062D\u0637\u064A\u062A \u0627\u0644\u062A\u0645\u0631!", "Dad, I helped put out the dates!"),
+          L("host", "MasyaAllah, bismillah, mari makan.", "\u0645\u0627 \u0634\u0627\u0621 \u0627\u0644\u0644\u0647\u060C \u0628\u0633\u0645 \u0627\u0644\u0644\u0647\u060C \u064A\u0644\u0627 \u0646\u0627\u0643\u0644.", "MashaAllah. Bismillah, let's eat.")
         ]
       }]
     },
@@ -3137,10 +3515,10 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         env: "dapur",
         cast: [{ who: "wanita", spot: 0 }, { who: "anak", spot: 1, enter: true }],
         lines: [
-          L("anak", "Ibu, boleh aku bantu masak?", "\u064A\u0627 \u0623\u0645\u064A\u060C \u0647\u0644 \u0623\u0633\u0627\u0639\u062F\u0643 \u0641\u064A \u0627\u0644\u0637\u0628\u062E\u061F", "Mom, can I help you cook?"),
-          L("wanita", "Tentu! Tolong cuci tomatnya dulu.", "\u0637\u0628\u0639\u0627\u064B! \u0627\u063A\u0633\u0644 \u0627\u0644\u0637\u0645\u0627\u0637\u0645 \u0623\u0648\u0644\u0627\u064B.", "Of course! Wash the tomatoes first."),
-          L("anak", "Sudah bersih, sekarang apa lagi?", "\u0635\u0627\u0631\u062A \u0646\u0638\u064A\u0641\u0629\u060C \u0645\u0627\u0630\u0627 \u0628\u0639\u062F\u061F", "All clean. What's next?"),
-          L("wanita", "Sekarang kita buat teh untuk ayah.", "\u0627\u0644\u0622\u0646 \u0646\u0639\u062F\u0651 \u0627\u0644\u0634\u0627\u064A \u0644\u0623\u0628\u064A\u0643.", "Now we make tea for your dad.")
+          L("anak", "Ibu, boleh aku bantu masak?", "\u0645\u0627\u0645\u0627\u060C \u0623\u0633\u0627\u0639\u062F\u0643 \u0641\u064A \u0627\u0644\u0637\u0628\u062E\u061F", "Mom, can I help you cook?"),
+          L("wanita", "Tentu! Tolong cuci tomatnya dulu.", "\u0623\u0643\u064A\u062F! \u0627\u063A\u0633\u0644 \u0627\u0644\u0637\u0645\u0627\u0637 \u0623\u0648\u0644.", "Of course! Wash the tomatoes first."),
+          L("anak", "Sudah bersih, sekarang apa lagi?", "\u0635\u0627\u0631\u062A \u0646\u0638\u064A\u0641\u0629\u060C \u0648\u0634 \u0628\u0639\u062F\u061F", "All clean. What's next?"),
+          L("wanita", "Sekarang kita buat teh untuk ayah.", "\u0627\u0644\u062D\u064A\u0646 \u0646\u0633\u0648\u064A \u0634\u0627\u064A \u0644\u0623\u0628\u0648\u0643.", "Now we make tea for your dad.")
         ]
       }]
     },
@@ -3152,14 +3530,1116 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         env: "klinik",
         cast: [{ who: "ustadz", spot: 3 }, { who: "tamu", spot: 0, enter: true }],
         lines: [
-          L("tamu", "Dokter, kepala saya pusing sejak pagi.", "\u064A\u0627 \u062F\u0643\u062A\u0648\u0631\u060C \u0639\u0646\u062F\u064A \u0635\u062F\u0627\u0639 \u0645\u0646\u0630 \u0627\u0644\u0635\u0628\u0627\u062D.", "Doctor, I've had a headache since morning."),
-          L("ustadz", "Sudah minum air yang cukup hari ini?", "\u0647\u0644 \u0634\u0631\u0628\u062A \u0645\u0627\u0621\u064B \u0643\u0627\u0641\u064A\u0627\u064B \u0627\u0644\u064A\u0648\u0645\u061F", "Have you had enough water today?"),
-          L("tamu", "Hmm, cuma kopi tiga gelas.", "\u0627\u0645\u0645\u060C \u0641\u0642\u0637 \u062B\u0644\u0627\u062B\u0629 \u0641\u0646\u0627\u062C\u064A\u0646 \u0642\u0647\u0648\u0629.", "Hmm, just three cups of coffee."),
-          L("ustadz", "Minum air dan istirahat, insyaAllah sembuh.", "\u0627\u0634\u0631\u0628 \u0627\u0644\u0645\u0627\u0621 \u0648\u0627\u0631\u062A\u062D\u060C \u0648\u0633\u062A\u062A\u062D\u0633\u0646 \u0625\u0646 \u0634\u0627\u0621 \u0627\u0644\u0644\u0647.", "Drink water and rest, you'll feel better, God willing.")
+          L("tamu", "Dokter, kepala saya pusing sejak pagi.", "\u064A\u0627 \u062F\u0643\u062A\u0648\u0631\u060C \u0631\u0627\u0633\u064A \u064A\u0639\u0648\u0631\u0646\u064A \u0645\u0646 \u0627\u0644\u0635\u0628\u062D.", "Doctor, I've had a headache since morning."),
+          L("ustadz", "Sudah minum air yang cukup hari ini?", "\u0634\u0631\u0628\u062A \u0645\u0648\u064A\u0629 \u0643\u0641\u0627\u064A\u0629 \u0627\u0644\u064A\u0648\u0645\u061F", "Have you had enough water today?"),
+          L("tamu", "Hmm, cuma kopi tiga gelas.", "\u0627\u0645\u0645\u060C \u0628\u0633 \u062B\u0644\u0627\u062B \u0641\u0646\u0627\u062C\u064A\u0646 \u0642\u0647\u0648\u0629.", "Hmm, just three cups of coffee."),
+          L("ustadz", "Minum air dan istirahat, insyaAllah sembuh.", "\u0627\u0634\u0631\u0628 \u0645\u0648\u064A\u0629 \u0648\u0627\u0631\u062A\u0627\u062D\u060C \u0648\u0625\u0646 \u0634\u0627\u0621 \u0627\u0644\u0644\u0647 \u062A\u062A\u062D\u0633\u0646.", "Drink water and rest, you'll feel better, God willing.")
         ]
       }]
     }
   ];
+
+  // harness/pp/EffectComposer.js
+  var import_three4 = __toESM(require_three_shim());
+
+  // harness/pp/CopyShader.js
+  var CopyShader = {
+    name: "CopyShader",
+    uniforms: {
+      "tDiffuse": { value: null },
+      "opacity": { value: 1 }
+    },
+    vertexShader: (
+      /* glsl */
+      `
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`
+    ),
+    fragmentShader: (
+      /* glsl */
+      `
+
+		uniform float opacity;
+
+		uniform sampler2D tDiffuse;
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vec4 texel = texture2D( tDiffuse, vUv );
+			gl_FragColor = opacity * texel;
+
+
+		}`
+    )
+  };
+
+  // harness/pp/ShaderPass.js
+  var import_three3 = __toESM(require_three_shim());
+
+  // harness/pp/Pass.js
+  var import_three2 = __toESM(require_three_shim());
+  var Pass = class {
+    /**
+     * Constructs a new pass.
+     */
+    constructor() {
+      this.isPass = true;
+      this.enabled = true;
+      this.needsSwap = true;
+      this.clear = false;
+      this.renderToScreen = false;
+    }
+    /**
+     * Sets the size of the pass.
+     *
+     * @abstract
+     * @param {number} width - The width to set.
+     * @param {number} height - The height to set.
+     */
+    setSize() {
+    }
+    /**
+     * This method holds the render logic of a pass. It must be implemented in all derived classes.
+     *
+     * @abstract
+     * @param {WebGLRenderer} renderer - The renderer.
+     * @param {WebGLRenderTarget} writeBuffer - The write buffer. This buffer is intended as the rendering
+     * destination for the pass.
+     * @param {WebGLRenderTarget} readBuffer - The read buffer. The pass can access the result from the
+     * previous pass from this buffer.
+     * @param {number} deltaTime - The delta time in seconds.
+     * @param {boolean} maskActive - Whether masking is active or not.
+     */
+    render() {
+      console.error("THREE.Pass: .render() must be implemented in derived pass.");
+    }
+    /**
+     * Frees the GPU-related resources allocated by this instance. Call this
+     * method whenever the pass is no longer used in your app.
+     *
+     * @abstract
+     */
+    dispose() {
+    }
+  };
+  var _camera = new import_three2.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  var FullscreenTriangleGeometry = class extends import_three2.BufferGeometry {
+    constructor() {
+      super();
+      this.setAttribute("position", new import_three2.Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3));
+      this.setAttribute("uv", new import_three2.Float32BufferAttribute([0, 2, 0, 0, 2, 0], 2));
+    }
+  };
+  var _geometry = new FullscreenTriangleGeometry();
+  var FullScreenQuad = class {
+    /**
+     * Constructs a new full screen quad.
+     *
+     * @param {?Material} material - The material to render te full screen quad with.
+     */
+    constructor(material) {
+      this._mesh = new import_three2.Mesh(_geometry, material);
+    }
+    /**
+     * Frees the GPU-related resources allocated by this instance. Call this
+     * method whenever the instance is no longer used in your app.
+     */
+    dispose() {
+      this._mesh.geometry.dispose();
+    }
+    /**
+     * Renders the full screen quad.
+     *
+     * @param {WebGLRenderer} renderer - The renderer.
+     */
+    render(renderer2) {
+      renderer2.render(this._mesh, _camera);
+    }
+    /**
+     * The quad's material.
+     *
+     * @type {?Material}
+     */
+    get material() {
+      return this._mesh.material;
+    }
+    set material(value) {
+      this._mesh.material = value;
+    }
+  };
+
+  // harness/pp/ShaderPass.js
+  var ShaderPass = class extends Pass {
+    /**
+     * Constructs a new shader pass.
+     *
+     * @param {Object|ShaderMaterial} [shader] - A shader object holding vertex and fragment shader as well as
+     * defines and uniforms. It's also valid to pass a custom shader material.
+     * @param {string} [textureID='tDiffuse'] - The name of the texture uniform that should sample
+     * the read buffer.
+     */
+    constructor(shader, textureID = "tDiffuse") {
+      super();
+      this.textureID = textureID;
+      this.uniforms = null;
+      this.material = null;
+      if (shader instanceof import_three3.ShaderMaterial) {
+        this.uniforms = shader.uniforms;
+        this.material = shader;
+      } else if (shader) {
+        this.uniforms = import_three3.UniformsUtils.clone(shader.uniforms);
+        this.material = new import_three3.ShaderMaterial({
+          name: shader.name !== void 0 ? shader.name : "unspecified",
+          defines: Object.assign({}, shader.defines),
+          uniforms: this.uniforms,
+          vertexShader: shader.vertexShader,
+          fragmentShader: shader.fragmentShader
+        });
+      }
+      this._fsQuad = new FullScreenQuad(this.material);
+    }
+    /**
+     * Performs the shader pass.
+     *
+     * @param {WebGLRenderer} renderer - The renderer.
+     * @param {WebGLRenderTarget} writeBuffer - The write buffer. This buffer is intended as the rendering
+     * destination for the pass.
+     * @param {WebGLRenderTarget} readBuffer - The read buffer. The pass can access the result from the
+     * previous pass from this buffer.
+     * @param {number} deltaTime - The delta time in seconds.
+     * @param {boolean} maskActive - Whether masking is active or not.
+     */
+    render(renderer2, writeBuffer, readBuffer) {
+      if (this.uniforms[this.textureID]) {
+        this.uniforms[this.textureID].value = readBuffer.texture;
+      }
+      this._fsQuad.material = this.material;
+      if (this.renderToScreen) {
+        renderer2.setRenderTarget(null);
+        this._fsQuad.render(renderer2);
+      } else {
+        renderer2.setRenderTarget(writeBuffer);
+        if (this.clear) renderer2.clear(renderer2.autoClearColor, renderer2.autoClearDepth, renderer2.autoClearStencil);
+        this._fsQuad.render(renderer2);
+      }
+    }
+    /**
+     * Frees the GPU-related resources allocated by this instance. Call this
+     * method whenever the pass is no longer used in your app.
+     */
+    dispose() {
+      this.material.dispose();
+      this._fsQuad.dispose();
+    }
+  };
+
+  // harness/pp/MaskPass.js
+  var MaskPass = class extends Pass {
+    /**
+     * Constructs a new mask pass.
+     *
+     * @param {Scene} scene - The 3D objects in this scene will define the mask.
+     * @param {Camera} camera - The camera.
+     */
+    constructor(scene, camera) {
+      super();
+      this.scene = scene;
+      this.camera = camera;
+      this.clear = true;
+      this.needsSwap = false;
+      this.inverse = false;
+    }
+    /**
+     * Performs a mask pass with the configured scene and camera.
+     *
+     * @param {WebGLRenderer} renderer - The renderer.
+     * @param {WebGLRenderTarget} writeBuffer - The write buffer. This buffer is intended as the rendering
+     * destination for the pass.
+     * @param {WebGLRenderTarget} readBuffer - The read buffer. The pass can access the result from the
+     * previous pass from this buffer.
+     * @param {number} deltaTime - The delta time in seconds.
+     * @param {boolean} maskActive - Whether masking is active or not.
+     */
+    render(renderer2, writeBuffer, readBuffer) {
+      const context = renderer2.getContext();
+      const state = renderer2.state;
+      state.buffers.color.setMask(false);
+      state.buffers.depth.setMask(false);
+      state.buffers.color.setLocked(true);
+      state.buffers.depth.setLocked(true);
+      let writeValue, clearValue;
+      if (this.inverse) {
+        writeValue = 0;
+        clearValue = 1;
+      } else {
+        writeValue = 1;
+        clearValue = 0;
+      }
+      state.buffers.stencil.setTest(true);
+      state.buffers.stencil.setOp(context.REPLACE, context.REPLACE, context.REPLACE);
+      state.buffers.stencil.setFunc(context.ALWAYS, writeValue, 4294967295);
+      state.buffers.stencil.setClear(clearValue);
+      state.buffers.stencil.setLocked(true);
+      renderer2.setRenderTarget(readBuffer);
+      if (this.clear) renderer2.clear();
+      renderer2.render(this.scene, this.camera);
+      renderer2.setRenderTarget(writeBuffer);
+      if (this.clear) renderer2.clear();
+      renderer2.render(this.scene, this.camera);
+      state.buffers.color.setLocked(false);
+      state.buffers.depth.setLocked(false);
+      state.buffers.color.setMask(true);
+      state.buffers.depth.setMask(true);
+      state.buffers.stencil.setLocked(false);
+      state.buffers.stencil.setFunc(context.EQUAL, 1, 4294967295);
+      state.buffers.stencil.setOp(context.KEEP, context.KEEP, context.KEEP);
+      state.buffers.stencil.setLocked(true);
+    }
+  };
+  var ClearMaskPass = class extends Pass {
+    /**
+     * Constructs a new clear mask pass.
+     */
+    constructor() {
+      super();
+      this.needsSwap = false;
+    }
+    /**
+     * Performs the clear of the currently defined mask.
+     *
+     * @param {WebGLRenderer} renderer - The renderer.
+     * @param {WebGLRenderTarget} writeBuffer - The write buffer. This buffer is intended as the rendering
+     * destination for the pass.
+     * @param {WebGLRenderTarget} readBuffer - The read buffer. The pass can access the result from the
+     * previous pass from this buffer.
+     * @param {number} deltaTime - The delta time in seconds.
+     * @param {boolean} maskActive - Whether masking is active or not.
+     */
+    render(renderer2) {
+      renderer2.state.buffers.stencil.setLocked(false);
+      renderer2.state.buffers.stencil.setTest(false);
+    }
+  };
+
+  // harness/pp/EffectComposer.js
+  var EffectComposer = class {
+    /**
+     * Constructs a new effect composer.
+     *
+     * @param {WebGLRenderer} renderer - The renderer.
+     * @param {WebGLRenderTarget} [renderTarget] - This render target and a clone will
+     * be used as the internal read and write buffers. If not given, the composer creates
+     * the buffers automatically.
+     */
+    constructor(renderer2, renderTarget) {
+      this.renderer = renderer2;
+      this._pixelRatio = renderer2.getPixelRatio();
+      if (renderTarget === void 0) {
+        const size = renderer2.getSize(new import_three4.Vector2());
+        this._width = size.width;
+        this._height = size.height;
+        renderTarget = new import_three4.WebGLRenderTarget(this._width * this._pixelRatio, this._height * this._pixelRatio, { type: import_three4.HalfFloatType });
+        renderTarget.texture.name = "EffectComposer.rt1";
+      } else {
+        this._width = renderTarget.width;
+        this._height = renderTarget.height;
+      }
+      this.renderTarget1 = renderTarget;
+      this.renderTarget2 = renderTarget.clone();
+      this.renderTarget2.texture.name = "EffectComposer.rt2";
+      this.writeBuffer = this.renderTarget1;
+      this.readBuffer = this.renderTarget2;
+      this.renderToScreen = true;
+      this.passes = [];
+      this.copyPass = new ShaderPass(CopyShader);
+      this.copyPass.material.blending = import_three4.NoBlending;
+      this.timer = new import_three4.Timer();
+    }
+    /**
+     * Swaps the internal read/write buffers.
+     */
+    swapBuffers() {
+      const tmp = this.readBuffer;
+      this.readBuffer = this.writeBuffer;
+      this.writeBuffer = tmp;
+    }
+    /**
+     * Adds the given pass to the pass chain.
+     *
+     * @param {Pass} pass - The pass to add.
+     */
+    addPass(pass) {
+      this.passes.push(pass);
+      pass.setSize(this._width * this._pixelRatio, this._height * this._pixelRatio);
+    }
+    /**
+     * Inserts the given pass at a given index.
+     *
+     * @param {Pass} pass - The pass to insert.
+     * @param {number} index - The index into the pass chain.
+     */
+    insertPass(pass, index) {
+      this.passes.splice(index, 0, pass);
+      pass.setSize(this._width * this._pixelRatio, this._height * this._pixelRatio);
+    }
+    /**
+     * Removes the given pass from the pass chain.
+     *
+     * @param {Pass} pass - The pass to remove.
+     */
+    removePass(pass) {
+      const index = this.passes.indexOf(pass);
+      if (index !== -1) {
+        this.passes.splice(index, 1);
+      }
+    }
+    /**
+     * Returns `true` if the pass for the given index is the last enabled pass in the pass chain.
+     *
+     * @param {number} passIndex - The pass index.
+     * @return {boolean} Whether the pass for the given index is the last pass in the pass chain.
+     */
+    isLastEnabledPass(passIndex) {
+      for (let i = passIndex + 1; i < this.passes.length; i++) {
+        if (this.passes[i].enabled) {
+          return false;
+        }
+      }
+      return true;
+    }
+    /**
+     * Executes all enabled post-processing passes in order to produce the final frame.
+     *
+     * @param {number} deltaTime - The delta time in seconds. If not given, the composer computes
+     * its own time delta value.
+     */
+    render(deltaTime) {
+      this.timer.update();
+      if (deltaTime === void 0) {
+        deltaTime = this.timer.getDelta();
+      }
+      const currentRenderTarget = this.renderer.getRenderTarget();
+      let maskActive = false;
+      for (let i = 0, il = this.passes.length; i < il; i++) {
+        const pass = this.passes[i];
+        if (pass.enabled === false) continue;
+        pass.renderToScreen = this.renderToScreen && this.isLastEnabledPass(i);
+        pass.render(this.renderer, this.writeBuffer, this.readBuffer, deltaTime, maskActive);
+        if (pass.needsSwap) {
+          if (maskActive) {
+            const context = this.renderer.getContext();
+            const stencil = this.renderer.state.buffers.stencil;
+            stencil.setFunc(context.NOTEQUAL, 1, 4294967295);
+            this.copyPass.render(this.renderer, this.writeBuffer, this.readBuffer, deltaTime);
+            stencil.setFunc(context.EQUAL, 1, 4294967295);
+          }
+          this.swapBuffers();
+        }
+        if (MaskPass !== void 0) {
+          if (pass instanceof MaskPass) {
+            maskActive = true;
+          } else if (pass instanceof ClearMaskPass) {
+            maskActive = false;
+          }
+        }
+      }
+      this.renderer.setRenderTarget(currentRenderTarget);
+    }
+    /**
+     * Resets the internal state of the EffectComposer.
+     *
+     * @param {WebGLRenderTarget} [renderTarget] - This render target has the same purpose like
+     * the one from the constructor. If set, it is used to setup the read and write buffers.
+     */
+    reset(renderTarget) {
+      if (renderTarget === void 0) {
+        const size = this.renderer.getSize(new import_three4.Vector2());
+        this._pixelRatio = this.renderer.getPixelRatio();
+        this._width = size.width;
+        this._height = size.height;
+        renderTarget = this.renderTarget1.clone();
+        renderTarget.setSize(this._width * this._pixelRatio, this._height * this._pixelRatio);
+      }
+      this.renderTarget1.dispose();
+      this.renderTarget2.dispose();
+      this.renderTarget1 = renderTarget;
+      this.renderTarget2 = renderTarget.clone();
+      this.writeBuffer = this.renderTarget1;
+      this.readBuffer = this.renderTarget2;
+    }
+    /**
+     * Resizes the internal read and write buffers as well as all passes. Similar to {@link WebGLRenderer#setSize},
+     * this method honors the current pixel ration.
+     *
+     * @param {number} width - The width in logical pixels.
+     * @param {number} height - The height in logical pixels.
+     */
+    setSize(width, height) {
+      this._width = width;
+      this._height = height;
+      const effectiveWidth = this._width * this._pixelRatio;
+      const effectiveHeight = this._height * this._pixelRatio;
+      this.renderTarget1.setSize(effectiveWidth, effectiveHeight);
+      this.renderTarget2.setSize(effectiveWidth, effectiveHeight);
+      for (let i = 0; i < this.passes.length; i++) {
+        this.passes[i].setSize(effectiveWidth, effectiveHeight);
+      }
+    }
+    /**
+     * Sets device pixel ratio. This is usually used for HiDPI device to prevent blurring output.
+     * Setting the pixel ratio will automatically resize the composer.
+     *
+     * @param {number} pixelRatio - The pixel ratio to set.
+     */
+    setPixelRatio(pixelRatio) {
+      this._pixelRatio = pixelRatio;
+      this.setSize(this._width, this._height);
+    }
+    /**
+     * Frees the GPU-related resources allocated by this instance. Call this
+     * method whenever the composer is no longer used in your app.
+     */
+    dispose() {
+      this.renderTarget1.dispose();
+      this.renderTarget2.dispose();
+      this.copyPass.dispose();
+    }
+  };
+
+  // harness/pp/RenderPass.js
+  var import_three5 = __toESM(require_three_shim());
+  var RenderPass = class extends Pass {
+    /**
+     * Constructs a new render pass.
+     *
+     * @param {Scene} scene - The scene to render.
+     * @param {Camera} camera - The camera.
+     * @param {?Material} [overrideMaterial=null] - The override material. If set, this material is used
+     * for all objects in the scene.
+     * @param {?(number|Color|string)} [clearColor=null] - The clear color of the render pass.
+     * @param {?number} [clearAlpha=null] - The clear alpha of the render pass.
+     */
+    constructor(scene, camera, overrideMaterial = null, clearColor = null, clearAlpha = null) {
+      super();
+      this.scene = scene;
+      this.camera = camera;
+      this.overrideMaterial = overrideMaterial;
+      this.clearColor = clearColor;
+      this.clearAlpha = clearAlpha;
+      this.clear = true;
+      this.clearDepth = false;
+      this.needsSwap = false;
+      this.isRenderPass = true;
+      this._oldClearColor = new import_three5.Color();
+    }
+    /**
+     * Performs a beauty pass with the configured scene and camera.
+     *
+     * @param {WebGLRenderer} renderer - The renderer.
+     * @param {WebGLRenderTarget} writeBuffer - The write buffer. This buffer is intended as the rendering
+     * destination for the pass.
+     * @param {WebGLRenderTarget} readBuffer - The read buffer. The pass can access the result from the
+     * previous pass from this buffer.
+     * @param {number} deltaTime - The delta time in seconds.
+     * @param {boolean} maskActive - Whether masking is active or not.
+     */
+    render(renderer2, writeBuffer, readBuffer) {
+      const oldAutoClear = renderer2.autoClear;
+      renderer2.autoClear = false;
+      let oldClearAlpha, oldOverrideMaterial;
+      if (this.overrideMaterial !== null) {
+        oldOverrideMaterial = this.scene.overrideMaterial;
+        this.scene.overrideMaterial = this.overrideMaterial;
+      }
+      if (this.clearColor !== null) {
+        renderer2.getClearColor(this._oldClearColor);
+        renderer2.setClearColor(this.clearColor, renderer2.getClearAlpha());
+      }
+      if (this.clearAlpha !== null) {
+        oldClearAlpha = renderer2.getClearAlpha();
+        renderer2.setClearAlpha(this.clearAlpha);
+      }
+      if (this.clearDepth == true) {
+        renderer2.clearDepth();
+      }
+      renderer2.setRenderTarget(this.renderToScreen ? null : readBuffer);
+      if (this.clear === true) {
+        renderer2.clear(renderer2.autoClearColor, renderer2.autoClearDepth, renderer2.autoClearStencil);
+      }
+      renderer2.render(this.scene, this.camera);
+      if (this.clearColor !== null) {
+        renderer2.setClearColor(this._oldClearColor);
+      }
+      if (this.clearAlpha !== null) {
+        renderer2.setClearAlpha(oldClearAlpha);
+      }
+      if (this.overrideMaterial !== null) {
+        this.scene.overrideMaterial = oldOverrideMaterial;
+      }
+      renderer2.autoClear = oldAutoClear;
+    }
+  };
+
+  // harness/pp/UnrealBloomPass.js
+  var import_three7 = __toESM(require_three_shim());
+
+  // harness/pp/LuminosityHighPassShader.js
+  var import_three6 = __toESM(require_three_shim());
+  var LuminosityHighPassShader = {
+    name: "LuminosityHighPassShader",
+    uniforms: {
+      "tDiffuse": { value: null },
+      "luminosityThreshold": { value: 1 },
+      "smoothWidth": { value: 1 },
+      "defaultColor": { value: new import_three6.Color(0) },
+      "defaultOpacity": { value: 0 }
+    },
+    vertexShader: (
+      /* glsl */
+      `
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`
+    ),
+    fragmentShader: (
+      /* glsl */
+      `
+
+		uniform sampler2D tDiffuse;
+		uniform vec3 defaultColor;
+		uniform float defaultOpacity;
+		uniform float luminosityThreshold;
+		uniform float smoothWidth;
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vec4 texel = texture2D( tDiffuse, vUv );
+
+			float v = luminance( texel.xyz );
+
+			vec4 outputColor = vec4( defaultColor.rgb, defaultOpacity );
+
+			float alpha = smoothstep( luminosityThreshold, luminosityThreshold + smoothWidth, v );
+
+			gl_FragColor = mix( outputColor, texel, alpha );
+
+		}`
+    )
+  };
+
+  // harness/pp/UnrealBloomPass.js
+  var UnrealBloomPass = class _UnrealBloomPass extends Pass {
+    /**
+     * Constructs a new Unreal Bloom pass.
+     *
+     * @param {Vector2} [resolution] - The effect's resolution.
+     * @param {number} [strength=1] - The Bloom strength.
+     * @param {number} radius - The Bloom radius.
+     * @param {number} threshold - The luminance threshold limits which bright areas contribute to the Bloom effect.
+     */
+    constructor(resolution, strength = 1, radius, threshold) {
+      super();
+      this.strength = strength;
+      this.radius = radius;
+      this.threshold = threshold;
+      this.resolution = resolution !== void 0 ? new import_three7.Vector2(resolution.x, resolution.y) : new import_three7.Vector2(256, 256);
+      this.clearColor = new import_three7.Color(0, 0, 0);
+      this.needsSwap = false;
+      this.renderTargetsHorizontal = [];
+      this.renderTargetsVertical = [];
+      this.nMips = 5;
+      let resx = Math.round(this.resolution.x / 2);
+      let resy = Math.round(this.resolution.y / 2);
+      this.renderTargetBright = new import_three7.WebGLRenderTarget(resx, resy, { type: import_three7.HalfFloatType, depthBuffer: false });
+      this.renderTargetBright.texture.name = "UnrealBloomPass.bright";
+      this.renderTargetBright.texture.generateMipmaps = false;
+      for (let i = 0; i < this.nMips; i++) {
+        const renderTargetHorizontal = new import_three7.WebGLRenderTarget(resx, resy, { type: import_three7.HalfFloatType, depthBuffer: false });
+        renderTargetHorizontal.texture.name = "UnrealBloomPass.h" + i;
+        renderTargetHorizontal.texture.generateMipmaps = false;
+        this.renderTargetsHorizontal.push(renderTargetHorizontal);
+        const renderTargetVertical = new import_three7.WebGLRenderTarget(resx, resy, { type: import_three7.HalfFloatType, depthBuffer: false });
+        renderTargetVertical.texture.name = "UnrealBloomPass.v" + i;
+        renderTargetVertical.texture.generateMipmaps = false;
+        this.renderTargetsVertical.push(renderTargetVertical);
+        resx = Math.round(resx / 2);
+        resy = Math.round(resy / 2);
+      }
+      const highPassShader = LuminosityHighPassShader;
+      this.highPassUniforms = import_three7.UniformsUtils.clone(highPassShader.uniforms);
+      this.highPassUniforms["luminosityThreshold"].value = threshold;
+      this.highPassUniforms["smoothWidth"].value = 0.01;
+      this.materialHighPassFilter = new import_three7.ShaderMaterial({
+        uniforms: this.highPassUniforms,
+        vertexShader: highPassShader.vertexShader,
+        fragmentShader: highPassShader.fragmentShader
+      });
+      this.separableBlurMaterials = [];
+      const kernelSizeArray = [6, 10, 14, 18, 22];
+      resx = Math.round(this.resolution.x / 2);
+      resy = Math.round(this.resolution.y / 2);
+      for (let i = 0; i < this.nMips; i++) {
+        this.separableBlurMaterials.push(this._getSeparableBlurMaterial(kernelSizeArray[i]));
+        this.separableBlurMaterials[i].uniforms["invSize"].value = new import_three7.Vector2(1 / resx, 1 / resy);
+        resx = Math.round(resx / 2);
+        resy = Math.round(resy / 2);
+      }
+      this.compositeMaterial = this._getCompositeMaterial(this.nMips);
+      this.compositeMaterial.uniforms["blurTexture1"].value = this.renderTargetsVertical[0].texture;
+      this.compositeMaterial.uniforms["blurTexture2"].value = this.renderTargetsVertical[1].texture;
+      this.compositeMaterial.uniforms["blurTexture3"].value = this.renderTargetsVertical[2].texture;
+      this.compositeMaterial.uniforms["blurTexture4"].value = this.renderTargetsVertical[3].texture;
+      this.compositeMaterial.uniforms["blurTexture5"].value = this.renderTargetsVertical[4].texture;
+      this.compositeMaterial.uniforms["bloomStrength"].value = strength;
+      this.compositeMaterial.uniforms["bloomRadius"].value = 0.1;
+      const bloomFactors = [1, 0.8, 0.6, 0.4, 0.2];
+      this.compositeMaterial.uniforms["bloomFactors"].value = bloomFactors;
+      this.bloomTintColors = [new import_three7.Vector3(1, 1, 1), new import_three7.Vector3(1, 1, 1), new import_three7.Vector3(1, 1, 1), new import_three7.Vector3(1, 1, 1), new import_three7.Vector3(1, 1, 1)];
+      this.compositeMaterial.uniforms["bloomTintColors"].value = this.bloomTintColors;
+      this.copyUniforms = import_three7.UniformsUtils.clone(CopyShader.uniforms);
+      this.blendMaterial = new import_three7.ShaderMaterial({
+        uniforms: this.copyUniforms,
+        vertexShader: CopyShader.vertexShader,
+        fragmentShader: CopyShader.fragmentShader,
+        premultipliedAlpha: true,
+        blending: import_three7.AdditiveBlending,
+        depthTest: false,
+        depthWrite: false,
+        transparent: true
+      });
+      this._oldClearColor = new import_three7.Color();
+      this._oldClearAlpha = 1;
+      this._basic = new import_three7.MeshBasicMaterial();
+      this._fsQuad = new FullScreenQuad(null);
+    }
+    /**
+     * Frees the GPU-related resources allocated by this instance. Call this
+     * method whenever the pass is no longer used in your app.
+     */
+    dispose() {
+      for (let i = 0; i < this.renderTargetsHorizontal.length; i++) {
+        this.renderTargetsHorizontal[i].dispose();
+      }
+      for (let i = 0; i < this.renderTargetsVertical.length; i++) {
+        this.renderTargetsVertical[i].dispose();
+      }
+      this.renderTargetBright.dispose();
+      for (let i = 0; i < this.separableBlurMaterials.length; i++) {
+        this.separableBlurMaterials[i].dispose();
+      }
+      this.compositeMaterial.dispose();
+      this.blendMaterial.dispose();
+      this._basic.dispose();
+      this._fsQuad.dispose();
+    }
+    /**
+     * Sets the size of the pass.
+     *
+     * @param {number} width - The width to set.
+     * @param {number} height - The height to set.
+     */
+    setSize(width, height) {
+      let resx = Math.round(width / 2);
+      let resy = Math.round(height / 2);
+      this.renderTargetBright.setSize(resx, resy);
+      for (let i = 0; i < this.nMips; i++) {
+        this.renderTargetsHorizontal[i].setSize(resx, resy);
+        this.renderTargetsVertical[i].setSize(resx, resy);
+        this.separableBlurMaterials[i].uniforms["invSize"].value = new import_three7.Vector2(1 / resx, 1 / resy);
+        resx = Math.round(resx / 2);
+        resy = Math.round(resy / 2);
+      }
+    }
+    /**
+     * Performs the Bloom pass.
+     *
+     * @param {WebGLRenderer} renderer - The renderer.
+     * @param {WebGLRenderTarget} writeBuffer - The write buffer. This buffer is intended as the rendering
+     * destination for the pass.
+     * @param {WebGLRenderTarget} readBuffer - The read buffer. The pass can access the result from the
+     * previous pass from this buffer.
+     * @param {number} deltaTime - The delta time in seconds.
+     * @param {boolean} maskActive - Whether masking is active or not.
+     */
+    render(renderer2, writeBuffer, readBuffer, deltaTime, maskActive) {
+      renderer2.getClearColor(this._oldClearColor);
+      this._oldClearAlpha = renderer2.getClearAlpha();
+      const oldAutoClear = renderer2.autoClear;
+      renderer2.autoClear = false;
+      renderer2.setClearColor(this.clearColor, 0);
+      if (maskActive) renderer2.state.buffers.stencil.setTest(false);
+      if (this.renderToScreen) {
+        this._fsQuad.material = this._basic;
+        this._basic.map = readBuffer.texture;
+        renderer2.setRenderTarget(null);
+        renderer2.clear();
+        this._fsQuad.render(renderer2);
+      }
+      this.highPassUniforms["tDiffuse"].value = readBuffer.texture;
+      this.highPassUniforms["luminosityThreshold"].value = this.threshold;
+      this._fsQuad.material = this.materialHighPassFilter;
+      renderer2.setRenderTarget(this.renderTargetBright);
+      renderer2.clear();
+      this._fsQuad.render(renderer2);
+      let inputRenderTarget = this.renderTargetBright;
+      for (let i = 0; i < this.nMips; i++) {
+        this._fsQuad.material = this.separableBlurMaterials[i];
+        this.separableBlurMaterials[i].uniforms["colorTexture"].value = inputRenderTarget.texture;
+        this.separableBlurMaterials[i].uniforms["direction"].value = _UnrealBloomPass.BlurDirectionX;
+        renderer2.setRenderTarget(this.renderTargetsHorizontal[i]);
+        renderer2.clear();
+        this._fsQuad.render(renderer2);
+        this.separableBlurMaterials[i].uniforms["colorTexture"].value = this.renderTargetsHorizontal[i].texture;
+        this.separableBlurMaterials[i].uniforms["direction"].value = _UnrealBloomPass.BlurDirectionY;
+        renderer2.setRenderTarget(this.renderTargetsVertical[i]);
+        renderer2.clear();
+        this._fsQuad.render(renderer2);
+        inputRenderTarget = this.renderTargetsVertical[i];
+      }
+      this._fsQuad.material = this.compositeMaterial;
+      this.compositeMaterial.uniforms["bloomStrength"].value = this.strength;
+      this.compositeMaterial.uniforms["bloomRadius"].value = this.radius;
+      this.compositeMaterial.uniforms["bloomTintColors"].value = this.bloomTintColors;
+      renderer2.setRenderTarget(this.renderTargetsHorizontal[0]);
+      renderer2.clear();
+      this._fsQuad.render(renderer2);
+      this._fsQuad.material = this.blendMaterial;
+      this.copyUniforms["tDiffuse"].value = this.renderTargetsHorizontal[0].texture;
+      if (maskActive) renderer2.state.buffers.stencil.setTest(true);
+      if (this.renderToScreen) {
+        renderer2.setRenderTarget(null);
+        this._fsQuad.render(renderer2);
+      } else {
+        renderer2.setRenderTarget(readBuffer);
+        this._fsQuad.render(renderer2);
+      }
+      renderer2.setClearColor(this._oldClearColor, this._oldClearAlpha);
+      renderer2.autoClear = oldAutoClear;
+    }
+    // internals
+    _getSeparableBlurMaterial(kernelRadius) {
+      const coefficients = [];
+      const sigma = kernelRadius / 3;
+      for (let i = 0; i < kernelRadius; i++) {
+        coefficients.push(0.39894 * Math.exp(-0.5 * i * i / (sigma * sigma)) / sigma);
+      }
+      const offsets = [];
+      const weights = [];
+      for (let i = 1; i < kernelRadius; i += 2) {
+        const wa = coefficients[i];
+        const wb = i + 1 < kernelRadius ? coefficients[i + 1] : 0;
+        const w = wa + wb;
+        offsets.push((i * wa + (i + 1) * wb) / w);
+        weights.push(w);
+      }
+      return new import_three7.ShaderMaterial({
+        defines: {
+          "KERNEL_PAIRS": offsets.length
+        },
+        uniforms: {
+          "colorTexture": { value: null },
+          "invSize": { value: new import_three7.Vector2(0.5, 0.5) },
+          // inverse texture size
+          "direction": { value: new import_three7.Vector2(0.5, 0.5) },
+          "centerWeight": { value: coefficients[0] },
+          "gaussianOffsets": { value: offsets },
+          "gaussianWeights": { value: weights }
+        },
+        vertexShader: (
+          /* glsl */
+          `
+
+				varying vec2 vUv;
+
+				void main() {
+
+					vUv = uv;
+					gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+				}`
+        ),
+        fragmentShader: (
+          /* glsl */
+          `
+
+				#include <common>
+
+				varying vec2 vUv;
+
+				uniform sampler2D colorTexture;
+				uniform vec2 invSize;
+				uniform vec2 direction;
+				uniform float centerWeight;
+				uniform float gaussianOffsets[KERNEL_PAIRS];
+				uniform float gaussianWeights[KERNEL_PAIRS];
+
+				void main() {
+
+					vec3 diffuseSum = texture2D( colorTexture, vUv ).rgb * centerWeight;
+
+					for ( int i = 0; i < KERNEL_PAIRS; i ++ ) {
+
+						vec2 uvOffset = direction * invSize * gaussianOffsets[ i ];
+						vec3 sample1 = texture2D( colorTexture, vUv + uvOffset ).rgb;
+						vec3 sample2 = texture2D( colorTexture, vUv - uvOffset ).rgb;
+						diffuseSum += ( sample1 + sample2 ) * gaussianWeights[ i ];
+
+					}
+
+					gl_FragColor = vec4( diffuseSum, 1.0 );
+
+				}`
+        )
+      });
+    }
+    _getCompositeMaterial(nMips) {
+      return new import_three7.ShaderMaterial({
+        defines: {
+          "NUM_MIPS": nMips
+        },
+        uniforms: {
+          "blurTexture1": { value: null },
+          "blurTexture2": { value: null },
+          "blurTexture3": { value: null },
+          "blurTexture4": { value: null },
+          "blurTexture5": { value: null },
+          "bloomStrength": { value: 1 },
+          "bloomFactors": { value: null },
+          "bloomTintColors": { value: null },
+          "bloomRadius": { value: 0 }
+        },
+        vertexShader: (
+          /* glsl */
+          `
+
+				varying vec2 vUv;
+
+				void main() {
+
+					vUv = uv;
+					gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+				}`
+        ),
+        fragmentShader: (
+          /* glsl */
+          `
+
+				varying vec2 vUv;
+
+				uniform sampler2D blurTexture1;
+				uniform sampler2D blurTexture2;
+				uniform sampler2D blurTexture3;
+				uniform sampler2D blurTexture4;
+				uniform sampler2D blurTexture5;
+				uniform float bloomStrength;
+				uniform float bloomRadius;
+				uniform float bloomFactors[NUM_MIPS];
+				uniform vec3 bloomTintColors[NUM_MIPS];
+
+				float lerpBloomFactor( const in float factor ) {
+
+					float mirrorFactor = 1.2 - factor;
+					return mix( factor, mirrorFactor, bloomRadius );
+
+				}
+
+				void main() {
+
+					// 3.0 for backwards compatibility with previous alpha-based intensity
+					vec3 bloom = 3.0 * bloomStrength * (
+						lerpBloomFactor( bloomFactors[ 0 ] ) * bloomTintColors[ 0 ] * texture2D( blurTexture1, vUv ).rgb +
+						lerpBloomFactor( bloomFactors[ 1 ] ) * bloomTintColors[ 1 ] * texture2D( blurTexture2, vUv ).rgb +
+						lerpBloomFactor( bloomFactors[ 2 ] ) * bloomTintColors[ 2 ] * texture2D( blurTexture3, vUv ).rgb +
+						lerpBloomFactor( bloomFactors[ 3 ] ) * bloomTintColors[ 3 ] * texture2D( blurTexture4, vUv ).rgb +
+						lerpBloomFactor( bloomFactors[ 4 ] ) * bloomTintColors[ 4 ] * texture2D( blurTexture5, vUv ).rgb
+					);
+
+					float bloomAlpha = max( bloom.r, max( bloom.g, bloom.b ) );
+					gl_FragColor = vec4( bloom, bloomAlpha );
+
+				}`
+        )
+      });
+    }
+  };
+  UnrealBloomPass.BlurDirectionX = new import_three7.Vector2(1, 0);
+  UnrealBloomPass.BlurDirectionY = new import_three7.Vector2(0, 1);
+
+  // harness/pp/OutputPass.js
+  var import_three8 = __toESM(require_three_shim());
+
+  // harness/pp/OutputShader.js
+  var OutputShader = {
+    name: "OutputShader",
+    uniforms: {
+      "tDiffuse": { value: null },
+      "toneMappingExposure": { value: 1 }
+    },
+    vertexShader: (
+      /* glsl */
+      `
+		precision highp float;
+
+		uniform mat4 modelViewMatrix;
+		uniform mat4 projectionMatrix;
+
+		attribute vec3 position;
+		attribute vec2 uv;
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`
+    ),
+    fragmentShader: (
+      /* glsl */
+      `
+
+		precision highp float;
+
+		uniform sampler2D tDiffuse;
+
+		#include <tonemapping_pars_fragment>
+		#include <colorspace_pars_fragment>
+
+		varying vec2 vUv;
+
+		void main() {
+
+			gl_FragColor = texture2D( tDiffuse, vUv );
+
+			// tone mapping
+
+			#ifdef LINEAR_TONE_MAPPING
+
+				gl_FragColor.rgb = LinearToneMapping( gl_FragColor.rgb );
+
+			#elif defined( REINHARD_TONE_MAPPING )
+
+				gl_FragColor.rgb = ReinhardToneMapping( gl_FragColor.rgb );
+
+			#elif defined( CINEON_TONE_MAPPING )
+
+				gl_FragColor.rgb = CineonToneMapping( gl_FragColor.rgb );
+
+			#elif defined( ACES_FILMIC_TONE_MAPPING )
+
+				gl_FragColor.rgb = ACESFilmicToneMapping( gl_FragColor.rgb );
+
+			#elif defined( AGX_TONE_MAPPING )
+
+				gl_FragColor.rgb = AgXToneMapping( gl_FragColor.rgb );
+
+			#elif defined( NEUTRAL_TONE_MAPPING )
+
+				gl_FragColor.rgb = NeutralToneMapping( gl_FragColor.rgb );
+
+			#elif defined( CUSTOM_TONE_MAPPING )
+
+				gl_FragColor.rgb = CustomToneMapping( gl_FragColor.rgb );
+
+			#endif
+
+			// color space
+
+			#ifdef SRGB_TRANSFER
+
+				gl_FragColor = sRGBTransferOETF( gl_FragColor );
+
+			#endif
+
+		}`
+    )
+  };
+
+  // harness/pp/OutputPass.js
+  var OutputPass = class extends Pass {
+    /**
+     * Constructs a new output pass.
+     */
+    constructor() {
+      super();
+      this.isOutputPass = true;
+      this.uniforms = import_three8.UniformsUtils.clone(OutputShader.uniforms);
+      this.material = new import_three8.RawShaderMaterial({
+        name: OutputShader.name,
+        uniforms: this.uniforms,
+        vertexShader: OutputShader.vertexShader,
+        fragmentShader: OutputShader.fragmentShader
+      });
+      this._fsQuad = new FullScreenQuad(this.material);
+      this._outputColorSpace = null;
+      this._toneMapping = null;
+    }
+    /**
+     * Performs the output pass.
+     *
+     * @param {WebGLRenderer} renderer - The renderer.
+     * @param {WebGLRenderTarget} writeBuffer - The write buffer. This buffer is intended as the rendering
+     * destination for the pass.
+     * @param {WebGLRenderTarget} readBuffer - The read buffer. The pass can access the result from the
+     * previous pass from this buffer.
+     * @param {number} deltaTime - The delta time in seconds.
+     * @param {boolean} maskActive - Whether masking is active or not.
+     */
+    render(renderer2, writeBuffer, readBuffer) {
+      this.uniforms["tDiffuse"].value = readBuffer.texture;
+      this.uniforms["toneMappingExposure"].value = renderer2.toneMappingExposure;
+      if (this._outputColorSpace !== renderer2.outputColorSpace || this._toneMapping !== renderer2.toneMapping) {
+        this._outputColorSpace = renderer2.outputColorSpace;
+        this._toneMapping = renderer2.toneMapping;
+        this.material.defines = {};
+        if (import_three8.ColorManagement.getTransfer(this._outputColorSpace) === import_three8.SRGBTransfer) this.material.defines.SRGB_TRANSFER = "";
+        if (this._toneMapping === import_three8.LinearToneMapping) this.material.defines.LINEAR_TONE_MAPPING = "";
+        else if (this._toneMapping === import_three8.ReinhardToneMapping) this.material.defines.REINHARD_TONE_MAPPING = "";
+        else if (this._toneMapping === import_three8.CineonToneMapping) this.material.defines.CINEON_TONE_MAPPING = "";
+        else if (this._toneMapping === import_three8.ACESFilmicToneMapping) this.material.defines.ACES_FILMIC_TONE_MAPPING = "";
+        else if (this._toneMapping === import_three8.AgXToneMapping) this.material.defines.AGX_TONE_MAPPING = "";
+        else if (this._toneMapping === import_three8.NeutralToneMapping) this.material.defines.NEUTRAL_TONE_MAPPING = "";
+        else if (this._toneMapping === import_three8.CustomToneMapping) this.material.defines.CUSTOM_TONE_MAPPING = "";
+        this.material.needsUpdate = true;
+      }
+      if (this.renderToScreen === true) {
+        renderer2.setRenderTarget(null);
+        this._fsQuad.render(renderer2);
+      } else {
+        renderer2.setRenderTarget(writeBuffer);
+        if (this.clear) renderer2.clear(renderer2.autoClearColor, renderer2.autoClearDepth, renderer2.autoClearStencil);
+        this._fsQuad.render(renderer2);
+      }
+    }
+    /**
+     * Frees the GPU-related resources allocated by this instance. Call this
+     * method whenever the pass is no longer used in your app.
+     */
+    dispose() {
+      this.material.dispose();
+      this._fsQuad.dispose();
+    }
+  };
 
   // harness/studio2.ts
   var CAST = [
@@ -3174,7 +4654,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
   var FPS = 30;
   var GAP = 0.22;
   var TAIL = 0.8;
-  var P = { title: "", lang: "ar", scenes: [], total: 0 };
+  var P = { title: "", lang: "ar", dialect: "gulf", scenes: [], total: 0 };
   var envOf = (id) => ENVS.find((e) => e.id === id) || ENVS[0];
   var estDur = (t2, lang) => Math.max(1.1, t2.trim().split(/\s+/).length * (lang === "ar" ? 0.5 : 0.4) + 0.3);
   function retime() {
@@ -3212,6 +4692,68 @@ if(window.__studioStarted)return;window.__studioStarted=true;
   var cam = new THREE2.PerspectiveCamera(44, 9 / 16, 0.1, 120);
   var hemi = new THREE2.HemisphereLight("#fff", "#888", 1);
   scene3.add(hemi);
+  scene3.add(cam);
+  var composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene3, cam));
+  var bloom = new UnrealBloomPass(new THREE2.Vector2(RW, RH), 0.4, 0.45, 1.05);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  var fgCanvas = (draw) => {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 512;
+    const g = c.getContext("2d");
+    g.filter = "blur(10px)";
+    draw(g);
+    const t2 = new THREE2.CanvasTexture(c);
+    t2.colorSpace = THREE2.SRGBColorSpace;
+    return t2;
+  };
+  var FG = {
+    lantern: fgCanvas((g) => {
+      g.strokeStyle = "#2a1a10";
+      g.lineWidth = 8;
+      g.beginPath();
+      g.moveTo(256, 0);
+      g.lineTo(256, 150);
+      g.stroke();
+      g.fillStyle = "#c98a2a";
+      g.beginPath();
+      g.moveTo(256, 140);
+      g.lineTo(340, 260);
+      g.lineTo(300, 420);
+      g.lineTo(212, 420);
+      g.lineTo(172, 260);
+      g.closePath();
+      g.fill();
+      g.fillStyle = "#ffd27a";
+      g.beginPath();
+      g.arc(256, 290, 60, 0, 6.3);
+      g.fill();
+    }),
+    leaves: fgCanvas((g) => {
+      g.fillStyle = "#2f5a22";
+      for (let i = 0; i < 9; i++) {
+        g.save();
+        g.translate(256, 0);
+        g.rotate(-0.9 + i * 0.22);
+        g.beginPath();
+        g.ellipse(0, 230, 40, 210, 0, 0, 6.3);
+        g.fill();
+        g.restore();
+      }
+      g.fillStyle = "#3f7a2a";
+      g.beginPath();
+      g.ellipse(200, 120, 60, 110, 0.6, 0, 6.3);
+      g.fill();
+    })
+  };
+  var fgMat = new THREE2.SpriteMaterial({ map: FG.lantern, transparent: true, depthTest: false, depthWrite: false, fog: false });
+  var fgSprite = new THREE2.Sprite(fgMat);
+  fgSprite.renderOrder = 999;
+  fgSprite.visible = false;
+  cam.add(fgSprite);
+  var OUTDOOR = /* @__PURE__ */ new Set(["taman", "pantai", "mazraa", "souq", "jalan", "masjid", "gurun"]);
   var sun = new THREE2.DirectionalLight("#fff", 2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -3220,10 +4762,11 @@ if(window.__studioStarted)return;window.__studioStarted=true;
   scene3.add(sun);
   scene3.add(sun.target);
   var envGroups = {};
+  var envAnims = {};
   function envGroup(id) {
     if (!envGroups[id]) {
       const g = new THREE2.Group();
-      buildEnv(envOf(id), g);
+      envAnims[id] = buildEnv(envOf(id), g);
       g.visible = false;
       scene3.add(g);
       envGroups[id] = g;
@@ -3246,6 +4789,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     sun.intensity = m.sun[1];
     sun.position.set(...m.sun[2]);
     renderer.toneMappingExposure = m.exposure;
+    scene3.fog = m.fog ? new THREE2.Fog(m.fog[0], m.fog[1], m.fog[2]) : null;
   }
   var CW = 900;
   var CH = 1680;
@@ -3340,8 +4884,8 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       truck = 0.35 * dir;
     } else {
       const o = spOf(other), side = o ? Math.sign(o.x - me.x || 1) * 0.45 : 0.3 * dir;
-      p0 = V(me.x + side, headY(me) - 0.1, me.z + (me.sit ? 2.9 : 3.3));
-      l0 = V(me.x + side * 0.15, headY(me) - 0.45, me.z);
+      p0 = V(me.x + side, headY(me) + (me.sit ? 0.45 : -0.1), me.z + (me.sit ? 2.9 : 3.3));
+      l0 = V(me.x + side * 0.15, headY(me) - (me.sit ? 0.3 : 0.45), me.z);
       const front = ps.filter((p) => p !== me && p.z > me.z + 0.4 && Math.abs(p.x - me.x) < 1);
       if (front.length) {
         const dx = me.x - front[0].x, sh = (Math.abs(dx) < 0.05 ? me.x >= 0 ? 1 : -1 : Math.sign(dx)) * 1.35;
@@ -3354,12 +4898,22 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     }
     return { pos: p0, look: l0, pos2: p0.clone().add(V(truck, rise, -push)), look2: l0.clone().add(V(truck * 0.5, 0, 0)) };
   }
+  function walkX(s, c, lt) {
+    const sp = spotOf(s, c), env = envOf(s.env);
+    if (!c.enter || sp.sit) return sp.x;
+    const fromSide = sp.x >= 0 ? 1 : -1, u = Math.min(1, lt / env.enter);
+    return lerp(sp.x + fromSide * 3.2, sp.x, sm(u) * 0.35 + u * 0.65);
+  }
+  var punchy = (txt) => /[!?؟]\s*$/.test(txt.trim());
   var cueCache = /* @__PURE__ */ new WeakMap();
   function cuesFor(s) {
     const key = JSON.stringify([s.env, s.cast, s.lines.map((L2) => [L2.who, L2.t0, L2.dur]), s.intro, s.dur]);
     const hit = cueCache.get(s);
     if (hit && hit.key === key) return hit.cues;
-    const n = s.cast.length, cues = [{ t: 0, shot: makeShot("wide", s, s.lines[0]?.who || "", void 0, 0), cut: true }];
+    const n = s.cast.length, walker = s.cast.find((c) => c.enter && !spotOf(s, c).sit);
+    const first = makeShot("wide", s, s.lines[0]?.who || "", void 0, 0);
+    if (walker) first.follow = walker.who;
+    const cues = [{ t: 0, shot: first, cut: true }];
     let prev = "", k = 0;
     s.lines.forEach((L2, i) => {
       const other = prev && prev !== L2.who ? prev : s.lines.slice(i + 1).find((x) => x.who !== L2.who)?.who;
@@ -3369,7 +4923,12 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       else if (n >= 2 && i % 3 === 2) kind = "two";
       if (n === 1) kind = i % 2 ? "single" : "two";
       if (L2.who !== prev || kind !== "single" || L2.dur > 3.2) {
-        cues.push({ t: Math.max(0, L2.t0 - 0.12), shot: makeShot(kind, s, L2.who, other, k++), cut: kind !== "two" || i % 2 === 0 });
+        const sh = makeShot(kind, s, L2.who, other, k++);
+        if (kind === "single" && punchy(L2.text)) {
+          sh.punch = true;
+          sh.pos2 = sh.pos.clone().lerp(sh.look, 0.3);
+        }
+        cues.push({ t: Math.max(0, L2.t0 - 0.12), shot: sh, cut: kind !== "two" || i % 2 === 0 });
       }
       if (L2.dur > 3.2) cues.push({ t: L2.t0 + L2.dur * 0.55, shot: makeShot("single", s, L2.who, other, k++), cut: true });
       prev = L2.who;
@@ -3380,12 +4939,35 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     cueCache.set(s, { key, cues });
     return cues;
   }
-  function camAt(s, lt) {
+  var WHIP = 0.22;
+  function camAt(s, lt, si = 0) {
     const cues = cuesFor(s);
     let i = 0;
     for (let j = 0; j < cues.length; j++) if (lt >= cues[j].t) i = j;
-    const c = cues[i], next = cues[i + 1], len = Math.max(0.6, (next ? next.t : s.dur) - c.t), u = sm((lt - c.t) / len) * 0.6 + Math.min(1, (lt - c.t) / len) * 0.4;
+    const c = cues[i], next = cues[i + 1], len = Math.max(0.6, (next ? next.t : s.dur) - c.t);
+    let u = sm((lt - c.t) / len) * 0.6 + Math.min(1, (lt - c.t) / len) * 0.4;
+    if (c.shot.punch) {
+      const q = Math.min(1, (lt - c.t) / 0.35);
+      u = (1 - (1 - q) ** 3) * 0.85 + Math.min(1, (lt - c.t) / len) * 0.15;
+    }
     let pos = c.shot.pos.clone().lerp(c.shot.pos2, u), look = c.shot.look.clone().lerp(c.shot.look2, u);
+    if (c.shot.follow) {
+      const w = s.cast.find((x) => x.who === c.shot.follow), sp = spotOf(s, w), wx = walkX(s, w, lt), env = envOf(s.env), settle = sm((lt - env.enter * 0.75) / 0.9);
+      const tp = V(wx * 0.85, 1.55, sp.z + 3.4), tl = V(wx, 1.05, sp.z - 0.4);
+      pos = tp.lerp(pos, settle);
+      look = tl.lerp(look, settle);
+    }
+    const dir = si % 2 ? -1 : 1;
+    if (si < P.scenes.length - 1 && lt > s.dur - WHIP) {
+      const q = (lt - (s.dur - WHIP)) / WHIP;
+      look.x += q * q * 3.2 * dir;
+      pos.x += q * q * 0.4 * dir;
+    }
+    if (si > 0 && lt < WHIP) {
+      const q = 1 - lt / WHIP;
+      look.x -= q * q * 3.2 * dir;
+      pos.x -= q * q * 0.4 * dir;
+    }
     if (!c.cut && i > 0) {
       const p = cues[i - 1], plen = Math.max(0.6, c.t - p.t), pe = p.shot.pos.clone().lerp(p.shot.pos2, 1), le = p.shot.look.clone().lerp(p.shot.look2, 1);
       void plen;
@@ -3402,6 +4984,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     const si = sceneAt(t2), s = P.scenes[si], lt = t2 - s.t0, f = Math.floor(t2 * FPS), env = envOf(s.env);
     void env;
     useEnv(s.env);
+    for (const f2 of envAnims[s.env] || []) f2(t2);
     const active = s.lines.find((L2) => lt >= L2.t0 && lt < L2.t0 + L2.dur);
     const lastSpeaker = [...s.lines].reverse().find((L2) => lt >= L2.t0)?.who;
     const sideCount = {};
@@ -3443,7 +5026,16 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         card.draw(key, (p) => bodyFront(p, cd.outfit, o));
       }
     });
-    const c = camAt(s, lt);
+    const c = camAt(s, lt, si);
+    const fgT = lt - 0.1;
+    fgSprite.visible = si % 2 === 0 && fgT > 0 && fgT < 1.4;
+    if (fgSprite.visible) {
+      const outdoor = OUTDOOR.has(s.env);
+      fgMat.map = outdoor ? FG.leaves : FG.lantern;
+      const q = fgT / 1.4, d = si % 4 === 0 ? 1 : -1;
+      fgSprite.position.set(d * (0.75 - q * 1.6), outdoor ? 0.42 : 0.35, -0.9);
+      fgSprite.scale.setScalar(outdoor ? 1 : 0.75);
+    }
     cam.position.copy(c.pos);
     cam.lookAt(c.look);
     cam.updateProjectionMatrix();
@@ -3485,22 +5077,29 @@ if(window.__studioStarted)return;window.__studioStarted=true;
   }
   function drawFrame(t2) {
     stage(t2);
-    renderer.render(scene3, cam);
-    octx.drawImage(renderer.domElement, 0, 0, out.width, out.height);
-    const s = P.scenes[sceneAt(t2)];
-    if (s && sceneAt(t2) > 0) {
-      const lt = t2 - s.t0;
-      if (lt < 0.25) {
-        octx.fillStyle = `rgba(255,248,235,${0.85 * (1 - lt / 0.25)})`;
-        octx.fillRect(0, 0, out.width, out.height);
-      }
+    composer.render();
+    const si = sceneAt(t2), s = P.scenes[si], lt = s ? t2 - s.t0 : 0;
+    let blur = 0;
+    if (s) {
+      if (si < P.scenes.length - 1 && lt > s.dur - WHIP) blur = (lt - (s.dur - WHIP)) / WHIP;
+      if (si > 0 && lt < WHIP) blur = 1 - lt / WHIP;
     }
+    if (blur > 0.05) {
+      const n = 7, spread = blur * blur * out.width * 0.09;
+      octx.drawImage(renderer.domElement, 0, 0, out.width, out.height);
+      for (let k = 0; k < n; k++) {
+        octx.globalAlpha = 0.35;
+        octx.drawImage(renderer.domElement, (k / (n - 1) - 0.5) * spread, 0, out.width, out.height);
+      }
+      octx.globalAlpha = 1;
+    } else octx.drawImage(renderer.domElement, 0, 0, out.width, out.height);
     caption(t2);
   }
   function setRes(w, h) {
     RW = w;
     RH = h;
     renderer.setSize(w, h);
+    composer.setSize(w, h);
     out.width = w;
     out.height = h;
   }
@@ -3512,6 +5111,14 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     ar: { tts: "Modern Standard Arabic", ai: "simple Modern Standard Arabic without diacritics", bcp: "ar-SA" },
     en: { tts: "English", ai: "natural conversational English", bcp: "en-US" }
   };
+  var DIALECT = {
+    gulf: { tts: "everyday Gulf (Saudi Khaleeji) colloquial Arabic with a natural Saudi accent", ai: "everyday spoken Gulf/Saudi Arabic (Khaleeji ammiyah) as people really talk at home and in the street, NOT Modern Standard Arabic: use words like \u0648\u064A\u0646\u060C \u0634\u0644\u0648\u0646\u0643\u060C \u0632\u064A\u0646\u060C \u0648\u0627\u064A\u062F\u060C \u0623\u0628\u064A\u060C \u0644\u064A\u0634\u060C \u064A\u0627 \u0631\u062C\u0627\u0644\u060C \u0647\u0644\u0627 \u0648\u0627\u0644\u0644\u0647\u060C \u0627\u0644\u062D\u064A\u0646\u060C \u0634\u0646\u0648/\u0648\u0634\u060C \u062E\u0644\u0627\u0635\u060C \u064A\u0627\u0644\u0644\u0647; never use \u0625\u0644\u0649 \u0623\u064A\u0646 / \u0645\u0627\u0630\u0627 / \u0644\u0645\u0627\u0630\u0627 / \u0633\u0648\u0641; no diacritics" },
+    egy: { tts: "everyday Egyptian colloquial Arabic with a natural Cairo accent", ai: "everyday spoken Egyptian Arabic (Masri ammiyah), NOT Modern Standard Arabic: use words like \u0641\u064A\u0646\u060C \u0625\u0632\u064A\u0643\u060C \u0639\u0627\u0645\u0644 \u0625\u064A\u0647\u060C \u0643\u062F\u0647\u060C \u0639\u0627\u064A\u0632\u060C \u0644\u064A\u0647\u060C \u064A\u0644\u0627\u060C \u0623\u0648\u064A\u060C \u062F\u0644\u0648\u0642\u062A\u064A\u060C \u0628\u062A\u0627\u0639; never use \u0625\u0644\u0649 \u0623\u064A\u0646 / \u0645\u0627\u0630\u0627 / \u0644\u0645\u0627\u0630\u0627 / \u0633\u0648\u0641; no diacritics" },
+    lev: { tts: "everyday Levantine (Shami) colloquial Arabic with a natural Syrian/Lebanese accent", ai: "everyday spoken Levantine Arabic (Shami ammiyah), NOT Modern Standard Arabic: use words like \u0648\u064A\u0646\u060C \u0643\u064A\u0641\u0643\u060C \u0634\u0648\u060C \u0647\u0644\u0642\u060C \u0628\u062F\u064A\u060C \u0644\u064A\u0634\u060C \u0645\u0646\u064A\u062D\u060C \u0643\u062A\u064A\u0631\u060C \u064A\u0644\u0627\u060C \u0647\u064A\u0643; never use \u0625\u0644\u0649 \u0623\u064A\u0646 / \u0645\u0627\u0630\u0627 / \u0644\u0645\u0627\u0630\u0627 / \u0633\u0648\u0641; no diacritics" },
+    fusha: { tts: "Modern Standard Arabic", ai: "simple Modern Standard Arabic without diacritics" }
+  };
+  var langAI = () => P.lang === "ar" ? DIALECT[P.dialect || "gulf"].ai : LANGN[P.lang].ai;
+  var langTTS = () => P.lang === "ar" ? DIALECT[P.dialect || "gulf"].tts : LANGN[P.lang].tts;
   var actx = new AudioContext();
   var bridgeId = 0;
   var bridgeWait = {};
@@ -3572,7 +5179,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
   }
   async function tts(L2) {
     const cd = castOf(L2.who);
-    const j = await gemini(TTS_MODELS, { contents: [{ parts: [{ text: `Say this in ${LANGN[P.lang].tts} as a lively cartoon character (${cd.name}), natural and warm:
+    const j = await gemini(TTS_MODELS, { contents: [{ parts: [{ text: `Say this in ${langTTS()} as a lively cartoon character (${cd.name}), natural and warm:
 ${L2.text}` }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: cd.voice } } } } });
     const part = (j.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData);
     if (!part) throw new Error("no audio");
@@ -3700,7 +5307,7 @@ ${L2.text}` }] }], generationConfig: { responseModalities: ["AUDIO"], speechConf
     const schema = { type: "OBJECT", properties: { judul: { type: "STRING" }, adegan: { type: "ARRAY", items: { type: "OBJECT", properties: { env: { type: "STRING", enum: ENVS.map((e) => e.id) }, pemeran: { type: "ARRAY", items: { type: "OBJECT", properties: { who: { type: "STRING", enum: CAST.map((c) => c.id) }, spot: { type: "NUMBER" }, masuk: { type: "BOOLEAN" } }, required: ["who", "spot", "masuk"] } }, dialog: { type: "ARRAY", items: { type: "OBJECT", properties: { who: { type: "STRING", enum: CAST.map((c) => c.id) }, text: { type: "STRING" } }, required: ["who", "text"] } } }, required: ["env", "pemeran", "dialog"] } } }, required: ["judul", "adegan"] };
     const prompt = `You write short, warm, funny 9:16 cartoon scripts with Arab characters for a Middle East audience.
 Story idea: ${idea}
-The video must last about ${secs} seconds. Write exactly ${nScenes} scene(s) with about ${nLines} dialogue lines in total, spread evenly over the scenes. Each scene: pick the ONE set whose "Good for" list best matches what happens in that scene (for example eating goes to sufra/restoran, cooking to dapur, a doctor to klinik, shopping to baqala or souq, travel to matar, prayer to masjidDalam), then 2-3 characters. Each line is 6-10 words (about 2.5 seconds spoken), written in ${LANGN[P.lang].ai}.
+The video must last about ${secs} seconds. Write exactly ${nScenes} scene(s) with about ${nLines} dialogue lines in total, spread evenly over the scenes. Each scene: pick the ONE set whose "Good for" list best matches what happens in that scene (for example eating goes to sufra/restoran, cooking to dapur, a doctor to klinik, shopping to baqala or souq, travel to matar, prayer to masjidDalam), then 2-3 characters. Each line is 6-10 words (about 2.5 seconds spoken), written in ${langAI()}.
 The first speaker usually walks in (masuk=true, a standing spot). Others are already on set. One character per spot.
 Keep Islamic values and Gulf/Levant cultural warmth, no invented facts. The title (judul) must also be in that language.
 Available sets (id, name, spots):
@@ -3892,6 +5499,11 @@ textarea{resize:vertical;min-height:46px}
     aiH: ["\u2728 \u0627\u0643\u062A\u0628 \u0641\u0643\u0631\u062A\u0643 \u0648\u064A\u0643\u062A\u0628 " + (false ? "Claude" : "Gemini") + " \u0627\u0644\u0633\u064A\u0646\u0627\u0631\u064A\u0648", "\u2728 Write your idea and " + (false ? "Claude" : "Gemini") + " writes the script"],
     ideaPh: ["\u0645\u062B\u0627\u0644: \u0623\u062D\u0645\u062F \u0646\u0633\u064A \u0645\u062D\u0641\u0638\u062A\u0647 \u0641\u064A \u0627\u0644\u0633\u0648\u0642\u060C \u0641\u0633\u0627\u0639\u062F\u0647 \u0627\u0644\u062A\u0627\u062C\u0631 \u0628\u0644\u0637\u0641", "Example: Ahmed forgets his wallet in the souq and the merchant kindly helps him"],
     durL: ["\u0645\u062F\u0629 \u0627\u0644\u0641\u064A\u062F\u064A\u0648", "Video length"],
+    dialL: ["\u0627\u0644\u0644\u0647\u062C\u0629", "Arabic dialect"],
+    dGulf: ["\u062E\u0644\u064A\u062C\u064A", "Gulf"],
+    dEgy: ["\u0645\u0635\u0631\u064A", "Egyptian"],
+    dLev: ["\u0634\u0627\u0645\u064A", "Levantine"],
+    dFus: ["\u0641\u0635\u062D\u0649", "Fusha"],
     aiBtn: ["\u0627\u0643\u062A\u0628 \u0627\u0644\u0633\u064A\u0646\u0627\u0631\u064A\u0648", "Write the script"],
     aiBusy: ["\u062C\u0627\u0631\u064D \u0627\u0644\u0643\u062A\u0627\u0628\u0629\u2026", "Writing\u2026"],
     sDur: ["\u0627\u0644\u0645\u062F\u0629", "Length"],
@@ -3932,6 +5544,7 @@ textarea{resize:vertical;min-height:46px}
 <textarea id="idea" rows="4" data-ip="ideaPh"></textarea>
 <div class="chips" id="ideas" style="margin:8px 0 12px"></div>
 <div class="lbl" data-i="durL"></div><div class="seg" id="nseg" style="width:max-content;margin-bottom:12px"><button data-n="15"></button><button data-n="30" class="on"></button><button data-n="45"></button><button data-n="60"></button></div>
+<div id="dialbox"><div class="lbl" data-i="dialL"></div><div class="seg" id="dseg" style="width:max-content;margin-bottom:12px"><button data-d="gulf" class="on" data-i="dGulf"></button><button data-d="egy" data-i="dEgy"></button><button data-d="lev" data-i="dLev"></button><button data-d="fusha" data-i="dFus"></button></div></div>
 <button class="btn gold" id="ai" style="width:100%;justify-content:center" data-i="aiBtn"></button></div>
 <div id="pane-ed" hidden></div>
 </aside>
@@ -4047,6 +5660,8 @@ textarea{resize:vertical;min-height:46px}
       if (v) e.placeholder = t(v[0], v[1]);
     });
     $$("#nseg button").forEach((b) => b.textContent = AR(b.dataset.n) + SEC());
+    const db = $("#dialbox");
+    if (db) db.hidden = P.lang !== "ar";
     $("#ideas").innerHTML = IDEAS[UI].map((x) => `<button class="chip">${esc(x)}</button>`).join("");
     $$("#ideas .chip").forEach((b) => b.onclick = () => $("#idea").value = b.textContent);
   }
@@ -4169,6 +5784,10 @@ textarea{resize:vertical;min-height:46px}
     ar: ["\u062C\u062D\u0627 \u064A\u0628\u064A\u0639 \u062D\u0645\u0627\u0631\u0647 \u0641\u064A \u0627\u0644\u0633\u0648\u0642", "\u0637\u0641\u0644 \u064A\u062A\u0639\u0644\u0645 \u0622\u062F\u0627\u0628 \u0627\u0644\u0636\u064A\u0627\u0641\u0629", "\u0645\u0648\u0638\u0641 \u062C\u062F\u064A\u062F \u0641\u064A \u0623\u0648\u0644 \u064A\u0648\u0645 \u0639\u0645\u0644", "\u0642\u0635\u0629 \u0627\u0644\u0643\u0631\u0645 \u0641\u064A \u0644\u064A\u0644\u0629 \u0627\u0644\u0635\u062D\u0631\u0627\u0621", "\u0635\u062F\u064A\u0642\u0627\u0646 \u064A\u062A\u0633\u0627\u0628\u0642\u0627\u0646 \u0625\u0644\u0649 \u0635\u0644\u0627\u0629 \u0627\u0644\u062C\u0645\u0639\u0629"],
     en: ["Juha sells his donkey in the souq", "A kid learns how to host guests", "A new employee's first day", "A tale of generosity on a desert night", "Two friends race to Friday prayer"]
   };
+  $$("#dseg button").forEach((b) => b.onclick = () => {
+    P.dialect = b.dataset.d;
+    $$("#dseg button").forEach((x) => x.classList.toggle("on", x === b));
+  });
   $$("#nseg button").forEach((b) => b.onclick = () => {
     NSC = +b.dataset.n;
     $$("#nseg button").forEach((x) => x.classList.toggle("on", x === b));
@@ -4258,7 +5877,7 @@ textarea{resize:vertical;min-height:46px}
       if (!s.cast.length) return toast(t("\u0623\u0636\u0641 \u0634\u062E\u0635\u064A\u0629 \u0623\u0648\u0644\u0627\u064B", "Add a character first"), true);
       const prev = s.lines[s.lines.length - 1];
       const who = s.cast.find((c) => c.who !== prev?.who)?.who || s.cast[0].who;
-      s.lines.push({ who, text: P.lang === "ar" ? "\u0645\u0631\u062D\u0628\u0627\u064B!" : P.lang === "en" ? "Hello!" : "Halo!", dur: 0, t0: 0 });
+      s.lines.push({ who, text: P.lang === "ar" ? "\u0647\u0644\u0627 \u0648\u0627\u0644\u0644\u0647!" : P.lang === "en" ? "Hello!" : "Halo!", dur: 0, t0: 0 });
       changed();
       setTimeout(() => {
         const ts = $$("[data-text]");
@@ -4477,7 +6096,7 @@ textarea{resize:vertical;min-height:46px}
     stop();
     seek(+e.target.value / 1e3 * P.total);
   };
-  var hello = () => P.lang === "ar" ? ["\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u064A\u0643\u0645!", "\u0648\u0639\u0644\u064A\u0643\u0645 \u0627\u0644\u0633\u0644\u0627\u0645!"] : P.lang === "en" ? ["Peace be upon you!", "And upon you peace!"] : ["Assalamualaikum!", "Waalaikumsalam!"];
+  var hello = () => P.lang === "ar" ? ["\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u064A\u0643\u0645\u060C \u0634\u0644\u0648\u0646\u0643\u061F", "\u0648\u0639\u0644\u064A\u0643\u0645 \u0627\u0644\u0633\u0644\u0627\u0645\u060C \u0647\u0644\u0627 \u0648\u0627\u0644\u0644\u0647!"] : P.lang === "en" ? ["Peace be upon you!", "And upon you peace!"] : ["Assalamualaikum!", "Waalaikumsalam!"];
   $("#addsc").onclick = () => {
     const prev = P.scenes[SEL];
     const env = ENVS[(ENVS.findIndex((e) => e.id === prev?.env) + 1) % ENVS.length];
