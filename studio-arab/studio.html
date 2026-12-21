@@ -51,7 +51,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
   });
 
   // harness/studio2.ts
-  var THREE3 = __toESM(require_three_shim());
+  var THREE4 = __toESM(require_three_shim());
 
   // src/engine/toon.ts
   var INK = "#1f1526";
@@ -4996,6 +4996,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       this.faceC = document.createElement("canvas");
       this.faceKey = "";
       this.drape = null;
+      this.badge = null;
       const s = d.scale, R = this.root, B = this.body;
       R.add(B);
       R.scale.setScalar(s);
@@ -5077,6 +5078,23 @@ if(window.__studioStarted)return;window.__studioStarted=true;
           o.castShadow = true;
         }
       });
+    }
+    // brand logo on the chest (pocket side)
+    setBadge(tex2) {
+      if (!tex2) {
+        if (this.badge) this.badge.visible = false;
+        return;
+      }
+      if (!this.badge) {
+        const d = this.d, m = new THREE2.Mesh(new THREE2.PlaneGeometry(0.15, 0.15), new THREE2.MeshStandardMaterial({ map: tex2, transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }));
+        if (d.vest) m.position.set(-0.17, 1, 0.192);
+        else if (d.coat) m.position.set(-0.19, 1, 0.194);
+        else if (d.female) m.position.set(-0.13, 1, 0.232);
+        else m.position.set(-0.13, 1.03, 0.162);
+        this.body.add(m);
+        this.badge = m;
+      }
+      this.badge.visible = true;
     }
     headwear(d) {
       const H = this.head;
@@ -5241,6 +5259,319 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     wanita: { skin: "#f4bc8e", thobe: "#22202a", shoes: "#1a1820", scale: 0.95, hair: "#1e1410", head: "hijab", cloth: "#a43c9c", female: true, trim: "#d9a43a" },
     anak: { skin: "#f2b680", thobe: "#f3f1f5", shoes: "#d8d4dc", scale: 0.74, hair: "#3a2416", head: "kufi" }
   };
+
+  // harness/brand.ts
+  var THREE3 = __toESM(require_three_shim());
+  var BRAND = { on: false, name: "", logoURL: "", c1: "#0e7c66", c2: "#f6c94a", c3: "#ffffff", clothes: true, props: true, watermark: true, endcard: true, mention: false };
+  var LOGO = null;
+  var KEY = "studioArabBrand";
+  function loadBrand(onReady) {
+    try {
+      const s = localStorage.getItem(KEY);
+      if (s) Object.assign(BRAND, JSON.parse(s));
+    } catch {
+    }
+    setLogo(BRAND.logoURL, onReady);
+  }
+  function saveBrand() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(BRAND));
+    } catch {
+    }
+  }
+  function setLogo(url, onReady) {
+    BRAND.logoURL = url;
+    if (!url) {
+      LOGO = null;
+      redrawBrand();
+      onReady();
+      return;
+    }
+    const im = new Image();
+    im.onload = () => {
+      LOGO = im;
+      redrawBrand();
+      onReady();
+    };
+    im.onerror = () => {
+      LOGO = null;
+      redrawBrand();
+      onReady();
+    };
+    im.src = url;
+  }
+  function fileToLogo(file, cb) {
+    const r = new FileReader();
+    r.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const m = 360, k = Math.min(1, m / Math.max(im.width, im.height)), c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(im.width * k));
+        c.height = Math.max(1, Math.round(im.height * k));
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        cb(c.toDataURL("image/png"));
+      };
+      im.src = r.result;
+    };
+    r.readAsDataURL(file);
+  }
+  var brandActive = () => BRAND.on && (!!BRAND.name.trim() || !!LOGO);
+  var initials = () => BRAND.name.trim().split(/\s+/).map((w) => w[0] || "").join("").slice(0, 2).toUpperCase() || "\u2605";
+  var FONT = "'Noto Kufi Arabic','Cairo','Arial Black',Arial,sans-serif";
+  function fitText(g, txt, maxW, size, weight = 900) {
+    let s = size;
+    g.font = `${weight} ${s}px ${FONT}`;
+    while (g.measureText(txt).width > maxW && s > 10) {
+      s -= 2;
+      g.font = `${weight} ${s}px ${FONT}`;
+    }
+    return s;
+  }
+  function drawMark(g, x, y, w, h, fg = BRAND.c3) {
+    if (LOGO) {
+      const k = Math.min(w / LOGO.width, h / LOGO.height);
+      const dw = LOGO.width * k, dh = LOGO.height * k;
+      g.drawImage(LOGO, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+      return;
+    }
+    const txt = BRAND.name.trim() || "BRAND";
+    g.fillStyle = fg;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.direction = /[\u0600-\u06FF]/.test(txt) ? "rtl" : "ltr";
+    fitText(g, txt, w * 0.92, h * 0.6);
+    g.fillText(txt, x + w / 2, y + h / 2 + h * 0.04);
+  }
+  var mk = (w, h) => {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const t2 = new THREE3.CanvasTexture(c);
+    t2.colorSpace = THREE3.SRGBColorSpace;
+    t2.anisotropy = 8;
+    return { c, g: c.getContext("2d"), t: t2 };
+  };
+  var BT = { badge: mk(256, 256), banner: mk(320, 800), lid: mk(320, 220), cup: mk(512, 160), flag: mk(512, 256) };
+  function redrawBrand() {
+    const { c1, c2, c3 } = BRAND;
+    {
+      const { g } = BT.badge;
+      g.clearRect(0, 0, 256, 256);
+      g.fillStyle = c1;
+      g.beginPath();
+      g.arc(128, 128, 122, 0, 7);
+      g.fill();
+      g.lineWidth = 10;
+      g.strokeStyle = c2;
+      g.stroke();
+      if (LOGO) {
+        g.save();
+        g.beginPath();
+        g.arc(128, 128, 104, 0, 7);
+        g.clip();
+        g.fillStyle = c3;
+        g.fill();
+        drawMark(g, 44, 44, 168, 168);
+        g.restore();
+      } else {
+        g.fillStyle = c3;
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.font = `900 110px ${FONT}`;
+        g.fillText(initials(), 128, 136);
+      }
+      BT.badge.t.needsUpdate = true;
+    }
+    {
+      const { g } = BT.banner, W = 320, H = 800;
+      const gr = g.createLinearGradient(0, 0, 0, H);
+      gr.addColorStop(0, c1);
+      gr.addColorStop(1, shadeHex(c1, -0.18));
+      g.fillStyle = gr;
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = c2;
+      g.fillRect(0, 0, W, 26);
+      g.fillRect(0, H - 120, W, 120);
+      g.fillStyle = c3;
+      g.beginPath();
+      g.arc(W / 2, 250, 120, 0, 7);
+      g.fill();
+      drawMark(g, W / 2 - 100, 150, 200, 200, c1);
+      if (LOGO && BRAND.name.trim()) {
+        g.fillStyle = c3;
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.direction = /[\u0600-\u06FF]/.test(BRAND.name) ? "rtl" : "ltr";
+        fitText(g, BRAND.name, W - 40, 64);
+        g.fillText(BRAND.name, W / 2, 480);
+      } else if (!LOGO) {
+        g.fillStyle = c3;
+        g.font = `900 40px ${FONT}`;
+        g.textAlign = "center";
+        g.fillText("\u2605 \u2605 \u2605", W / 2, 480);
+      }
+      g.fillStyle = shadeHex(c1, -0.3);
+      g.font = `900 34px ${FONT}`;
+      g.textAlign = "center";
+      g.direction = "ltr";
+      g.fillText("\u2605", W / 2, H - 58);
+      BT.banner.t.needsUpdate = true;
+    }
+    {
+      const { g } = BT.lid;
+      g.fillStyle = shadeHex(c1, -0.05);
+      g.fillRect(0, 0, 320, 220);
+      g.fillStyle = c3;
+      g.globalAlpha = 0.95;
+      drawMark(g, 90, 40, 140, 140, c3);
+      g.globalAlpha = 1;
+      BT.lid.t.needsUpdate = true;
+    }
+    {
+      const { g } = BT.cup;
+      g.fillStyle = "#ffffff";
+      g.fillRect(0, 0, 512, 160);
+      g.fillStyle = c1;
+      g.fillRect(0, 36, 512, 88);
+      g.fillStyle = c2;
+      g.fillRect(0, 30, 512, 8);
+      g.fillRect(0, 122, 512, 8);
+      for (const x of [64, 320]) {
+        g.fillStyle = c3;
+        g.beginPath();
+        g.arc(x + 64, 80, 40, 0, 7);
+        g.fill();
+        drawMark(g, x + 30, 46, 68, 68, c1);
+      }
+      BT.cup.t.needsUpdate = true;
+    }
+    {
+      const { g } = BT.flag;
+      g.fillStyle = c1;
+      g.fillRect(0, 0, 512, 256);
+      g.fillStyle = c2;
+      g.fillRect(0, 220, 512, 36);
+      drawMark(g, 40, 30, 432, 180, c3);
+      BT.flag.t.needsUpdate = true;
+    }
+  }
+  function shadeHex(hex, amt) {
+    const c = new THREE3.Color(hex);
+    c.offsetHSL(0, 0, amt);
+    return "#" + c.getHexString();
+  }
+  var M2 = (c, r = 0.5, extra = {}) => new THREE3.MeshStandardMaterial({ color: c, roughness: r, ...extra });
+  var brandProps = new THREE3.Group();
+  var banner = new THREE3.Group();
+  var desk = new THREE3.Group();
+  brandProps.add(banner, desk);
+  {
+    const base = new THREE3.Mesh(new THREE3.BoxGeometry(0.9, 0.08, 0.28), M2("#c8c8d0", 0.35, { metalness: 0.6 }));
+    base.position.y = 0.04;
+    banner.add(base);
+    const pole = new THREE3.Mesh(new THREE3.BoxGeometry(0.03, 2.1, 0.03), M2("#9a9aa2", 0.35, { metalness: 0.6 }));
+    pole.position.set(0, 1.08, -0.06);
+    banner.add(pole);
+    const face = new THREE3.Mesh(new THREE3.BoxGeometry(0.84, 2.1, 0.02), [M2("#dddde2"), M2("#dddde2"), M2("#dddde2"), M2("#dddde2"), new THREE3.MeshStandardMaterial({ map: BT.banner.t, roughness: 0.6 }), M2("#dddde2")]);
+    face.position.set(0, 1.13, 0);
+    banner.add(face);
+    const top = new THREE3.Mesh(new THREE3.BoxGeometry(0.9, 0.05, 0.05), M2("#9a9aa2", 0.35, { metalness: 0.6 }));
+    top.position.set(0, 2.2, 0);
+    banner.add(top);
+    const tb = new THREE3.Mesh(new THREE3.CylinderGeometry(0.34, 0.34, 0.05, 24), M2("#f4f1ea", 0.4));
+    tb.position.y = 1.02;
+    desk.add(tb);
+    const leg = new THREE3.Mesh(new THREE3.CylinderGeometry(0.04, 0.04, 1, 10), M2("#2a2a30", 0.4, { metalness: 0.5 }));
+    leg.position.y = 0.5;
+    desk.add(leg);
+    const foot = new THREE3.Mesh(new THREE3.CylinderGeometry(0.24, 0.26, 0.04, 20), M2("#2a2a30", 0.4, { metalness: 0.5 }));
+    foot.position.y = 0.02;
+    desk.add(foot);
+    const skirt = new THREE3.Mesh(new THREE3.CylinderGeometry(0.33, 0.33, 0.16, 24, 1, true), new THREE3.MeshStandardMaterial({ map: BT.flag.t, side: THREE3.DoubleSide, roughness: 0.7 }));
+    skirt.position.y = 0.92;
+    desk.add(skirt);
+    const lap = new THREE3.Group();
+    lap.position.set(-0.04, 1.045, -0.02);
+    lap.rotation.y = Math.PI;
+    desk.add(lap);
+    const kb = new THREE3.Mesh(new THREE3.BoxGeometry(0.4, 0.018, 0.27), M2("#b8bcc4", 0.35, { metalness: 0.6 }));
+    kb.position.y = 9e-3;
+    lap.add(kb);
+    const lid = new THREE3.Group();
+    lid.position.set(0, 0.018, -0.135);
+    lid.rotation.x = -0.35;
+    lap.add(lid);
+    const lidM = new THREE3.Mesh(new THREE3.BoxGeometry(0.4, 0.27, 0.014), [M2("#b8bcc4", 0.35, { metalness: 0.6 }), M2("#b8bcc4"), M2("#b8bcc4"), M2("#b8bcc4"), new THREE3.MeshStandardMaterial({ color: "#1a2a3a", emissive: "#3a6a9a", emissiveIntensity: 0.6 }), new THREE3.MeshStandardMaterial({ map: BT.lid.t, roughness: 0.4, metalness: 0.2 })]);
+    lidM.position.y = 0.135;
+    lid.add(lidM);
+    const cup = new THREE3.Mesh(new THREE3.CylinderGeometry(0.05, 0.038, 0.13, 20, 1, true), new THREE3.MeshStandardMaterial({ map: BT.cup.t, roughness: 0.6, side: THREE3.DoubleSide }));
+    cup.position.set(0.2, 1.11, 0.12);
+    cup.rotation.y = -Math.PI / 2;
+    desk.add(cup);
+    const cl = new THREE3.Mesh(new THREE3.CylinderGeometry(0.054, 0.052, 0.022, 20), M2("#ffffff", 0.5));
+    cl.position.set(0.2, 1.185, 0.12);
+    desk.add(cl);
+    brandProps.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+      }
+    });
+  }
+  var PLACE = {};
+  function placeProps(envId, auto) {
+    const p = PLACE[envId] || {}, b = p.banner || auto.banner, d = p.desk || auto.desk;
+    banner.position.set(b[0], 0, b[1]);
+    banner.rotation.y = b[2];
+    desk.position.set(d[0], 0, d[1]);
+    desk.rotation.y = d[2];
+  }
+  function drawWatermark(g, W, H) {
+    const s = Math.round(W * 0.15), m = Math.round(W * 0.035), x = W - s - m, y = m;
+    g.save();
+    g.globalAlpha = 0.92;
+    g.shadowColor = "rgba(0,0,0,.35)";
+    g.shadowBlur = s * 0.12;
+    g.drawImage(BT.badge.c, x, y, s, s);
+    g.restore();
+    if (BRAND.name.trim()) {
+      g.save();
+      g.font = `800 ${Math.round(s * 0.2)}px ${FONT}`;
+      g.textAlign = "center";
+      g.direction = /[\u0600-\u06FF]/.test(BRAND.name) ? "rtl" : "ltr";
+      g.lineWidth = s * 0.06;
+      g.strokeStyle = "rgba(0,0,0,.55)";
+      g.fillStyle = "#fff";
+      g.strokeText(BRAND.name, x + s / 2, y + s + s * 0.24);
+      g.fillText(BRAND.name, x + s / 2, y + s + s * 0.24);
+      g.restore();
+    }
+  }
+  function drawEndCard(g, W, H, u) {
+    const a = Math.min(1, u * 2.2), pop = 0.7 + 0.3 * (1 - Math.pow(1 - Math.min(1, u * 1.6), 3));
+    g.save();
+    g.globalAlpha = a * 0.9;
+    const gr = g.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, H * 0.7);
+    gr.addColorStop(0, shadeHex(BRAND.c1, 0.05));
+    gr.addColorStop(1, shadeHex(BRAND.c1, -0.25));
+    g.fillStyle = gr;
+    g.fillRect(0, 0, W, H);
+    g.globalAlpha = a;
+    const s = W * 0.5 * pop;
+    g.drawImage(BT.badge.c, W / 2 - s / 2, H * 0.4 - s / 2, s, s);
+    if (BRAND.name.trim()) {
+      g.fillStyle = BRAND.c3;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.direction = /[\u0600-\u06FF]/.test(BRAND.name) ? "rtl" : "ltr";
+      fitText(g, BRAND.name, W * 0.86, W * 0.11);
+      g.fillText(BRAND.name, W / 2, H * 0.4 + s / 2 + W * 0.1);
+    }
+    g.fillStyle = BRAND.c2;
+    g.fillRect(W * 0.3, H * 0.4 + s / 2 + W * 0.18, W * 0.4 * Math.min(1, u * 1.5), W * 0.012);
+    g.restore();
+  }
+  redrawBrand();
 
   // harness/pp/EffectComposer.js
   var import_three4 = __toESM(require_three_shim());
@@ -6377,8 +6708,10 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       s.dur = lt + TAIL;
       t2 += s.dur;
     }
-    P.total = Math.max(1, t2);
+    P.total = Math.max(1, t2 + endPad());
   }
+  var ENDCARD = 1.6;
+  var endPad = () => brandActive() && BRAND.endcard ? ENDCARD : 0;
   function loadTemplate(T) {
     P.title = T.name;
     P.style = T.style || "toon";
@@ -6387,21 +6720,21 @@ if(window.__studioStarted)return;window.__studioStarted=true;
   }
   var RW = 540;
   var RH = 960;
-  var renderer = new THREE3.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  var renderer = new THREE4.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   renderer.setSize(RW, RH);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE3.PCFShadowMap;
-  renderer.toneMapping = THREE3.ACESFilmicToneMapping;
-  renderer.outputColorSpace = THREE3.SRGBColorSpace;
-  var scene3 = new THREE3.Scene();
-  var cam = new THREE3.PerspectiveCamera(44, 9 / 16, 0.1, 120);
-  var hemi = new THREE3.HemisphereLight("#fff", "#888", 1);
+  renderer.shadowMap.type = THREE4.PCFShadowMap;
+  renderer.toneMapping = THREE4.ACESFilmicToneMapping;
+  renderer.outputColorSpace = THREE4.SRGBColorSpace;
+  var scene3 = new THREE4.Scene();
+  var cam = new THREE4.PerspectiveCamera(44, 9 / 16, 0.1, 120);
+  var hemi = new THREE4.HemisphereLight("#fff", "#888", 1);
   scene3.add(hemi);
   scene3.add(cam);
   var composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene3, cam));
-  var bloom = new UnrealBloomPass(new THREE3.Vector2(RW, RH), 0.4, 0.45, 1.05);
+  var bloom = new UnrealBloomPass(new THREE4.Vector2(RW, RH), 0.4, 0.45, 1.05);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   var fgCanvas = (draw) => {
@@ -6411,8 +6744,8 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     const g = c.getContext("2d");
     g.filter = "blur(10px)";
     draw(g);
-    const t2 = new THREE3.CanvasTexture(c);
-    t2.colorSpace = THREE3.SRGBColorSpace;
+    const t2 = new THREE4.CanvasTexture(c);
+    t2.colorSpace = THREE4.SRGBColorSpace;
     return t2;
   };
   var FG = {
@@ -6454,14 +6787,16 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       g.fill();
     })
   };
-  var fgMat = new THREE3.SpriteMaterial({ map: FG.lantern, transparent: true, depthTest: false, depthWrite: false, fog: false });
-  var fgSprite = new THREE3.Sprite(fgMat);
+  var fgMat = new THREE4.SpriteMaterial({ map: FG.lantern, transparent: true, depthTest: false, depthWrite: false, fog: false });
+  var fgSprite = new THREE4.Sprite(fgMat);
   fgSprite.renderOrder = 999;
   fgSprite.visible = false;
   cam.add(fgSprite);
   var OUTDOOR = /* @__PURE__ */ new Set(["taman", "pantai", "mazraa", "souq", "jalan", "masjid", "gurun", "b_desa", "b_souq", "b_taman"]);
   var BASEFOV = 44;
-  var sun = new THREE3.DirectionalLight("#fff", 2);
+  scene3.add(brandProps);
+  brandProps.visible = false;
+  var sun = new THREE4.DirectionalLight("#fff", 2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, far: 40 });
@@ -6472,7 +6807,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
   var envAnims = {};
   function envGroup(id) {
     if (!envGroups[id]) {
-      const g = new THREE3.Group();
+      const g = new THREE4.Group();
       envAnims[id] = buildEnv(envOf(id), g);
       g.visible = false;
       scene3.add(g);
@@ -6488,7 +6823,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     const g = envGroup(id);
     g.visible = true;
     const m = envOf(id).mood;
-    scene3.background = new THREE3.Color(m.bg);
+    scene3.background = new THREE4.Color(m.bg);
     hemi.color.set(m.hemi[0]);
     hemi.groundColor.set(m.hemi[1]);
     hemi.intensity = m.hemi[2];
@@ -6496,7 +6831,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     sun.intensity = m.sun[1];
     sun.position.set(...m.sun[2]);
     renderer.toneMappingExposure = m.exposure;
-    scene3.fog = m.fog ? new THREE3.Fog(m.fog[0], m.fog[1], m.fog[2]) : null;
+    scene3.fog = m.fog ? new THREE4.Fog(m.fog[0], m.fog[1], m.fog[2]) : null;
   }
   var CW = 900;
   var CH = 1680;
@@ -6508,14 +6843,14 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       this.c.width = CW;
       this.c.height = CH;
       this.g = this.c.getContext("2d");
-      this.tex = new THREE3.CanvasTexture(this.c);
-      this.tex.colorSpace = THREE3.SRGBColorSpace;
+      this.tex = new THREE4.CanvasTexture(this.c);
+      this.tex.colorSpace = THREE4.SRGBColorSpace;
       this.tex.anisotropy = 8;
-      const geo = new THREE3.PlaneGeometry(HM * (CW / CH), HM);
+      const geo = new THREE4.PlaneGeometry(HM * (CW / CH), HM);
       geo.translate(0, HM / 2 - 40 / 1120 * HM, 0);
-      this.mesh = new THREE3.Mesh(geo, new THREE3.MeshBasicMaterial({ map: this.tex, transparent: true, alphaTest: 0.5, side: THREE3.DoubleSide }));
+      this.mesh = new THREE4.Mesh(geo, new THREE4.MeshBasicMaterial({ map: this.tex, transparent: true, alphaTest: 0.5, side: THREE4.DoubleSide }));
       this.mesh.castShadow = true;
-      this.mesh.customDepthMaterial = new THREE3.MeshDepthMaterial({ depthPacking: THREE3.RGBADepthPacking, map: this.tex, alphaTest: 0.5 });
+      this.mesh.customDepthMaterial = new THREE4.MeshDepthMaterial({ depthPacking: THREE4.RGBADepthPacking, map: this.tex, alphaTest: 0.5 });
       scene3.add(this.mesh);
     }
     draw(key, fn, flip = false, side = false) {
@@ -6530,6 +6865,16 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     }
   };
   var cards = [new Card(), new Card(), new Card(), new Card()];
+  var BRANDV = 0;
+  function stampBadge(g, id, sit) {
+    const kid = id === "anak", x = kid ? 405 : 385, y = (kid ? 1340 : 1015) + (sit ? kid ? 150 : 240 : 0), s = kid ? 92 : 118;
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.shadowColor = "rgba(0,0,0,.25)";
+    g.shadowBlur = 6;
+    g.drawImage(BT.badge.c, x - s / 2, y - s / 2, s, s);
+    g.restore();
+  }
   var sm = (t2) => {
     const u = Math.max(0, Math.min(1, t2));
     return u * u * (3 - 2 * u);
@@ -6556,12 +6901,12 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     return i;
   }
   var spotOf = (s, c) => envOf(s.env).spots[c.spot] || envOf(s.env).spots[0];
-  var V = (x, y, z) => new THREE3.Vector3(x, y, z);
+  var V = (x, y, z) => new THREE4.Vector3(x, y, z);
   var headY = (sp) => sp.y + (isBlock() ? sp.sit ? 1.12 : 1.5 : sp.sit ? 1.15 : 1.55);
   function framePts(pts, dist, side, height) {
     const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length, cz = pts.reduce((a, p) => a + p.z, 0) / pts.length, hy = pts.reduce((a, p) => a + headY(p), 0) / pts.length;
     const maxZ = Math.max(...pts.map((p) => p.z)), half = Math.max(...pts.map((p) => Math.abs(p.x - cx))) + 0.4;
-    const hfov = 2 * Math.atan(Math.tan(THREE3.MathUtils.degToRad(BASEFOV) / 2) * (RW / RH)), need = half / Math.tan(hfov / 2);
+    const hfov = 2 * Math.atan(Math.tan(THREE4.MathUtils.degToRad(BASEFOV) / 2) * (RW / RH)), need = half / Math.tan(hfov / 2);
     return [V(cx + side, hy + height, Math.max(cz + dist, maxZ + dist * 0.75, maxZ + Math.min(need, dist * 1.05))), V(cx, hy - 0.45, cz)];
   }
   function makeShot(kind, s, who, other, k) {
@@ -6569,7 +6914,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     if (kind === "wide" || kind === "group") return sh;
     const me = s.cast.find((c) => c.who === who), skip = kind === "ots" || kind === "two" ? other : void 0;
     const others = s.cast.filter((c) => c !== me && c.who !== skip).map((c) => spotOf(s, c));
-    const shift = new THREE3.Vector3();
+    const shift = new THREE4.Vector3();
     for (let it = 0; it < 4; it++) {
       const p0 = sh.pos.clone().add(shift), ab = sh.look.clone().sub(p0);
       let hit = null, qx = 0;
@@ -6589,9 +6934,19 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     sh.pos2.add(shift);
     return sh;
   }
+  function propSpotsAuto(s) {
+    const ps = s.cast.map((c) => spotOf(s, c));
+    if (!ps.length) ps.push({ x: 0, y: 0, z: 0 });
+    const m = Math.min(2.6, Math.max(1.2, ...ps.map((p) => Math.abs(p.x))) + 0.75), z = ps.reduce((a, p) => a + p.z, 0) / ps.length;
+    return { banner: [-m, z - 0.7, 0.3], desk: [m, z - 0.35, -0.3] };
+  }
   function makeShot0(kind, s, who, other, k) {
     const ps = s.cast.map((c) => spotOf(s, c));
     if (!ps.length) ps.push({ x: 0, y: 0, z: 0 });
+    if ((kind === "wide" || kind === "group") && brandActive() && BRAND.props) {
+      const a = propSpotsAuto(s);
+      ps.push({ x: a.banner[0] + 0.3, y: 0, z: a.banner[1] }, { x: a.desk[0] - 0.2, y: 0, z: a.desk[1] });
+    }
     const spOf = (w) => {
       const c = s.cast.find((x) => x.who === w);
       return c ? spotOf(s, c) : void 0;
@@ -6691,7 +7046,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
   var punchy = (txt) => /[!?؟]\s*$/.test(txt.trim());
   var cueCache = /* @__PURE__ */ new WeakMap();
   function cuesFor(s) {
-    const key = JSON.stringify([s.env, s.cast, s.lines.map((L2) => [L2.who, L2.t0, L2.dur]), s.intro, s.dur]);
+    const key = JSON.stringify([s.env, s.cast, s.lines.map((L2) => [L2.who, L2.t0, L2.dur]), s.intro, s.dur, brandActive() && BRAND.props, P.style]);
     const hit = cueCache.get(s);
     if (hit && hit.key === key) return hit.cues;
     const n = s.cast.length, walker = s.cast.find((c) => c.enter && !spotOf(s, c).sit);
@@ -6817,6 +7172,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     s.cast.slice(0, 4).forEach((c, ci) => {
       const a = bav(c.who), sp = spotOf(s, c), R = a.root;
       R.visible = true;
+      a.setBadge(brandActive() && BRAND.clothes ? BT.badge.t : null);
       const fromSide = sp.x >= 0 ? 1 : -1, walkDur = env.enter, walking = c.enter && !sp.sit && lt < walkDur;
       const x = walkX(s, c, lt), sc = a.d.scale;
       const hipW = sp.y + 0.3, ry = sp.sit ? Math.max(0, sp.y - 0.3) : sp.y;
@@ -6878,11 +7234,11 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       });
     });
   }
-  var portraitScene = new THREE3.Scene();
-  portraitScene.background = new THREE3.Color("#e9eef5");
-  portraitScene.add(new THREE3.HemisphereLight("#ffffff", "#b0a090", 1.6));
+  var portraitScene = new THREE4.Scene();
+  portraitScene.background = new THREE4.Color("#e9eef5");
+  portraitScene.add(new THREE4.HemisphereLight("#ffffff", "#b0a090", 1.6));
   {
-    const l = new THREE3.DirectionalLight("#fff4e0", 2.2);
+    const l = new THREE4.DirectionalLight("#fff4e0", 2.2);
     l.position.set(1.5, 3, 4);
     portraitScene.add(l);
   }
@@ -6890,7 +7246,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     const a = new BlockAvatar(BLOCK[id] || BLOCK.host);
     portraitScene.add(a.root);
     a.pose({ mode: "stand", phase: 0, t: 0, gesture: "none", gk: 0, talk: false, expr: "smile", mouth: "closed", blink: 0, look: 0, emote: "", squash: 1, headYaw: 0 });
-    const hy = a.d.scale * 1.5, pc = new THREE3.PerspectiveCamera(30, 1, 0.1, 20);
+    const hy = a.d.scale * 1.5, pc = new THREE4.PerspectiveCamera(30, 1, 0.1, 20);
     pc.position.set(0.25, hy + 0.05, 2.1);
     pc.lookAt(0, hy - 0.05, 0);
     renderer.setSize(160, 160);
@@ -6906,6 +7262,8 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     void env;
     useEnv(s.env);
     for (const f2 of envAnims[s.env] || []) f2(t2);
+    brandProps.visible = brandActive() && BRAND.props;
+    if (brandProps.visible) placeProps(s.env, propSpotsAuto(s));
     const active = s.lines.find((L2) => lt >= L2.t0 && lt < L2.t0 + L2.dur);
     const lastSpeaker = [...s.lines].reverse().find((L2) => lt >= L2.t0)?.who;
     const sideCount = {};
@@ -6947,7 +7305,11 @@ if(window.__studioStarted)return;window.__studioStarted=true;
           o.eyeLook = [o.facing ? o.facing * 0.6 : 0, 0];
         }
         const key = JSON.stringify([cd.id, o.mode, o.expr, o.armL, o.armR, Math.round((o.armK ?? 1) * 12), o.wave ? Math.round(o.wave * 6) : 0, o.facing, o.blink, o.mouthOpen, Math.round(((o.squash ?? 1) - 1) * 100)]);
-        card.draw(key, (p) => bodyFront(p, cd.outfit, o));
+        const badge = brandActive() && BRAND.clothes;
+        card.draw(key + (badge ? "|b" + BRANDV : ""), (p) => {
+          bodyFront(p, cd.outfit, o);
+          if (badge) stampBadge(card.g, cd.id, o.mode === "sit");
+        });
       }
     });
     const fgT = lt - 0.1;
@@ -7018,7 +7380,12 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       }
       octx.globalAlpha = 1;
     } else octx.drawImage(renderer.domElement, 0, 0, out.width, out.height);
-    caption(t2);
+    const endAt = P.total - endPad();
+    if (t2 < endAt || !endPad()) caption(t2);
+    if (brandActive()) {
+      if (BRAND.watermark && t2 < endAt) drawWatermark(octx, out.width, out.height);
+      if (endPad() && t2 >= endAt) drawEndCard(octx, out.width, out.height, (t2 - endAt) / ENDCARD);
+    }
   }
   function setRes(w, h) {
     RW = w;
@@ -7243,7 +7610,8 @@ ${L2.text}` }] }], generationConfig: { responseModalities: ["AUDIO"], speechConf
 Story idea: ${idea}
 The video must last about ${secs} seconds. Write exactly ${nScenes} scene(s) with about ${nLines} dialogue lines in total, spread evenly over the scenes. Each scene: pick the ONE set whose "Good for" list best matches what happens in that scene ${isBlock() ? "" : "(for example eating goes to sufra/restoran, cooking to dapur, a doctor to klinik, shopping to baqala or souq, travel to matar, prayer to masjidDalam)"}, then 2-3 characters. Each line is 6-10 words (about 2.5 seconds spoken), written in ${langAI()}. Give every line a mood (the face the speaker makes): ${MOODS.join(", ")}. Vary the moods so the faces change, with real comic reactions.
 The first speaker usually walks in (masuk=true, a standing spot). Others are already on set. One character per spot.
-Keep Islamic values and Gulf/Levant cultural warmth, no invented facts. The title (judul) must also be in that language.
+${brandActive() && BRAND.mention && BRAND.name.trim() ? `This video is sponsored by the brand "${BRAND.name.trim()}": have one character mention it once, naturally and warmly (its product, shop or coffee), never as a hard sell.
+` : ""}Keep Islamic values and Gulf/Levant cultural warmth, no invented facts. The title (judul) must also be in that language.
 ${AI_SETS.length ? `Prefer these sets when they fit: ${AI_SETS.join(", ")}.
 ` : ""}Available sets (id, name, spots):
 ${envList}
@@ -7393,6 +7761,13 @@ textarea{resize:vertical;min-height:46px}
 .nav button.on{color:var(--tx);background:var(--pn2)}
 .logo{cursor:pointer}
 #home{max-width:1240px;margin:0 auto;padding:0 24px 70px}
+#brandv{max-width:1180px;margin:0 auto;padding:30px 24px 70px}.bgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:start}
+.bform{display:flex;flex-direction:column;gap:14px}.brow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.logo-prev{width:72px;height:72px;border-radius:14px;background:rgba(255,255,255,.06);border:1px dashed var(--ln);display:grid;place-items:center;overflow:hidden}.logo-prev img{max-width:100%;max-height:100%}
+.cpick{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--mu)}.cpick input{width:54px;height:40px;border:1px solid var(--ln);border-radius:10px;background:none;padding:2px;cursor:pointer}
+.pal{display:flex;gap:6px;cursor:pointer;border:1px solid var(--ln);border-radius:999px;padding:5px 8px;background:var(--pn)}.pal i{width:16px;height:16px;border-radius:50%;display:block}.pal:hover{border-color:rgba(224,176,74,.5)}
+.bprev{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.bprev img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:14px;border:1px solid var(--ln);background:#000}
+.bigtog{display:flex;align-items:center;gap:10px;font-weight:700}.bigtog input{width:20px;height:20px;accent-color:var(--gold)}
+@media(max-width:900px){.bgrid{grid-template-columns:1fr}}
 .hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:center;padding:54px 0 40px}
 .hero h1{font-family:'Noto Kufi Arabic','IBM Plex Sans Arabic',sans-serif;font-size:clamp(32px,4.2vw,52px);line-height:1.15;margin:0 0 16px;font-weight:900}
 .hero h1 em{font-style:normal;color:var(--gold2)}
@@ -7463,17 +7838,18 @@ textarea{resize:vertical;min-height:46px}
     cancel: ["\u0625\u0644\u063A\u0627\u0621", "Cancel"],
     navHome: ["\u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", "Home"],
     navStudio: ["\u0627\u0644\u0627\u0633\u062A\u0648\u062F\u064A\u0648", "Studio"],
+    navBrand: ["\u{1F3F7}\uFE0F \u0639\u0644\u0627\u0645\u062A\u064A", "\u{1F3F7}\uFE0F My brand"],
     claudeNote: ["\u0627\u0644\u0635\u0648\u062A \u0647\u0646\u0627 \u0628\u0635\u0648\u062A Claude \u0623\u062B\u0646\u0627\u0621 \u0627\u0644\u062A\u0634\u063A\u064A\u0644 \u0641\u0642\u0637. \u0645\u0644\u0641 MP4 \u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0635\u0648\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0633\u064A\u0642\u0649 \u0648\u0627\u0644\u062A\u0631\u062C\u0645\u0629.", "Voices here are Claude's and play live only. The MP4 has picture, music and captions."]
   };
   var UI = "ar";
   var t = (ar, en) => UI === "en" ? en : ar;
   document.body.innerHTML = `
 <div class="top"><div class="logo" id="logo" role="button" tabindex="0"><i>\u0639</i><div><span data-i="brand"></span><small data-i="sub"></small></div></div>
-<div class="nav"><button data-go="home" data-i="navHome"></button><button data-go="studio" data-i="navStudio"></button></div>
+<div class="nav"><button data-go="home" data-i="navHome"></button><button data-go="studio" data-i="navStudio"></button><button data-go="brand" data-i="navBrand"></button></div>
 <div class="sp"></div>
 <span class="lbl" style="margin:0" data-i="lang"></span><div class="seg" id="langseg"><button data-lang="ar" class="on">\u0627\u0644\u0639\u0631\u0628\u064A\u0629</button><button data-lang="en">English</button></div>
 <button class="btn gold" id="mp4top" data-i="export"></button></div>
-<div id="home"></div>
+<div id="home"></div><div id="brandv" hidden></div>
 <div class="wrap" id="studio" hidden><aside class="side">
 <div class="lbl" data-i="styL"></div><div class="seg" id="sseg" style="width:100%;margin-bottom:12px"><button data-style="toon" class="on" data-i="stToon" style="flex:1"></button><button data-style="block" data-i="stBlock" style="flex:1"></button></div>
 <div class="tabs"><button data-tab="tpl" class="on" data-i="tTpl"></button><button data-tab="ai" data-i="tAi"></button><button data-tab="ed" data-i="tEd"></button></div>
@@ -7533,6 +7909,7 @@ textarea{resize:vertical;min-height:46px}
       setStyle("block");
       go("studio", "tpl");
     } },
+    { id: "brand", ic: "\u{1F3F7}\uFE0F", ar: ["\u0639\u0644\u0627\u0645\u062A\u0643 \u0627\u0644\u062A\u062C\u0627\u0631\u064A\u0629", "\u0634\u0639\u0627\u0631\u0643 \u0648\u0627\u0633\u0645\u0643 \u0648\u0623\u0644\u0648\u0627\u0646\u0643 \u062A\u0638\u0647\u0631 \u0641\u064A \u0643\u0644 \u0641\u064A\u062F\u064A\u0648: \u0639\u0644\u0649 \u0627\u0644\u0645\u0644\u0627\u0628\u0633 \u0648\u0627\u0644\u0644\u0627\u0628\u062A\u0648\u0628 \u0648\u0627\u0644\u0643\u0648\u0628 \u0648\u0627\u0644\u0644\u0627\u0641\u062A\u0629."], en: ["Your brand", "Your logo, name and colours in every video: on clothes, laptop, cup and banner."], go: () => go("brand") },
     { id: "styles", ic: "\u{1F3A8}", ar: ["\u0623\u0646\u0645\u0627\u0637 \u0631\u0633\u0648\u0645 \u0623\u062E\u0631\u0649", "\u0623\u0646\u0645\u0627\u0637 \u0648\u0634\u062E\u0635\u064A\u0627\u062A \u062C\u062F\u064A\u062F\u0629 \u0642\u0627\u062F\u0645\u0629 \u0625\u0644\u0649 \u0647\u0646\u0627."], en: ["More animation styles", "New styles and characters will land here."], soon: true }
   ];
   function renderHome() {
@@ -7586,6 +7963,8 @@ textarea{resize:vertical;min-height:46px}
     VIEW = v;
     $("#home").hidden = v !== "home";
     $("#studio").hidden = v !== "studio";
+    $("#brandv").hidden = v !== "brand";
+    if (v === "brand") renderBrand();
     $("#mp4top").hidden = v !== "studio";
     $$("[data-go]").forEach((b) => b.classList.toggle("on", b.dataset.go === v));
     if (v === "studio") {
@@ -7741,6 +8120,90 @@ textarea{resize:vertical;min-height:46px}
     next();
   }
   var TPL_ON = "";
+  var PALETTES = [["#0e7c66", "#f6c94a", "#ffffff"], ["#c8102e", "#ffffff", "#ffffff"], ["#1d3c78", "#e0b04a", "#ffffff"], ["#111111", "#e0b04a", "#ffffff"], ["#6a2c91", "#f6a6d0", "#ffffff"], ["#e8590c", "#1e1e24", "#ffffff"], ["#00838f", "#ffd54f", "#ffffff"], ["#5d4037", "#d7ccc8", "#ffffff"]];
+  function brandChanged(rePreview = true) {
+    saveBrand();
+    redrawBrand();
+    BRANDV++;
+    for (const c of cards) c.last = "";
+    for (const k in thumbs) delete thumbs[k];
+    retime();
+    if (rePreview) brandPreview();
+  }
+  function renderBrand() {
+    const B = BRAND, h = $("#brandv");
+    h.innerHTML = `<div class="sec" style="margin-top:0"><h2>${t("\u{1F3F7}\uFE0F \u0639\u0644\u0627\u0645\u062A\u0643 \u0627\u0644\u062A\u062C\u0627\u0631\u064A\u0629", "\u{1F3F7}\uFE0F Your brand")}</h2><p class="mu">${t("\u0623\u062F\u062E\u0644 \u0634\u0639\u0627\u0631\u0643 \u0648\u0627\u0633\u0645\u0643 \u0648\u0623\u0644\u0648\u0627\u0646\u0643 \u0645\u0631\u0629 \u0648\u0627\u062D\u062F\u0629. \u0643\u0644 \u0641\u064A\u062F\u064A\u0648 \u062A\u0635\u0646\u0639\u0647 \u0628\u0639\u062F\u0647\u0627 \u064A\u062D\u0645\u0644\u0647\u0627 \u062A\u0644\u0642\u0627\u0626\u064A\u0627\u064B.", "Set your logo, name and colours once. Every video you make after that carries them automatically.")}</p></div>
+  <div class="bgrid"><div class="bform">
+    <div class="box"><label class="bigtog"><input type="checkbox" id="bOn" ${B.on ? "checked" : ""}> ${t("\u0627\u0633\u062A\u062E\u062F\u0645 \u0639\u0644\u0627\u0645\u062A\u064A \u0641\u064A \u0627\u0644\u0641\u064A\u062F\u064A\u0648\u0647\u0627\u062A", "Use my brand in videos")}</label></div>
+    <div class="box"><div class="lbl">${t("\u0627\u0633\u0645 \u0627\u0644\u0639\u0644\u0627\u0645\u0629", "Brand name")}</div><input type="text" id="bName" value="${esc(B.name)}" placeholder="${t("\u0645\u062B\u0627\u0644: \u0642\u0647\u0648\u0629 \u0627\u0644\u0631\u064A\u0645", "e.g. Al Reem Coffee")}"></div>
+    <div class="box"><div class="lbl">${t("\u0627\u0644\u0634\u0639\u0627\u0631 (PNG \u0634\u0641\u0627\u0641 \u0623\u0641\u0636\u0644)", "Logo (transparent PNG works best)")}</div><div class="brow"><div class="logo-prev">${B.logoURL ? `<img src="${B.logoURL}" alt="">` : "\uFF0B"}</div><label class="btn sm">${t("\u0631\u0641\u0639 \u0627\u0644\u0634\u0639\u0627\u0631", "Upload logo")}<input type="file" id="bLogo" accept="image/*" hidden></label>${B.logoURL ? `<button class="btn sm ghost" id="bLogoDel">${t("\u0625\u0632\u0627\u0644\u0629", "Remove")}</button>` : ""}</div></div>
+    <div class="box"><div class="lbl">${t("\u0623\u0644\u0648\u0627\u0646 \u0627\u0644\u0639\u0644\u0627\u0645\u0629", "Brand colours")}</div><div class="brow" style="gap:16px">
+      <label class="cpick"><input type="color" id="bC1" value="${B.c1}">${t("\u0627\u0644\u0623\u0633\u0627\u0633\u064A", "Main")}</label><label class="cpick"><input type="color" id="bC2" value="${B.c2}">${t("\u0627\u0644\u062B\u0627\u0646\u0648\u064A", "Second")}</label><label class="cpick"><input type="color" id="bC3" value="${B.c3}">${t("\u0627\u0644\u0646\u0635", "Text")}</label></div>
+      <div class="lbl" style="margin-top:12px">${t("\u0644\u0648\u062D\u0627\u062A \u062C\u0627\u0647\u0632\u0629", "Ready palettes")}</div><div class="brow">${PALETTES.map((p, i) => `<button class="pal" data-pal="${i}">${p.map((x) => `<i style="background:${x}"></i>`).join("")}</button>`).join("")}</div></div>
+    <div class="box"><div class="lbl">${t("\u0623\u064A\u0646 \u062A\u0638\u0647\u0631 \u0627\u0644\u0639\u0644\u0627\u0645\u0629\u061F", "Where should it show?")}</div><div style="display:flex;flex-direction:column;gap:8px">
+      <label class="tog"><input type="checkbox" data-bk="clothes" ${B.clothes ? "checked" : ""}> ${t("\u0639\u0644\u0649 \u0645\u0644\u0627\u0628\u0633 \u0627\u0644\u0634\u062E\u0635\u064A\u0627\u062A (\u0627\u0644\u0635\u062F\u0631)", "On the characters' clothes (chest)")}</label>
+      <label class="tog"><input type="checkbox" data-bk="props" ${B.props ? "checked" : ""}> ${t("\u0644\u0627\u0641\u062A\u0629 \u0631\u0648\u0644 \u0623\u0628 + \u0644\u0627\u0628\u062A\u0648\u0628 + \u0643\u0648\u0628 \u0641\u064A \u0643\u0644 \u0645\u0643\u0627\u0646", "Roll-up banner + laptop + cup in every set")}</label>
+      <label class="tog"><input type="checkbox" data-bk="watermark" ${B.watermark ? "checked" : ""}> ${t("\u0634\u0639\u0627\u0631 \u0635\u063A\u064A\u0631 \u0641\u064A \u0632\u0627\u0648\u064A\u0629 \u0627\u0644\u0641\u064A\u062F\u064A\u0648", "Small logo in the video corner")}</label>
+      <label class="tog"><input type="checkbox" data-bk="endcard" ${B.endcard ? "checked" : ""}> ${t("\u0634\u0627\u0634\u0629 \u062E\u062A\u0627\u0645 \u0628\u0627\u0644\u0639\u0644\u0627\u0645\u0629 \u0641\u064A \u0622\u062E\u0631 \u0627\u0644\u0641\u064A\u062F\u064A\u0648", "Brand end card at the end of the video")}</label>
+      <label class="tog"><input type="checkbox" data-bk="mention" ${B.mention ? "checked" : ""}> ${t("\u0627\u0644\u0630\u0643\u0627\u0621 \u064A\u0630\u0643\u0631 \u0627\u0633\u0645 \u0627\u0644\u0639\u0644\u0627\u0645\u0629 \u0641\u064A \u0627\u0644\u062D\u0648\u0627\u0631 \u0645\u0631\u0629", "AI mentions the brand name once in the dialogue")}</label></div></div>
+    <button class="btn gold" id="bGo" style="justify-content:center">${t("\u0627\u0641\u062A\u062D \u0627\u0644\u0627\u0633\u062A\u0648\u062F\u064A\u0648 \u2190", "Open the studio \u2192")}</button>
+  </div><div><div class="lbl">${t("\u0645\u0639\u0627\u064A\u0646\u0629 \u0639\u0644\u0649 \u0645\u0634\u0631\u0648\u0639\u0643 \u0627\u0644\u062D\u0627\u0644\u064A", "Preview on your current project")}</div><div class="bprev" id="bprev"></div><p class="mu" style="font-size:12.5px;margin-top:8px">${t("\u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u062A\u062A\u062D\u062F\u062B \u0645\u0639 \u0643\u0644 \u062A\u063A\u064A\u064A\u0631.", "The preview updates with every change.")}</p></div></div>`;
+    $("#bOn").onchange = (e) => {
+      B.on = e.target.checked;
+      brandChanged();
+    };
+    $("#bName").oninput = (e) => {
+      B.name = e.target.value;
+      brandChanged(false);
+      clearTimeout(window.__bt);
+      window.__bt = setTimeout(brandPreview, 400);
+    };
+    $("#bLogo").onchange = (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      fileToLogo(f, (url) => setLogo(url, () => {
+        if (!B.on) B.on = true;
+        brandChanged();
+        renderBrand();
+        toast(t("\u062A\u0645 \u0631\u0641\u0639 \u0627\u0644\u0634\u0639\u0627\u0631", "Logo uploaded"));
+      }));
+    };
+    $("#bLogoDel") && ($("#bLogoDel").onclick = () => setLogo("", () => {
+      brandChanged();
+      renderBrand();
+    }));
+    for (const k of ["c1", "c2", "c3"]) $("#bC" + k[1]).oninput = (e) => {
+      B[k] = e.target.value;
+      brandChanged(false);
+      clearTimeout(window.__bc);
+      window.__bc = setTimeout(brandPreview, 250);
+    };
+    $$("[data-pal]").forEach((el) => el.onclick = () => {
+      const p = PALETTES[+el.dataset.pal];
+      B.c1 = p[0];
+      B.c2 = p[1];
+      B.c3 = p[2];
+      brandChanged();
+      renderBrand();
+    });
+    $$("[data-bk]").forEach((el) => el.onchange = (e) => {
+      B[el.dataset.bk] = e.target.checked;
+      brandChanged();
+    });
+    $("#bGo").onclick = () => go("studio");
+    brandPreview();
+  }
+  function brandPreview() {
+    const box2 = $("#bprev");
+    if (!box2 || VIEW !== "brand" || !P.scenes.length) return;
+    const s0 = P.scenes[0], L2 = s0.lines[Math.min(1, s0.lines.length - 1)];
+    const ts = [Math.min(0.6, s0.dur * 0.2), L2 ? s0.t0 + L2.t0 + L2.dur * 0.5 : 1.5, P.total - 0.3];
+    box2.innerHTML = ts.map((x) => {
+      drawFrame(x);
+      return `<img src="${out.toDataURL("image/jpeg", 0.82)}" alt="">`;
+    }).join("");
+    drawFrame(TNOW);
+  }
   function setStyle(st) {
     if (P.style === st && TPL_ON) {
       syncStyle();
@@ -8354,6 +8817,11 @@ textarea{resize:vertical;min-height:46px}
   applyI18n();
   loadTemplate(TEMPLATES[0]);
   TPL_ON = TEMPLATES[0].id;
+  loadBrand(() => {
+    BRANDV++;
+    for (const c of cards) c.last = "";
+    retime();
+  });
   templates();
   timeline();
   seek(0);
@@ -8365,7 +8833,7 @@ textarea{resize:vertical;min-height:46px}
   };
   go("home");
   document.querySelector(".tpl")?.classList.add("on");
-  window.STUDIO = { P, drawFrame, setRes, loadTemplate, TEMPLATES, out, retime, cards, buildMix, tab, go, BAV, setStyle };
+  window.STUDIO = { P, drawFrame, setRes, loadTemplate, TEMPLATES, out, retime, cards, buildMix, tab, go, BAV, setStyle, BRAND, brandChanged, setLogo };
   window.READY = 1;
 })();
 
