@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>استوديو الرسوم العربية</title>
+<style>
+html,body{margin:0;height:100%;background:#0f0d0b;color:#f3ead8;font:15px/1.5 system-ui,sans-serif;overflow:hidden}
+#app{position:fixed;inset:0;width:100%;height:100%;border:0;display:block}
+#msg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
+#msg.err{color:#ffb4a2}
+</style>
+</head>
+<body>
+<p id="msg">جارٍ تحميل الاستوديو…</p>
+<iframe id="app" title="استوديو الرسوم العربية" allow="fullscreen; autoplay" hidden></iframe>
+<script>
+// Loader kecil untuk Gemini Canvas. Aplikasi lengkapnya diambil dari GitHub lewat jsDelivr.
+const API_KEY = "";
+const CODE_URLS = [
+  "https://cdn.jsdelivr.net/gh/arobdesign/lab-efek-test@main/studio-arab/studio.html",
+  "https://raw.githubusercontent.com/arobdesign/lab-efek-test/main/studio-arab/studio.html"
+];
+const app = document.getElementById("app");
+const msg = document.getElementById("msg");
+
+async function loadApp() {
+  for (const url of CODE_URLS) {
+    try {
+      const r = await fetch(url, { cache: "no-cache" });
+      if (!r.ok) throw new Error(r.status);
+      const html = await r.text();
+      if (!/<\/html>\s*$/i.test(html.trim())) throw new Error("file terpotong");
+      app.srcdoc = html;
+      app.hidden = false;
+      msg.hidden = true;
+      return;
+    } catch (e) {
+      console.log("gagal ambil", url, e);
+    }
+  }
+  msg.textContent = "تعذّر تحميل الاستوديو من GitHub. تحقّق من الاتصال ثم أعد التحميل.";
+  msg.className = "err";
+}
+
+// Jembatan: app di dalam iframe minta loader yang fetch ke Gemini (Canvas isi API key di sini) dan simpan file.
+addEventListener("message", async (e) => {
+  if (e.source !== app.contentWindow) return;
+  const d = e.data || {};
+  if (d.type === "gk-fetch") {
+    try {
+      const r = await fetch(d.url, d.opts);
+      e.source.postMessage({ type: "gk-fetch-res", id: d.id, status: r.status, text: await r.text() }, "*");
+    } catch (err) {
+      e.source.postMessage({ type: "gk-fetch-res", id: d.id, error: String((err && err.message) || err) }, "*");
+    }
+  } else if (d.type === "fx-save" && d.data) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(d.data);
+    a.download = d.filename || "video.mp4";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+});
+
+loadApp();
+</script>
+</body>
+</html>
