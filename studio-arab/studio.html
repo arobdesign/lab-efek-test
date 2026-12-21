@@ -70,9 +70,9 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     return `#${ch(n >> 16 & 255, m[0])}${ch(n >> 8 & 255, m[1])}${ch(n & 255, m[2])}`;
   };
   var shade = (c, k) => mul(c, [k, k, k]);
-  var mix = (a, b, t) => {
+  var mix = (a, b, t2) => {
     const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16);
-    const ch = (s) => Math.round((A >> s & 255) * (1 - t) + (B >> s & 255) * t).toString(16).padStart(2, "0");
+    const ch = (s) => Math.round((A >> s & 255) * (1 - t2) + (B >> s & 255) * t2).toString(16).padStart(2, "0");
     return `#${ch(16)}${ch(8)}${ch(0)}`;
   };
   var rnd = (seed, k) => {
@@ -81,12 +81,12 @@ if(window.__studioStarted)return;window.__studioStarted=true;
   };
   var rotPts = (pts, a, cx, cy) => pts.map(([x, y]) => [cx + (x - cx) * Math.cos(a) - (y - cy) * Math.sin(a), cy + (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a)]);
   var rotAbout = (q, a, c) => rotPts([q], a, c[0], c[1])[0];
-  var lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  var lerp2 = (a, b, t2) => [a[0] + (b[0] - a[0]) * t2, a[1] + (b[1] - a[1]) * t2];
   var curve = (a, k, b, n = 10) => {
     const c = [2 * k[0] - (a[0] + b[0]) / 2, 2 * k[1] - (a[1] + b[1]) / 2], out2 = [];
     for (let i = 0; i <= n; i++) {
-      const t = i / n, s = 1 - t;
-      out2.push([s * s * a[0] + 2 * s * t * c[0] + t * t * b[0], s * s * a[1] + 2 * s * t * c[1] + t * t * b[1]]);
+      const t2 = i / n, s = 1 - t2;
+      out2.push([s * s * a[0] + 2 * s * t2 * c[0] + t2 * t2 * b[0], s * s * a[1] + 2 * s * t2 * c[1] + t2 * t2 * b[1]]);
     }
     return out2;
   };
@@ -119,8 +119,8 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         const rx = xf.ox + (px - xf.ox) * xf.sx;
         const ry = xf.oy + (py - xf.oy) * xf.sy;
         if (xf.bow) {
-          const t = Math.max(0, Math.min(1, (xf.oy - ry) / Math.max(1, xf.by ?? 420)));
-          return [rx + xf.bow * Math.sin(t * Math.PI * 0.72) * 38, ry];
+          const t2 = Math.max(0, Math.min(1, (xf.oy - ry) / Math.max(1, xf.by ?? 420)));
+          return [rx + xf.bow * Math.sin(t2 * Math.PI * 0.72) * 38, ry];
         }
         return [rx, ry];
       }
@@ -332,11 +332,11 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     const ph = [rnd(B.seed, 11), rnd(B.seed, 12), rnd(B.seed, 13)].map((v) => v * Math.PI * 2);
     const pts = [];
     for (let i = 0; i < n; i++) {
-      const t = i / n * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), e = 2 / (s < 0 ? B.nTop : B.nBot);
+      const t2 = i / n * Math.PI * 2, c = Math.cos(t2), s = Math.sin(t2), e = 2 / (s < 0 ? B.nTop : B.nBot);
       let X = Math.sign(c) * Math.abs(c) ** e;
       const Y = Math.sign(s) * Math.abs(s) ** e;
       X *= (1 + B.egg * Y) * (1 + B.asym * Math.sign(X));
-      const r = 1 + B.noise * (Math.cos(2 * t + ph[0]) + 0.7 * Math.cos(3 * t + ph[1]) + 0.5 * Math.cos(4 * t + ph[2]));
+      const r = 1 + B.noise * (Math.cos(2 * t2 + ph[0]) + 0.7 * Math.cos(3 * t2 + ph[1]) + 0.5 * Math.cos(4 * t2 + ph[2]));
       const x = B.a * X * r, y = B.b * Y * r;
       pts.push([cx + x * Math.cos(B.rot) - y * Math.sin(B.rot), cy + x * Math.sin(B.rot) + y * Math.cos(B.rot)]);
     }
@@ -450,7 +450,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         break;
       default: {
         const s = [];
-        for (let t = 1; t < 15; t++) s.push([x + Math.cos(t * 0.9) * t * 0.5 * u, ey + Math.sin(t * 0.9) * t * 0.5 * u]);
+        for (let t2 = 1; t2 < 15; t2++) s.push([x + Math.cos(t2 * 0.9) * t2 * 0.5 * u, ey + Math.sin(t2 * 0.9) * t2 * 0.5 * u]);
         p.stroke(s, 2.2 * u);
       }
     }
@@ -692,8 +692,8 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     const sag = (yb, wb) => {
       const base = [];
       for (let i = 0; i <= 12; i++) {
-        const t = i / 12;
-        base.push([cx + wb * (2 * t - 1), yb + 3 * u * (1 - (2 * t - 1) ** 2)]);
+        const t2 = i / 12;
+        base.push([cx + wb * (2 * t2 - 1), yb + 3 * u * (1 - (2 * t2 - 1) ** 2)]);
       }
       return base;
     };
@@ -810,7 +810,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         const pk = side ? cx + 34 * u : cx + 3 * u * facing;
         const edge = [];
         for (let i = 0; i <= 14; i++) {
-          const t = i / 14, x = sorted[sorted.length - 1][0] + (sorted[0][0] - sorted[sorted.length - 1][0]) * t;
+          const t2 = i / 14, x = sorted[sorted.length - 1][0] + (sorted[0][0] - sorted[sorted.length - 1][0]) * t2;
           const dy = Math.max(0, 1 - Math.abs(x - pk) / (34 * u));
           edge.push([x, cut + 4 * u + (hij ? 0 : 6 * u * dy * dy)]);
         }
@@ -1654,14 +1654,14 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     c.width = w;
     c.height = h;
     draw(c.getContext("2d"));
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
+    const t2 = new THREE.CanvasTexture(c);
+    t2.colorSpace = THREE.SRGBColorSpace;
+    t2.anisotropy = 8;
     if (rep[0] !== 1 || rep[1] !== 1) {
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(rep[0], rep[1]);
+      t2.wrapS = t2.wrapT = THREE.RepeatWrapping;
+      t2.repeat.set(rep[0], rep[1]);
     }
-    return t;
+    return t2;
   };
   var arch = (w, h, pointed = 0.4) => {
     const s = new THREE.Shape(), hw = w / 2, sh = h - hw * (1 + pointed);
@@ -2338,6 +2338,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     {
       id: "sambut",
       name: "\u0627\u0633\u062A\u0642\u0628\u0627\u0644 \u0636\u064A\u0641 \u0641\u064A \u0627\u0644\u0645\u062C\u0644\u0633",
+      nameEn: "Welcoming a guest in the majlis",
       scenes: [{
         env: "majlis",
         cast: [{ who: "host", spot: 0, enter: true }, { who: "tamu", spot: 2 }],
@@ -2351,6 +2352,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     {
       id: "rapat",
       name: "\u062A\u0642\u0631\u064A\u0631 \u0641\u064A \u0627\u0644\u0645\u0643\u062A\u0628",
+      nameEn: "Report at the office",
       scenes: [{
         env: "kantor",
         cast: [{ who: "host", spot: 2 }, { who: "tamu", spot: 0, enter: true }],
@@ -2365,6 +2367,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     {
       id: "kafe",
       name: "\u0637\u0644\u0628 \u0642\u0647\u0648\u0629 \u0641\u064A \u0627\u0644\u0645\u0642\u0647\u0649",
+      nameEn: "Ordering coffee at the caf\xE9",
       scenes: [{
         env: "kafe",
         cast: [{ who: "pedagang", spot: 2 }, { who: "wanita", spot: 0, enter: true }],
@@ -2379,6 +2382,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     {
       id: "souq",
       name: "\u0645\u0633\u0627\u0648\u0645\u0629 \u0641\u064A \u0627\u0644\u0633\u0648\u0642",
+      nameEn: "Bargaining in the souq",
       scenes: [{
         env: "souq",
         cast: [{ who: "pedagang", spot: 2 }, { who: "tamu", spot: 0, enter: true }],
@@ -2393,6 +2397,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     {
       id: "masjid",
       name: "\u0646\u0635\u064A\u062D\u0629 \u0641\u064A \u0633\u0627\u062D\u0629 \u0627\u0644\u0645\u0633\u062C\u062F",
+      nameEn: "Advice in the mosque courtyard",
       scenes: [{
         env: "masjid",
         cast: [{ who: "ustadz", spot: 1 }, { who: "anak", spot: 0, enter: true }],
@@ -2407,6 +2412,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     {
       id: "jalan",
       name: "\u0644\u0642\u0627\u0621 \u0635\u062F\u064A\u0642 \u0641\u064A \u0627\u0644\u062D\u0627\u0631\u0629",
+      nameEn: "Meeting a friend in the old street",
       scenes: [{
         env: "jalan",
         cast: [{ who: "host", spot: 0, enter: true }, { who: "tamu", spot: 1, enter: true }],
@@ -2420,6 +2426,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     {
       id: "gurun",
       name: "\u062D\u0643\u0627\u064A\u0629 \u0644\u064A\u0644\u0629 \u0641\u064A \u0627\u0644\u0635\u062D\u0631\u0627\u0621",
+      nameEn: "A night tale in the desert",
       scenes: [{
         env: "gurun",
         cast: [{ who: "host", spot: 2 }, { who: "anak", spot: 0, enter: true }],
@@ -2433,6 +2440,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     {
       id: "harian",
       name: "\u064A\u0648\u0645 \u0645\u0639 \u0623\u062D\u0645\u062F (\u0663 \u0645\u0634\u0627\u0647\u062F)",
+      nameEn: "A day with Ahmed (3 scenes)",
       scenes: [
         { env: "kantor", cast: [{ who: "host", spot: 2 }, { who: "wanita", spot: 0, enter: true }], lines: [
           L("wanita", "Rapatnya selesai, Pak Ahmad.", "\u0627\u0646\u062A\u0647\u0649 \u0627\u0644\u0627\u062C\u062A\u0645\u0627\u0639 \u064A\u0627 \u0623\u0633\u062A\u0627\u0630 \u0623\u062D\u0645\u062F.", "The meeting is over, Mr. Ahmad."),
@@ -2452,12 +2460,12 @@ if(window.__studioStarted)return;window.__studioStarted=true;
 
   // harness/studio2.ts
   var CAST = [
-    { id: "host", name: "\u0623\u062D\u0645\u062F", role: "\u0635\u0627\u062D\u0628 \u0627\u0644\u0645\u062C\u0644\u0633 \xB7 \u063A\u062A\u0631\u0629 \u0648\u0639\u0642\u0627\u0644", outfit: { ...SHEIKH }, voice: "Charon", pitch: 0.9 },
-    { id: "tamu", name: "\u062E\u0627\u0644\u062F", role: "\u0627\u0644\u0636\u064A\u0641 \xB7 \u0634\u0645\u0627\u063A \u0623\u062D\u0645\u0631", outfit: { ...SHEMAGH, jacket: "#ece6d6", pants: "#ece6d6", moustache: "#3a2a1e" }, voice: "Puck", pitch: 1.05 },
-    { id: "ustadz", name: "\u0627\u0644\u0634\u064A\u062E", role: "\u0625\u0645\u0627\u0645 \xB7 \u0639\u0645\u0627\u0645\u0629", outfit: { ...USTADZ, moustache: "#3a2a1e" }, voice: "Orus", pitch: 0.8 },
-    { id: "pedagang", name: "\u0623\u0628\u0648 \u0633\u0627\u0644\u0645", role: "\u0627\u0644\u062A\u0627\u062C\u0631", outfit: { ...PEDAGANG }, voice: "Fenrir", pitch: 0.85 },
-    { id: "wanita", name: "\u0641\u0627\u0637\u0645\u0629", role: "\u0639\u0628\u0627\u0621\u0629 \u0648\u062D\u062C\u0627\u0628", outfit: { ...WANITA }, voice: "Kore", pitch: 1.2 },
-    { id: "anak", name: "\u064A\u0648\u0633\u0641", role: "\u0637\u0641\u0644 \xB7 \u0637\u0627\u0642\u064A\u0629", outfit: { ...ANAK }, voice: "Leda", pitch: 1.45 }
+    { id: "host", name: "\u0623\u062D\u0645\u062F", role: "\u0635\u0627\u062D\u0628 \u0627\u0644\u0645\u062C\u0644\u0633 \xB7 \u063A\u062A\u0631\u0629 \u0648\u0639\u0642\u0627\u0644", en: ["Ahmed", "Majlis host \xB7 ghutra & igal"], outfit: { ...SHEIKH }, voice: "Charon", pitch: 0.9 },
+    { id: "tamu", name: "\u062E\u0627\u0644\u062F", role: "\u0627\u0644\u0636\u064A\u0641 \xB7 \u0634\u0645\u0627\u063A \u0623\u062D\u0645\u0631", en: ["Khalid", "Guest \xB7 red shemagh"], outfit: { ...SHEMAGH, jacket: "#ece6d6", pants: "#ece6d6", moustache: "#3a2a1e" }, voice: "Puck", pitch: 1.05 },
+    { id: "ustadz", name: "\u0627\u0644\u0634\u064A\u062E", role: "\u0625\u0645\u0627\u0645 \xB7 \u0639\u0645\u0627\u0645\u0629", en: ["The Sheikh", "Imam \xB7 turban"], outfit: { ...USTADZ, moustache: "#3a2a1e" }, voice: "Orus", pitch: 0.8 },
+    { id: "pedagang", name: "\u0623\u0628\u0648 \u0633\u0627\u0644\u0645", role: "\u0627\u0644\u062A\u0627\u062C\u0631", en: ["Abu Salem", "Merchant"], outfit: { ...PEDAGANG }, voice: "Fenrir", pitch: 0.85 },
+    { id: "wanita", name: "\u0641\u0627\u0637\u0645\u0629", role: "\u0639\u0628\u0627\u0621\u0629 \u0648\u062D\u062C\u0627\u0628", en: ["Fatima", "Abaya & hijab"], outfit: { ...WANITA }, voice: "Kore", pitch: 1.2 },
+    { id: "anak", name: "\u064A\u0648\u0633\u0641", role: "\u0637\u0641\u0644 \xB7 \u0637\u0627\u0642\u064A\u0629", en: ["Yousef", "Kid \xB7 kufi cap"], outfit: { ...ANAK }, voice: "Leda", pitch: 1.45 }
   ];
   var castOf = (id) => CAST.find((c) => c.id === id) || CAST[0];
   var FPS = 30;
@@ -2465,13 +2473,13 @@ if(window.__studioStarted)return;window.__studioStarted=true;
   var TAIL = 0.8;
   var P = { title: "", lang: "ar", scenes: [], total: 0 };
   var envOf = (id) => ENVS.find((e) => e.id === id) || ENVS[0];
-  var estDur = (t, lang) => Math.max(1.1, t.trim().split(/\s+/).length * (lang === "ar" ? 0.5 : 0.4) + 0.3);
+  var estDur = (t2, lang) => Math.max(1.1, t2.trim().split(/\s+/).length * (lang === "ar" ? 0.5 : 0.4) + 0.3);
   function retime() {
-    let t = 0;
+    let t2 = 0;
     for (const s of P.scenes) {
       const env = envOf(s.env), anyEnter = s.cast.some((c) => c.enter && !env.spots[c.spot]?.sit);
       s.intro = anyEnter ? env.enter + 0.35 : 0.9;
-      s.t0 = t;
+      s.t0 = t2;
       let lt = s.intro;
       for (const L2 of s.lines) {
         L2.dur = L2.buf ? L2.buf.duration : estDur(L2.text, P.lang);
@@ -2479,9 +2487,9 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         lt += L2.dur + GAP;
       }
       s.dur = lt + TAIL;
-      t += s.dur;
+      t2 += s.dur;
     }
-    P.total = Math.max(1, t);
+    P.total = Math.max(1, t2);
   }
   function loadTemplate(T) {
     P.title = T.name;
@@ -2568,11 +2576,11 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     }
   };
   var cards = [new Card(), new Card(), new Card(), new Card()];
-  var sm = (t) => {
-    const u = Math.max(0, Math.min(1, t));
+  var sm = (t2) => {
+    const u = Math.max(0, Math.min(1, t2));
     return u * u * (3 - 2 * u);
   };
-  var lerp = (a, b, t) => a + (b - a) * t;
+  var lerp = (a, b, t2) => a + (b - a) * t2;
   var blinkAt = (f, period, shift) => {
     const ph = ((f + shift) % period + period) % period;
     return ph < 4 ? [0.55, 1, 1, 0.55][ph] : 0;
@@ -2588,8 +2596,8 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     }
     return VIS[(Math.floor(k / 3) * 7 + 3) % VIS.length];
   }
-  function sceneAt(t) {
-    let i = P.scenes.findIndex((s) => t >= s.t0 && t < s.t0 + s.dur);
+  function sceneAt(t2) {
+    let i = P.scenes.findIndex((s) => t2 >= s.t0 && t2 < s.t0 + s.dur);
     if (i < 0) i = P.scenes.length - 1;
     return i;
   }
@@ -2627,9 +2635,9 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     pos.y += 0.012 * Math.sin(lt * 3.3 + 1);
     return { pos, look };
   }
-  function stage(t) {
+  function stage(t2) {
     if (!P.scenes.length) return;
-    const si = sceneAt(t), s = P.scenes[si], lt = t - s.t0, f = Math.floor(t * FPS), env = envOf(s.env);
+    const si = sceneAt(t2), s = P.scenes[si], lt = t2 - s.t0, f = Math.floor(t2 * FPS), env = envOf(s.env);
     void env;
     useEnv(s.env);
     const active = s.lines.find((L2) => lt >= L2.t0 && lt < L2.t0 + L2.dur);
@@ -2685,10 +2693,10 @@ if(window.__studioStarted)return;window.__studioStarted=true;
   out.height = RH;
   var octx = out.getContext("2d");
   var showCaps = true;
-  function caption(t) {
-    const si = sceneAt(t), s = P.scenes[si];
+  function caption(t2) {
+    const si = sceneAt(t2), s = P.scenes[si];
     if (!s) return;
-    const lt = t - s.t0;
+    const lt = t2 - s.t0;
     const L2 = s.lines.find((x) => lt >= x.t0 && lt < x.t0 + x.dur);
     if (!L2 || !showCaps) return;
     const words = L2.text.trim().split(/\s+/), wi = Math.min(words.length - 1, Math.floor((lt - L2.t0) / L2.dur * words.length));
@@ -2713,19 +2721,19 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     octx.fillText(chunk, out.width / 2, y);
     octx.restore();
   }
-  function drawFrame(t) {
-    stage(t);
+  function drawFrame(t2) {
+    stage(t2);
     renderer.render(scene3, cam);
     octx.drawImage(renderer.domElement, 0, 0, out.width, out.height);
-    const s = P.scenes[sceneAt(t)];
-    if (s && sceneAt(t) > 0) {
-      const lt = t - s.t0;
+    const s = P.scenes[sceneAt(t2)];
+    if (s && sceneAt(t2) > 0) {
+      const lt = t2 - s.t0;
       if (lt < 0.25) {
         octx.fillStyle = `rgba(255,248,235,${0.85 * (1 - lt / 0.25)})`;
         octx.fillRect(0, 0, out.width, out.height);
       }
     }
-    caption(t);
+    caption(t2);
   }
   function setRes(w, h) {
     RW = w;
@@ -2768,7 +2776,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     });
   }
   async function gemini(models, body) {
-    let last = new Error("Gemini \u0644\u0627 \u064A\u0633\u062A\u062C\u064A\u0628");
+    let last = new Error("Gemini is not responding");
     for (const m of models) {
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${API_KEY}`, opts = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
@@ -2796,9 +2804,9 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     while (b > a && Math.abs(d[b]) < 0.01) b--;
     a = Math.max(0, a - Math.floor(rate * 0.03));
     b = Math.min(n - 1, b + Math.floor(rate * 0.06));
-    const t = actx.createBuffer(1, Math.max(1, b - a), rate);
-    t.getChannelData(0).set(d.subarray(a, b));
-    return t;
+    const t2 = actx.createBuffer(1, Math.max(1, b - a), rate);
+    t2.getChannelData(0).set(d.subarray(a, b));
+    return t2;
   }
   async function tts(L2) {
     const cd = castOf(L2.who);
@@ -2845,52 +2853,52 @@ ${L2.text}` }] }], generationConfig: { responseModalities: ["AUDIO"], speechConf
       }
       const scale = [0, 1, 4, 5, 7, 8, 10, 12], root = 146.83, bpm = 96, beat = 60 / bpm;
       const mel = [0, 2, 3, 2, 1, 0, 1, 2, 4, 3, 2, 1, 2, 1, 0, 0];
-      const pluck = (fq, t, d, v) => {
+      const pluck = (fq, t2, d, v) => {
         const o = oc.createOscillator(), g = oc.createGain(), fl = oc.createBiquadFilter();
         o.type = "sawtooth";
         o.frequency.value = fq;
         fl.type = "lowpass";
-        fl.frequency.setValueAtTime(2600, t);
-        fl.frequency.exponentialRampToValueAtTime(500, t + d);
-        g.gain.setValueAtTime(1e-4, t);
-        g.gain.exponentialRampToValueAtTime(v, t + 0.01);
-        g.gain.exponentialRampToValueAtTime(1e-4, t + d);
+        fl.frequency.setValueAtTime(2600, t2);
+        fl.frequency.exponentialRampToValueAtTime(500, t2 + d);
+        g.gain.setValueAtTime(1e-4, t2);
+        g.gain.exponentialRampToValueAtTime(v, t2 + 0.01);
+        g.gain.exponentialRampToValueAtTime(1e-4, t2 + d);
         o.connect(fl).connect(g).connect(mus);
-        o.start(t);
-        o.stop(t + d + 0.05);
+        o.start(t2);
+        o.stop(t2 + d + 0.05);
       };
       const noise = oc.createBuffer(1, rate * 0.3, rate);
       {
         const d = noise.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       }
-      const drum = (t, doum) => {
+      const drum = (t2, doum) => {
         if (doum) {
           const o = oc.createOscillator(), g = oc.createGain();
-          o.frequency.setValueAtTime(110, t);
-          o.frequency.exponentialRampToValueAtTime(55, t + 0.25);
-          g.gain.setValueAtTime(0.9, t);
-          g.gain.exponentialRampToValueAtTime(1e-3, t + 0.3);
+          o.frequency.setValueAtTime(110, t2);
+          o.frequency.exponentialRampToValueAtTime(55, t2 + 0.25);
+          g.gain.setValueAtTime(0.9, t2);
+          g.gain.exponentialRampToValueAtTime(1e-3, t2 + 0.3);
           o.connect(g).connect(mus);
-          o.start(t);
-          o.stop(t + 0.32);
+          o.start(t2);
+          o.stop(t2 + 0.32);
         } else {
           const s = oc.createBufferSource(), f = oc.createBiquadFilter(), g = oc.createGain();
           s.buffer = noise;
           f.type = "bandpass";
           f.frequency.value = 3200;
-          g.gain.setValueAtTime(0.5, t);
-          g.gain.exponentialRampToValueAtTime(1e-3, t + 0.08);
+          g.gain.setValueAtTime(0.5, t2);
+          g.gain.exponentialRampToValueAtTime(1e-3, t2 + 0.08);
           s.connect(f).connect(g).connect(mus);
-          s.start(t);
-          s.stop(t + 0.1);
+          s.start(t2);
+          s.stop(t2 + 0.1);
         }
       };
-      for (let i = 0, t = 0; t < P.total; i++, t = i * beat / 2) {
+      for (let i = 0, t2 = 0; t2 < P.total; i++, t2 = i * beat / 2) {
         const step = i % 16;
-        if (step % 2 === 0) pluck(root * Math.pow(2, scale[mel[i / 2 % 16 | 0]] / 12), t, beat * 0.9, 0.22);
-        if ([0, 6, 10].includes(step % 16)) drum(t, true);
-        if ([3, 4, 8, 12, 14].includes(step % 16)) drum(t, false);
+        if (step % 2 === 0) pluck(root * Math.pow(2, scale[mel[i / 2 % 16 | 0]] / 12), t2, beat * 0.9, 0.22);
+        if ([0, 6, 10].includes(step % 16)) drum(t2, true);
+        if ([3, 4, 8, 12, 14].includes(step % 16)) drum(t2, false);
       }
       const drone = oc.createOscillator(), dg = oc.createGain();
       drone.type = "triangle";
@@ -2922,13 +2930,15 @@ ${L2.text}` }] }], generationConfig: { responseModalities: ["AUDIO"], speechConf
     }
     return oc.startRendering();
   }
-  async function aiScript(idea, nScenes) {
+  async function aiScript(idea, secs) {
+    const nScenes = secs <= 15 ? 1 : secs <= 30 ? 2 : secs <= 45 ? 3 : 4;
+    const nLines = Math.max(3, Math.round((secs - nScenes * 2.6) / 2.8));
     const envList = ENVS.map((e) => `${e.id} (${e.name.en}; spots: ${e.spots.map((s, i) => `${i}=${s.sit ? "sitting" : "standing"}`).join(", ")})`).join("\n");
     const castList = CAST.map((c) => `${c.id} = ${c.name}, ${c.role}`).join("\n");
     const schema = { type: "OBJECT", properties: { judul: { type: "STRING" }, adegan: { type: "ARRAY", items: { type: "OBJECT", properties: { env: { type: "STRING", enum: ENVS.map((e) => e.id) }, pemeran: { type: "ARRAY", items: { type: "OBJECT", properties: { who: { type: "STRING", enum: CAST.map((c) => c.id) }, spot: { type: "NUMBER" }, masuk: { type: "BOOLEAN" } }, required: ["who", "spot", "masuk"] } }, dialog: { type: "ARRAY", items: { type: "OBJECT", properties: { who: { type: "STRING", enum: CAST.map((c) => c.id) }, text: { type: "STRING" } }, required: ["who", "text"] } } }, required: ["env", "pemeran", "dialog"] } } }, required: ["judul", "adegan"] };
     const prompt = `You write short, warm, funny 9:16 cartoon scripts with Arab characters for a Middle East audience.
 Story idea: ${idea}
-Write ${nScenes} scene(s). Each scene: pick 1 set, 2-3 characters, 2-5 short dialogue lines (max 12 words each) written in ${LANGN[P.lang].ai}.
+The video must last about ${secs} seconds. Write exactly ${nScenes} scene(s) with about ${nLines} dialogue lines in total, spread evenly over the scenes. Each scene: pick 1 set, 2-3 characters. Each line is 6-10 words (about 2.5 seconds spoken), written in ${LANGN[P.lang].ai}.
 The first speaker usually walks in (masuk=true, a standing spot). Others are already on set. One character per spot.
 Keep Islamic values and Gulf/Levant cultural warmth, no invented facts. The title (judul) must also be in that language.
 Available sets (id, name, spots):
@@ -2938,7 +2948,7 @@ ${castList}`;
     let d;
     if (false) {
       const sample = await window.claude?.use?.("sample");
-      if (!sample) throw new Error("\u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064A \u063A\u064A\u0631 \u0645\u062A\u0627\u062D \u0647\u0646\u0627");
+      if (!sample) throw new Error("AI is not available here");
       d = await sample.json(prompt + "\n\nReply with JSON only, matching this JSON schema (field names exactly as given):\n" + JSON.stringify(schema), { modelTier: "default" });
     } else {
       const j = await gemini(TEXT_MODELS, { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.9 } });
@@ -2973,7 +2983,7 @@ ${castList}`;
   var css = document.createElement("style");
   css.textContent = `
 :root{--bg:#0b0a10;--bg2:#121019;--pn:rgba(255,255,255,.04);--pn2:rgba(255,255,255,.07);--ln:rgba(255,255,255,.09);--tx:#f6f1e7;--mu:#a49db0;--gold:#e0b04a;--gold2:#f3cf7a;--em:#1f9a72;--red:#ff7a6b;--r:16px}
-*{box-sizing:border-box}html,body{height:100%}
+*{box-sizing:border-box}html,body{height:100%}[hidden]{display:none !important}
 body{margin:0;background-attachment:fixed !important;color:var(--tx);font:14.5px/1.55 'IBM Plex Sans Arabic',Tahoma,system-ui,sans-serif;background:radial-gradient(1200px 600px at 85% -10%,#2a1f10 0%,transparent 60%),radial-gradient(900px 500px at 0% 110%,#0f2a22 0%,transparent 60%),var(--bg)}
 body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.05;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpath d='M30 4l7 19 19 7-19 7-7 19-7-19-19-7 19-7z' fill='none' stroke='%23e0b04a' stroke-width='1'/%3E%3C/svg%3E")}
 button,select,input,textarea{font:inherit;color:inherit}
@@ -2990,7 +3000,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 .btn.gold{background:linear-gradient(180deg,var(--gold2),var(--gold));border-color:transparent;color:#1d1405}
 .btn.gold:hover{filter:brightness(1.06)}.btn.em{background:linear-gradient(180deg,#27b585,var(--em));border-color:transparent;color:#03140e}
 .btn.ghost{background:none}.btn.sm{padding:6px 10px;font-size:13px;border-radius:10px}.btn.ic{width:34px;height:34px;padding:0;justify-content:center}
-.wrap{display:grid;grid-template-columns:400px 1fr;gap:18px;padding:18px 20px;max-width:1500px;margin:0 auto}
+.wrap{display:grid;grid-template-columns:minmax(320px,380px) minmax(0,1fr) 250px;gap:24px;padding:24px;max-width:1640px;margin:0 auto;align-items:start}
 .side{display:flex;flex-direction:column;gap:14px;min-width:0}
 .box{background:var(--pn);border:1px solid var(--ln);border-radius:var(--r);padding:14px}
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:4px}
@@ -3004,13 +3014,13 @@ textarea{resize:vertical;min-height:46px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--ln);background:var(--pn);border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer}
 .chip:hover{border-color:rgba(224,176,74,.5)}
 .tgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.tpl{position:relative;border:1px solid var(--ln);border-radius:14px;overflow:hidden;cursor:pointer;background:#000;padding:0;text-align:right}
+.tpl{position:relative;border:1px solid var(--ln);border-radius:14px;overflow:hidden;cursor:pointer;background:#000;padding:0;text-align:start}
 .tpl img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;transition:transform .3s}
 .tpl:hover img{transform:scale(1.04)}
 .tpl .cap{position:absolute;inset:auto 0 0 0;padding:28px 10px 9px;background:linear-gradient(transparent,rgba(0,0,0,.85));font-weight:700;font-size:13px}
 .tpl .cap small{display:block;font-weight:500;color:#d8cfbf;font-size:11.5px}
 .tpl.on{outline:2px solid var(--gold);outline-offset:-2px}
-.tpl .badge{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.6);border-radius:999px;padding:2px 8px;font-size:11px}
+.tpl .badge{position:absolute;top:8px;inset-inline-end:8px;background:rgba(0,0,0,.6);border-radius:999px;padding:2px 8px;font-size:11px}
 .envgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .env{border:1px solid var(--ln);border-radius:10px;overflow:hidden;cursor:pointer;padding:0;background:#000;position:relative}
 .env img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}
@@ -3035,16 +3045,16 @@ textarea{resize:vertical;min-height:46px}
 .line textarea:focus{background:rgba(0,0,0,.25)}
 .lact{display:flex;flex-direction:column;gap:4px}
 .dot{width:8px;height:8px;border-radius:50%;background:#555;display:inline-block}.dot.ok{background:var(--em)}
-.main{display:flex;flex-direction:column;gap:14px;min-width:0}
-.stage{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:14px}
-.view{position:relative;height:min(64vh,740px);aspect-ratio:9/16;border-radius:22px;overflow:hidden;background:#000;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px var(--ln);grid-column:2}
+.main{display:flex;flex-direction:column;gap:18px;min-width:0}
+.stage{display:flex;justify-content:center;align-items:center;padding:6px 0;background:radial-gradient(closest-side,rgba(224,176,74,.10),transparent);border-radius:24px}
+.view{position:relative;height:min(64vh,740px);aspect-ratio:9/16;border-radius:22px;overflow:hidden;background:#000;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px var(--ln)}
 .view canvas{width:100%;height:100%;display:block}
 .bigplay{position:absolute;inset:0;margin:auto;width:76px;height:76px;border-radius:50%;border:0;cursor:pointer;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);color:#fff;font-size:28px;display:grid;place-items:center;transition:.2s}
 .bigplay:hover{transform:scale(1.06);background:rgba(255,255,255,.24)}.playing .bigplay{opacity:0;pointer-events:none}
 .vbar{position:absolute;inset:auto 10px 10px 10px;display:flex;gap:8px;align-items:center;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);border-radius:12px;padding:6px 10px}
 .vbar input{flex:1;accent-color:var(--gold)}.vbar span{font-size:12px;color:#ddd;font-variant-numeric:tabular-nums}
 .vbar button{border:0;background:none;color:#fff;cursor:pointer;font-size:15px}
-.info{display:flex;flex-direction:column;gap:10px}
+.info{display:flex;flex-direction:column;gap:10px;position:sticky;top:84px}
 .stat{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:12px}
 .stat b{font-size:20px;display:block}.stat small{color:var(--mu)}
 .tl{background:var(--pn);border:1px solid var(--ln);border-radius:var(--r);padding:12px 14px}
@@ -3054,7 +3064,7 @@ textarea{resize:vertical;min-height:46px}
 .trk>span{font-size:11.5px;color:var(--mu);font-weight:700;letter-spacing:.02em}
 .lane{position:relative;height:58px;background:rgba(0,0,0,.3);border-radius:12px;overflow:hidden;cursor:pointer}
 .lane.sm{height:28px}
-.blk{position:absolute;top:3px;bottom:3px;border-radius:10px;display:flex;align-items:center;gap:8px;padding:4px;overflow:hidden;white-space:nowrap;font-size:12px;direction:rtl}
+.blk{position:absolute;top:3px;bottom:3px;border-radius:10px;display:flex;align-items:center;gap:8px;padding:4px;overflow:hidden;white-space:nowrap;font-size:12px}
 .vblk{background:linear-gradient(180deg,#2b2536,#211c2b);border:1px solid var(--ln);cursor:grab}
 .vblk img{height:100%;aspect-ratio:3/4;object-fit:cover;border-radius:7px}
 .vblk.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
@@ -3073,54 +3083,214 @@ textarea{resize:vertical;min-height:46px}
 .prog{height:8px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin:14px 0}.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--gold2));transition:width .2s}
 .empty{color:var(--mu);font-size:13px;text-align:center;padding:18px}
 .kbd{font-size:11px;color:var(--mu);border:1px solid var(--ln);border-radius:6px;padding:1px 6px}
-@media(max-width:1100px){.wrap{grid-template-columns:1fr}.stage{grid-template-columns:1fr}.view{grid-column:1;margin:auto}.info{display:none}}
+@media(max-width:1280px){.wrap{grid-template-columns:minmax(300px,360px) minmax(0,1fr)}.info{grid-column:1/-1;position:static;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:start}}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);padding:14px}.view{height:auto;width:min(100%,380px)}.nav{display:none}}
+.nav{display:flex;gap:4px}.nav button{border:0;background:none;color:var(--mu);font-weight:600;padding:7px 12px;border-radius:10px;cursor:pointer}
+.nav button.on{color:var(--tx);background:var(--pn2)}
+.logo{cursor:pointer}
+#home{max-width:1240px;margin:0 auto;padding:0 24px 70px}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:center;padding:54px 0 40px}
+.hero h1{font-family:'Noto Kufi Arabic','IBM Plex Sans Arabic',sans-serif;font-size:clamp(32px,4.2vw,52px);line-height:1.15;margin:0 0 16px;font-weight:900}
+.hero h1 em{font-style:normal;color:var(--gold2)}
+.hero p{color:var(--mu);font-size:17px;max-width:46ch;margin:0 0 26px}
+.hero .cta{display:flex;gap:10px;flex-wrap:wrap}.hero .cta .btn{padding:13px 20px;font-size:15px;border-radius:14px}
+.phones{display:flex;justify-content:center;align-items:center;gap:16px;min-height:380px}
+.phones img{width:31%;max-width:190px;aspect-ratio:9/16;object-fit:cover;border-radius:20px;box-shadow:0 30px 70px rgba(0,0,0,.6),0 0 0 1px var(--ln);background:#1a1622}
+.phones img:nth-child(2){width:36%;max-width:220px}
+.phones img:nth-child(1){transform:rotate(-5deg) translateY(14px)}.phones img:nth-child(3){transform:rotate(5deg) translateY(14px)}
+.sec{margin-top:44px}.sec>h2{font-size:22px;margin:0 0 4px}.sec>.mu{color:var(--mu);margin:0 0 16px;font-size:14px}
+.feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.feat{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:20px;border-radius:18px;background:var(--pn);border:1px solid var(--ln);transition:.2s;min-height:170px}
+.feat:hover{border-color:rgba(224,176,74,.5);background:var(--pn2)}
+.feat:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.feat .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:22px;background:rgba(224,176,74,.14)}
+.feat b{font-size:17px}.feat span{color:var(--mu);font-size:13.5px}
+.feat .go{margin-top:auto;color:var(--gold2);font-weight:700;font-size:13.5px}
+.feat.soon{cursor:default;opacity:.75}.feat.soon:hover{border-color:var(--ln);background:var(--pn)}
+.feat.soon .go{color:var(--mu)}
+.hgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.hgrid .tpl img{aspect-ratio:9/14}
+.castrow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px}
+.ccard{background:var(--pn);border:1px solid var(--ln);border-radius:16px;padding:14px 10px;text-align:center}
+.ccard .av{width:72px;height:72px;border-radius:18px;margin:0 auto 8px}
+.ccard b{display:block;font-size:14px}.ccard small{color:var(--mu);font-size:11.5px}
+.ccard.soon{border-style:dashed;display:grid;place-items:center;color:var(--mu);font-size:13px}
+@media(max-width:900px){.hero{grid-template-columns:1fr;padding-top:30px}.feats{grid-template-columns:1fr}.hgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.castrow{grid-template-columns:repeat(3,minmax(0,1fr))}#home{padding:0 14px 50px}}
 `;
   document.head.appendChild(css);
+  var I18N = {
+    brand: ["\u0627\u0633\u062A\u0648\u062F\u064A\u0648 \u0627\u0644\u0631\u0633\u0648\u0645 \u0627\u0644\u0639\u0631\u0628\u064A\u0629", "Arabic Cartoon Studio"],
+    sub: ["\u0634\u062E\u0635\u064A\u0627\u062A \u0643\u0631\u062A\u0648\u0646\u064A\u0629 \xB7 \u0645\u0634\u0627\u0647\u062F \u062B\u0644\u0627\u062B\u064A\u0629 \u0627\u0644\u0623\u0628\u0639\u0627\u062F \xB7 \u0635\u0648\u062A " + (false ? "Claude" : "Gemini"), "Cartoon characters \xB7 3D scenes \xB7 " + (false ? "Claude" : "Gemini") + " voices"],
+    lang: ["\u0627\u0644\u0644\u063A\u0629", "Language"],
+    export: ["\u2B07 \u062A\u0635\u062F\u064A\u0631 MP4", "\u2B07 Export MP4"],
+    tTpl: ["\u0627\u0644\u0642\u0648\u0627\u0644\u0628", "Templates"],
+    tAi: ["\u0641\u0643\u0631\u0629 \u0628\u0627\u0644\u0630\u0643\u0627\u0621", "AI idea"],
+    tEd: ["\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0645\u0634\u0647\u062F", "Edit scene"],
+    tplH: ["\u0627\u0628\u062F\u0623 \u0645\u0646 \u0642\u0627\u0644\u0628 \u062C\u0627\u0647\u0632", "Start from a ready template"],
+    aiH: ["\u2728 \u0627\u0643\u062A\u0628 \u0641\u0643\u0631\u062A\u0643 \u0648\u064A\u0643\u062A\u0628 " + (false ? "Claude" : "Gemini") + " \u0627\u0644\u0633\u064A\u0646\u0627\u0631\u064A\u0648", "\u2728 Write your idea and " + (false ? "Claude" : "Gemini") + " writes the script"],
+    ideaPh: ["\u0645\u062B\u0627\u0644: \u0623\u062D\u0645\u062F \u0646\u0633\u064A \u0645\u062D\u0641\u0638\u062A\u0647 \u0641\u064A \u0627\u0644\u0633\u0648\u0642\u060C \u0641\u0633\u0627\u0639\u062F\u0647 \u0627\u0644\u062A\u0627\u062C\u0631 \u0628\u0644\u0637\u0641", "Example: Ahmed forgets his wallet in the souq and the merchant kindly helps him"],
+    durL: ["\u0645\u062F\u0629 \u0627\u0644\u0641\u064A\u062F\u064A\u0648", "Video length"],
+    aiBtn: ["\u0627\u0643\u062A\u0628 \u0627\u0644\u0633\u064A\u0646\u0627\u0631\u064A\u0648", "Write the script"],
+    aiBusy: ["\u062C\u0627\u0631\u064D \u0627\u0644\u0643\u062A\u0627\u0628\u0629\u2026", "Writing\u2026"],
+    sDur: ["\u0627\u0644\u0645\u062F\u0629", "Length"],
+    sSc: ["\u0627\u0644\u0645\u0634\u0627\u0647\u062F", "Scenes"],
+    sVo: ["\u0627\u0644\u0623\u0635\u0648\u0627\u062A \u0627\u0644\u062C\u0627\u0647\u0632\u0629", "Voices ready"],
+    voice: ["\u{1F399} \u062A\u0648\u0644\u064A\u062F \u0627\u0644\u0623\u0635\u0648\u0627\u062A", "\u{1F399} Generate voices"],
+    music: ["\u0645\u0648\u0633\u064A\u0642\u0649 \u0639\u0648\u062F \u0648\u062F\u0631\u0628\u0643\u0629", "Oud & darbuka music"],
+    caps: ["\u062A\u0631\u062C\u0645\u0629 \u0639\u0644\u0649 \u0627\u0644\u0634\u0627\u0634\u0629", "On-screen captions"],
+    res: ["\u0627\u0644\u062F\u0642\u0629", "Resolution"],
+    space: ["\u0645\u0633\u0627\u0641\u0629 = \u062A\u0634\u063A\u064A\u0644/\u0625\u064A\u0642\u0627\u0641", "Space = play/pause"],
+    tlH: ["\u0627\u0644\u062E\u0637 \u0627\u0644\u0632\u0645\u0646\u064A", "Timeline"],
+    addsc: ["\uFF0B \u0645\u0634\u0647\u062F", "\uFF0B Scene"],
+    dup: ["\u0646\u0633\u062E", "Duplicate"],
+    del: ["\u062D\u0630\u0641", "Delete"],
+    trV: ["\u0627\u0644\u0645\u0634\u0627\u0647\u062F", "Scenes"],
+    trA: ["\u0627\u0644\u062D\u0648\u0627\u0631", "Dialogue"],
+    trM: ["\u0627\u0644\u0645\u0648\u0633\u064A\u0642\u0649", "Music"],
+    tlHint: ["\u0627\u0633\u062D\u0628 \u0627\u0644\u0645\u0634\u0647\u062F \u0644\u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u062A\u0631\u062A\u064A\u0628 \xB7 \u0627\u0646\u0642\u0631 \u0639\u0644\u0649 \u0623\u064A \u0645\u0643\u0627\u0646 \u0644\u0644\u0627\u0646\u062A\u0642\u0627\u0644", "Drag a scene to reorder \xB7 click anywhere to jump"],
+    mTitle: ["\u062C\u0627\u0631\u064D \u0627\u0644\u062A\u0635\u062F\u064A\u0631", "Exporting"],
+    cancel: ["\u0625\u0644\u063A\u0627\u0621", "Cancel"],
+    navHome: ["\u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", "Home"],
+    navStudio: ["\u0627\u0644\u0627\u0633\u062A\u0648\u062F\u064A\u0648", "Studio"],
+    claudeNote: ["\u0627\u0644\u0635\u0648\u062A \u0647\u0646\u0627 \u0628\u0635\u0648\u062A Claude \u0623\u062B\u0646\u0627\u0621 \u0627\u0644\u062A\u0634\u063A\u064A\u0644 \u0641\u0642\u0637. \u0645\u0644\u0641 MP4 \u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0635\u0648\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0633\u064A\u0642\u0649 \u0648\u0627\u0644\u062A\u0631\u062C\u0645\u0629.", "Voices here are Claude's and play live only. The MP4 has picture, music and captions."]
+  };
+  var UI = "ar";
+  var t = (ar, en) => UI === "en" ? en : ar;
   document.body.innerHTML = `
-<div class="top"><div class="logo"><i>\u0639</i><div>\u0627\u0633\u062A\u0648\u062F\u064A\u0648 \u0627\u0644\u0631\u0633\u0648\u0645 \u0627\u0644\u0639\u0631\u0628\u064A\u0629<small>\u0634\u062E\u0635\u064A\u0627\u062A \u0643\u0631\u062A\u0648\u0646\u064A\u0629 \xB7 \u0645\u0634\u0627\u0647\u062F \u062B\u0644\u0627\u062B\u064A\u0629 \u0627\u0644\u0623\u0628\u0639\u0627\u062F \xB7 \u0635\u0648\u062A Gemini</small></div></div>
+<div class="top"><div class="logo" id="logo" role="button" tabindex="0"><i>\u0639</i><div><span data-i="brand"></span><small data-i="sub"></small></div></div>
+<div class="nav"><button data-go="home" data-i="navHome"></button><button data-go="studio" data-i="navStudio"></button></div>
 <div class="sp"></div>
-<span class="lbl" style="margin:0">\u0644\u063A\u0629 \u0627\u0644\u0641\u064A\u062F\u064A\u0648</span><div class="seg" id="langseg"><button data-lang="ar" class="on">\u0627\u0644\u0639\u0631\u0628\u064A\u0629</button><button data-lang="en">English</button></div>
-<button class="btn gold" id="mp4top">\u2B07 \u062A\u0635\u062F\u064A\u0631 MP4</button></div>
-<div class="wrap"><aside class="side">
-<div class="tabs"><button data-tab="tpl" class="on">\u0627\u0644\u0642\u0648\u0627\u0644\u0628</button><button data-tab="ai">\u0641\u0643\u0631\u0629 \u0628\u0627\u0644\u0630\u0643\u0627\u0621</button><button data-tab="ed">\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0645\u0634\u0647\u062F</button></div>
-<div id="pane-tpl" class="box"><div class="h">\u0627\u0628\u062F\u0623 \u0645\u0646 \u0642\u0627\u0644\u0628 \u062C\u0627\u0647\u0632</div><div class="tgrid" id="tg"></div></div>
-<div id="pane-ai" class="box" hidden><div class="h">\u2728 \u0627\u0643\u062A\u0628 \u0641\u0643\u0631\u062A\u0643 \u0648\u064A\u0643\u062A\u0628 Gemini \u0627\u0644\u0633\u064A\u0646\u0627\u0631\u064A\u0648</div>
-<textarea id="idea" rows="4" placeholder="\u0645\u062B\u0627\u0644: \u0623\u062D\u0645\u062F \u0646\u0633\u064A \u0645\u062D\u0641\u0638\u062A\u0647 \u0641\u064A \u0627\u0644\u0633\u0648\u0642\u060C \u0641\u0633\u0627\u0639\u062F\u0647 \u0627\u0644\u062A\u0627\u062C\u0631 \u0628\u0644\u0637\u0641"></textarea>
+<span class="lbl" style="margin:0" data-i="lang"></span><div class="seg" id="langseg"><button data-lang="ar" class="on">\u0627\u0644\u0639\u0631\u0628\u064A\u0629</button><button data-lang="en">English</button></div>
+<button class="btn gold" id="mp4top" data-i="export"></button></div>
+<div id="home"></div>
+<div class="wrap" id="studio" hidden><aside class="side">
+<div class="tabs"><button data-tab="tpl" class="on" data-i="tTpl"></button><button data-tab="ai" data-i="tAi"></button><button data-tab="ed" data-i="tEd"></button></div>
+<div id="pane-tpl" class="box"><div class="h" data-i="tplH"></div><div class="tgrid" id="tg"></div></div>
+<div id="pane-ai" class="box" hidden><div class="h" data-i="aiH"></div>
+<textarea id="idea" rows="4" data-ip="ideaPh"></textarea>
 <div class="chips" id="ideas" style="margin:8px 0 12px"></div>
-<div class="lbl">\u0639\u062F\u062F \u0627\u0644\u0645\u0634\u0627\u0647\u062F</div><div class="seg" id="nseg" style="width:max-content;margin-bottom:12px"><button data-n="1">\u0661</button><button data-n="2" class="on">\u0662</button><button data-n="3">\u0663</button><button data-n="4">\u0664</button></div>
-<button class="btn gold" id="ai" style="width:100%;justify-content:center">\u0627\u0643\u062A\u0628 \u0627\u0644\u0633\u064A\u0646\u0627\u0631\u064A\u0648</button></div>
+<div class="lbl" data-i="durL"></div><div class="seg" id="nseg" style="width:max-content;margin-bottom:12px"><button data-n="15"></button><button data-n="30" class="on"></button><button data-n="45"></button><button data-n="60"></button></div>
+<button class="btn gold" id="ai" style="width:100%;justify-content:center" data-i="aiBtn"></button></div>
 <div id="pane-ed" hidden></div>
 </aside>
 <main class="main"><div class="stage">
-<div></div>
 <div class="view" id="view"><button class="bigplay" id="bigplay">\u25B6</button>
 <div class="vbar"><button id="play">\u25B6</button><input id="scrub" type="range" min="0" max="1000" value="0"><span id="time">0.0 / 0.0</span></div></div>
-<div class="info">
-<div class="stat"><small>\u0627\u0644\u0645\u062F\u0629</small><b id="sdur">0.0 \u062B</b></div>
-<div class="stat"><small>\u0627\u0644\u0645\u0634\u0627\u0647\u062F</small><b id="ssc">0</b></div>
-<div class="stat"><small>\u0627\u0644\u0623\u0635\u0648\u0627\u062A \u0627\u0644\u062C\u0627\u0647\u0632\u0629</small><b id="svo">0/0</b></div>
-<div class="stat" style="display:flex;flex-direction:column;gap:8px"><button class="btn em" id="voice" style="justify-content:center">\u{1F399} \u062A\u0648\u0644\u064A\u062F \u0627\u0644\u0623\u0635\u0648\u0627\u062A</button>
-<label class="tog"><input type="checkbox" id="mus" checked> \u0645\u0648\u0633\u064A\u0642\u0649 \u0639\u0648\u062F \u0648\u062F\u0631\u0628\u0643\u0629</label><input id="vol" type="range" min="0" max="100" value="50" style="accent-color:var(--gold)">
-<label class="tog"><input type="checkbox" id="caps" checked> \u062A\u0631\u062C\u0645\u0629 \u0639\u0644\u0649 \u0627\u0644\u0634\u0627\u0634\u0629</label>
-<div class="lbl" style="margin-top:4px">\u0627\u0644\u062F\u0642\u0629</div><div class="seg" id="resseg"><button data-res="1080" class="on">1080p</button><button data-res="720">720p</button></div></div>
-<div class="kbd" style="align-self:flex-start">\u0645\u0633\u0627\u0641\u0629 = \u062A\u0634\u063A\u064A\u0644/\u0625\u064A\u0642\u0627\u0641</div>
-</div></div>
-<section class="tl"><div class="tlh"><b>\u0627\u0644\u062E\u0637 \u0627\u0644\u0632\u0645\u0646\u064A</b><span class="mu" id="tlt"></span><div class="sp"></div>
-<button class="btn sm" id="addsc">\uFF0B \u0645\u0634\u0647\u062F</button><button class="btn sm" id="dup">\u0646\u0633\u062E</button><button class="btn sm ghost" id="del">\u062D\u0630\u0641</button></div>
-<div class="trk"><span>\u0627\u0644\u0645\u0634\u0627\u0647\u062F</span><div class="lane" id="lv"></div></div>
-<div class="trk"><span>\u0627\u0644\u062D\u0648\u0627\u0631</span><div class="lane sm" id="la"></div></div>
-<div class="trk"><span>\u0627\u0644\u0645\u0648\u0633\u064A\u0642\u0649</span><div class="lane sm" id="lm"></div></div>
-<div class="mu" style="font-size:12px;color:var(--mu);margin-top:6px">\u0627\u0633\u062D\u0628 \u0627\u0644\u0645\u0634\u0647\u062F \u0644\u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u062A\u0631\u062A\u064A\u0628 \xB7 \u0627\u0646\u0642\u0631 \u0639\u0644\u0649 \u0623\u064A \u0645\u0643\u0627\u0646 \u0644\u0644\u0627\u0646\u062A\u0642\u0627\u0644</div></section>
-</main></div>
+</div>
+<section class="tl"><div class="tlh"><b data-i="tlH"></b><span class="mu" id="tlt"></span><div class="sp"></div>
+<button class="btn sm" id="addsc" data-i="addsc"></button><button class="btn sm" id="dup" data-i="dup"></button><button class="btn sm ghost" id="del" data-i="del"></button></div>
+<div class="trk"><span data-i="trV"></span><div class="lane" id="lv"></div></div>
+<div class="trk"><span data-i="trA"></span><div class="lane sm" id="la"></div></div>
+<div class="trk"><span data-i="trM"></span><div class="lane sm" id="lm"></div></div>
+<div class="mu" style="font-size:12px;color:var(--mu);margin-top:6px" data-i="tlHint"></div></section>
+</main>
+<aside class="info">
+<div class="stat"><small data-i="sDur"></small><b id="sdur">0.0</b></div>
+<div class="stat"><small data-i="sSc"></small><b id="ssc">0</b></div>
+<div class="stat"><small data-i="sVo"></small><b id="svo">0/0</b></div>
+<div class="stat" style="display:flex;flex-direction:column;gap:8px"><button class="btn em" id="voice" style="justify-content:center" data-i="voice"></button>
+<label class="tog"><input type="checkbox" id="mus" checked> <span data-i="music"></span></label><input id="vol" type="range" min="0" max="100" value="50" style="accent-color:var(--gold)">
+<label class="tog"><input type="checkbox" id="caps" checked> <span data-i="caps"></span></label>
+<div class="lbl" style="margin-top:4px" data-i="res"></div><div class="seg" id="resseg"><button data-res="1080" class="on">1080p</button><button data-res="720">720p</button></div></div>
+<div class="kbd" style="align-self:flex-start" data-i="space"></div>
+</aside></div>
 <div class="toast" id="toast"></div>
-<div class="modal" id="modal"><div class="mcard"><div class="h" style="justify-content:center" id="mtitle">\u062C\u0627\u0631\u064D \u0627\u0644\u062A\u0635\u062F\u064A\u0631</div><div class="prog"><i id="mbar"></i></div><div id="mtext" style="color:var(--mu);font-size:13px"></div><button class="btn" id="mcancel" style="margin-top:14px">\u0625\u0644\u063A\u0627\u0621</button></div></div>`;
+<div class="modal" id="modal"><div class="mcard"><div class="h" style="justify-content:center" id="mtitle" data-i="mTitle"></div><div class="prog"><i id="mbar"></i></div><div id="mtext" style="color:var(--mu);font-size:13px"></div><button class="btn" id="mcancel" style="margin-top:14px" data-i="cancel"></button></div></div>`;
   var $ = (s) => document.querySelector(s);
   var $$ = (s) => Array.from(document.querySelectorAll(s));
   var esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  var AR = (n) => String(n).replace(/\d/g, (d) => "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669"[+d]);
+  var AR = (n) => UI === "en" ? String(n) : String(n).replace(/\d/g, (d) => "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669"[+d]);
+  var SEC = () => t(" \u062B", "s");
+  var scWord = (n) => t(n > 1 ? "\u0645\u0634\u0627\u0647\u062F" : "\u0645\u0634\u0647\u062F", n > 1 ? "scenes" : "scene");
+  var cName = (id) => {
+    const c = castOf(id);
+    return UI === "en" ? c.en[0] : c.name;
+  };
+  var cRole = (id) => {
+    const c = castOf(id);
+    return UI === "en" ? c.en[1] : c.role;
+  };
+  var eName = (id) => envOf(id).name[UI];
+  var tName = (T) => UI === "en" ? T.nameEn : T.name;
+  var SIDE = () => UI === "en" ? "left" : "right";
+  var FEATURES = [
+    { id: "studio", ic: "\u{1F3AC}", ar: ["\u0627\u0633\u062A\u0648\u062F\u064A\u0648 \u0627\u0644\u0645\u0634\u0627\u0647\u062F", "\u0642\u0648\u0627\u0644\u0628 \u062C\u0627\u0647\u0632\u0629\u060C \u062E\u0637 \u0632\u0645\u0646\u064A\u060C \u0633\u0628\u0639\u0629 \u0623\u0645\u0627\u0643\u0646 \u0639\u0631\u0628\u064A\u0629\u060C \u0648\u062A\u0635\u062F\u064A\u0631 MP4."], en: ["Scene studio", "Ready templates, a timeline, seven Arab sets and MP4 export."], go: () => go("studio", "tpl") },
+    { id: "ai", ic: "\u2728", ar: ["\u0641\u0643\u0631\u0629 \u0625\u0644\u0649 \u0641\u064A\u062F\u064A\u0648", "\u0627\u0643\u062A\u0628 \u0641\u0643\u0631\u0629 \u0648\u0627\u062E\u062A\u0631 \u0627\u0644\u0645\u062F\u0629\u060C \u0648\u0627\u0644\u0630\u0643\u0627\u0621 \u064A\u0643\u062A\u0628 \u0627\u0644\u0645\u0634\u0627\u0647\u062F \u0648\u0627\u0644\u062D\u0648\u0627\u0631."], en: ["Idea to video", "Write an idea, pick a length, and AI writes the scenes and dialogue."], go: () => go("studio", "ai") },
+    { id: "styles", ic: "\u{1F3A8}", ar: ["\u0623\u0646\u0645\u0627\u0637 \u0631\u0633\u0648\u0645 \u0623\u062E\u0631\u0649", "\u0623\u0646\u0645\u0627\u0637 \u0648\u0634\u062E\u0635\u064A\u0627\u062A \u062C\u062F\u064A\u062F\u0629 \u0642\u0627\u062F\u0645\u0629 \u0625\u0644\u0649 \u0647\u0646\u0627."], en: ["More animation styles", "New styles and characters will land here."], soon: true }
+  ];
+  function renderHome() {
+    const h = $("#home");
+    h.innerHTML = `
+  <section class="hero"><div>
+    <h1>${t("\u062D\u0648\u0651\u0644 \u0641\u0643\u0631\u062A\u0643 \u0625\u0644\u0649 <em>\u0641\u064A\u062F\u064A\u0648 \u0643\u0631\u062A\u0648\u0646\u064A \u0639\u0631\u0628\u064A</em> \u0641\u064A \u062F\u0642\u0627\u0626\u0642", "Turn your idea into an <em>Arabic cartoon video</em> in minutes")}</h1>
+    <p>${t("\u0634\u062E\u0635\u064A\u0627\u062A \u0628\u0627\u0644\u063A\u062A\u0631\u0629 \u0648\u0627\u0644\u0639\u0642\u0627\u0644\u060C \u0645\u062C\u0627\u0644\u0633 \u0648\u0623\u0633\u0648\u0627\u0642 \u0648\u0635\u062D\u0631\u0627\u0621\u060C \u0648\u0623\u0635\u0648\u0627\u062A \u062A\u062A\u0643\u0644\u0645 \u0628\u0627\u0644\u0639\u0631\u0628\u064A\u0629 \u0623\u0648 \u0627\u0644\u0625\u0646\u062C\u0644\u064A\u0632\u064A\u0629. \u0641\u064A\u062F\u064A\u0648 \u0639\u0645\u0648\u062F\u064A \u062C\u0627\u0647\u0632 \u0644\u0644\u0646\u0634\u0631.", "Characters in ghutra and igal, majlis, souq and desert sets, and voices in Arabic or English. A vertical video ready to post.")}</p>
+    <div class="cta"><button class="btn gold" id="hStart">${t("\u0627\u0641\u062A\u062D \u0627\u0644\u0627\u0633\u062A\u0648\u062F\u064A\u0648", "Open the studio")}</button><button class="btn" id="hAi">${t("\u2728 \u0627\u0628\u062F\u0623 \u0645\u0646 \u0641\u0643\u0631\u0629", "\u2728 Start from an idea")}</button></div>
+  </div><div class="phones">${TEMPLATES.slice(0, 3).map((T) => `<img data-hti="${T.id}" alt="${esc(tName(T))}">`).join("")}</div></section>
+  <section class="sec"><h2>${t("\u0627\u0644\u0623\u062F\u0648\u0627\u062A", "Tools")}</h2><p class="mu">${t("\u0627\u062E\u062A\u0631 \u0645\u0646 \u0623\u064A\u0646 \u062A\u0628\u062F\u0623. \u0623\u062F\u0648\u0627\u062A \u062C\u062F\u064A\u062F\u0629 \u0633\u062A\u0638\u0647\u0631 \u0647\u0646\u0627.", "Pick where to start. New tools will show up here.")}</p>
+    <div class="feats">${FEATURES.map((f) => `<button class="feat ${f.soon ? "soon" : ""}" data-feat="${f.id}" ${f.soon ? 'aria-disabled="true"' : ""}><span class="ic">${f.ic}</span><b>${f[UI][0]}</b><span>${f[UI][1]}</span><span class="go">${f.soon ? t("\u0642\u0631\u064A\u0628\u0627\u064B", "Coming soon") : t("\u0627\u0628\u062F\u0623 \u2190", "Start \u2192")}</span></button>`).join("")}</div></section>
+  <section class="sec"><h2>${t("\u0642\u0648\u0627\u0644\u0628 \u062C\u0627\u0647\u0632\u0629", "Ready templates")}</h2><p class="mu">${t("\u0627\u062E\u062A\u0631 \u0642\u0627\u0644\u0628\u0627\u064B \u0648\u0639\u062F\u0651\u0644\u0647 \u0641\u064A \u0627\u0644\u0627\u0633\u062A\u0648\u062F\u064A\u0648.", "Pick a template and edit it in the studio.")}</p>
+    <div class="hgrid">${TEMPLATES.map((T) => `<button class="tpl" data-ht="${T.id}"><img data-hti="${T.id}" alt=""><span class="badge">${AR(T.scenes.length)} ${scWord(T.scenes.length)}</span><div class="cap">${esc(tName(T))}<small>${T.scenes.map((x) => eName(x.env)).join(UI === "en" ? " \u2192 " : " \u2190 ")}</small></div></button>`).join("")}</div></section>
+  <section class="sec"><h2>${t("\u0627\u0644\u0634\u062E\u0635\u064A\u0627\u062A", "Characters")}</h2><p class="mu">${t("\u0646\u0641\u0633 \u0627\u0644\u0634\u062E\u0635\u064A\u0627\u062A \u0641\u064A \u0643\u0644 \u0627\u0644\u0623\u0645\u0627\u0643\u0646. \u0627\u0644\u0645\u0632\u064A\u062F \u0642\u0631\u064A\u0628\u0627\u064B.", "The same cast in every set. More coming soon.")}</p>
+    <div class="castrow">${CAST.map((c) => `<div class="ccard"><div class="av"><img src="${avatar(c.id)}" alt=""></div><b>${esc(cName(c.id))}</b><small>${esc(cRole(c.id))}</small></div>`).join("")}<div class="ccard soon">${t("\uFF0B \u0642\u0631\u064A\u0628\u0627\u064B", "\uFF0B Coming soon")}</div></div></section>`;
+    $("#hStart").onclick = () => go("studio", "tpl");
+    $("#hAi").onclick = () => go("studio", "ai");
+    $$("[data-feat]").forEach((b) => {
+      const f = FEATURES.find((x) => x.id === b.dataset.feat);
+      if (f && f.go) b.onclick = f.go;
+    });
+    $$("[data-ht]").forEach((b) => b.onclick = () => {
+      const T = TEMPLATES.find((x) => x.id === b.dataset.ht);
+      stop();
+      loadTemplate(T);
+      if (UI === "en") P.title = T.nameEn;
+      SEL = 0;
+      TPL_ON = T.id;
+      templates();
+      changed();
+      seek(0);
+      go("studio", "tpl");
+    });
+    fillHomeThumbs();
+  }
+  function fillHomeThumbs() {
+    $$("[data-hti]").forEach((im) => {
+      const T = TEMPLATES.find((x) => x.id === im.dataset.hti);
+      const k = T && T.scenes[0].env + T.scenes[0].cast.map((c) => c.who).slice(0, 2).join();
+      if (k && thumbs[k]) im.src = thumbs[k];
+    });
+  }
+  var VIEW = "home";
+  function go(v, paneId) {
+    VIEW = v;
+    $("#home").hidden = v !== "home";
+    $("#studio").hidden = v !== "studio";
+    $("#mp4top").hidden = v !== "studio";
+    $$("[data-go]").forEach((b) => b.classList.toggle("on", b.dataset.go === v));
+    if (v === "studio") {
+      if (paneId) tab(paneId);
+      drawFrame(TNOW);
+      timeline();
+    } else stop();
+    scrollTo(0, 0);
+  }
+  function applyI18n() {
+    document.documentElement.lang = UI;
+    document.documentElement.dir = UI === "en" ? "ltr" : "rtl";
+    $$("[data-i]").forEach((e) => {
+      const v = I18N[e.dataset.i];
+      if (v) e.textContent = t(v[0], v[1]);
+    });
+    $$("[data-ip]").forEach((e) => {
+      const v = I18N[e.dataset.ip];
+      if (v) e.placeholder = t(v[0], v[1]);
+    });
+    $$("#nseg button").forEach((b) => b.textContent = AR(b.dataset.n) + SEC());
+    $("#ideas").innerHTML = IDEAS[UI].map((x) => `<button class="chip">${esc(x)}</button>`).join("");
+    $$("#ideas .chip").forEach((b) => b.onclick = () => $("#idea").value = b.textContent);
+  }
   var claudeTTS = null;
   if (false) {
-    window.claude?.use?.("tts").then((t) => claudeTTS = t).catch(() => {
+    window.claude?.use?.("tts").then((t2) => claudeTTS = t2).catch(() => {
     });
     window.claude?.use?.("downloads").then((d) => claudeDL = d).catch(() => {
     });
@@ -3143,16 +3313,16 @@ textarea{resize:vertical;min-height:46px}
   var MIX = null;
   var MIXDIRTY = true;
   var RES = 1080;
-  var NSC = 2;
+  var NSC = 30;
   var CANCEL = false;
   $("#view").insertBefore(out, $("#view").firstChild);
   var toastT = 0;
   var toast = (s, err = false) => {
-    const t = $("#toast");
-    t.textContent = s;
-    t.className = "toast show" + (err ? " err" : "");
+    const t2 = $("#toast");
+    t2.textContent = s;
+    t2.className = "toast show" + (err ? " err" : "");
     clearTimeout(toastT);
-    toastT = setTimeout(() => t.className = "toast", 3800);
+    toastT = setTimeout(() => t2.className = "toast", 3800);
   };
   var modal = (on, title = "", txt = "", p = 0) => {
     $("#modal").className = "modal" + (on ? " show" : "");
@@ -3197,40 +3367,46 @@ textarea{resize:vertical;min-height:46px}
     curEnv = "";
     return thumbs[k];
   }
-  function tab(t) {
-    $$(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-    for (const p of ["tpl", "ai", "ed"]) $("#pane-" + p).hidden = p !== t;
-    if (t === "ed") editor();
+  function tab(t2) {
+    $$(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t2));
+    for (const p of ["tpl", "ai", "ed"]) $("#pane-" + p).hidden = p !== t2;
+    if (t2 === "ed") editor();
   }
   $$(".tabs button").forEach((b) => b.onclick = () => tab(b.dataset.tab));
   function templates() {
-    $("#tg").innerHTML = TEMPLATES.map((T) => `<button class="tpl" data-t="${T.id}"><img data-ti="${T.id}" alt=""><span class="badge">${AR(T.scenes.length)} ${T.scenes.length > 1 ? "\u0645\u0634\u0627\u0647\u062F" : "\u0645\u0634\u0647\u062F"}</span><div class="cap">${esc(T.name)}<small>${T.scenes.map((s) => envOf(s.env).name.ar).join(" \u2190 ")}</small></div></button>`).join("");
+    $("#tg").innerHTML = TEMPLATES.map((T) => `<button class="tpl" data-t="${T.id}"><img data-ti="${T.id}" alt=""><span class="badge">${AR(T.scenes.length)} ${scWord(T.scenes.length)}</span><div class="cap">${esc(tName(T))}<small>${T.scenes.map((s) => eName(s.env)).join(UI === "en" ? " \u2192 " : " \u2190 ")}</small></div></button>`).join("");
     $$("[data-t]").forEach((el) => el.onclick = () => {
       stop();
-      loadTemplate(TEMPLATES.find((t) => t.id === el.dataset.t));
+      loadTemplate(TEMPLATES.find((t2) => t2.id === el.dataset.t));
       SEL = 0;
       $$(".tpl").forEach((x) => x.classList.remove("on"));
       el.classList.add("on");
+      TPL_ON = el.dataset.t;
       changed();
       seek(0);
-      toast("\u062A\u0645 \u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0642\u0627\u0644\u0628 \xB7 \u0627\u0636\u063A\u0637 \xAB\u062A\u0648\u0644\u064A\u062F \u0627\u0644\u0623\u0635\u0648\u0627\u062A\xBB \u062B\u0645 \u0634\u063A\u0651\u0644");
+      toast(t("\u062A\u0645 \u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0642\u0627\u0644\u0628 \xB7 \u0627\u0636\u063A\u0637 \u25B6 \u0644\u0644\u062A\u0634\u063A\u064A\u0644", "Template loaded \xB7 press \u25B6 to play"));
     });
+    $$(".tpl").forEach((x) => x.classList.toggle("on", x.dataset.t === TPL_ON));
     let i = 0;
     const next = () => {
       const T = TEMPLATES[i++];
       if (!T) {
         drawFrame(TNOW);
         timeline();
+        fillHomeThumbs();
         return;
       }
-      document.querySelector(`[data-ti="${T.id}"]`).src = thumbFor(T.scenes[0].env, T.scenes[0].cast.map((c) => c.who).slice(0, 2));
+      const img = document.querySelector(`[data-ti="${T.id}"]`);
+      if (img) img.src = thumbFor(T.scenes[0].env, T.scenes[0].cast.map((c) => c.who).slice(0, 2));
       setTimeout(next, 20);
     };
     next();
   }
-  var IDEAS = ["\u062C\u062D\u0627 \u064A\u0628\u064A\u0639 \u062D\u0645\u0627\u0631\u0647 \u0641\u064A \u0627\u0644\u0633\u0648\u0642", "\u0637\u0641\u0644 \u064A\u062A\u0639\u0644\u0645 \u0622\u062F\u0627\u0628 \u0627\u0644\u0636\u064A\u0627\u0641\u0629", "\u0645\u0648\u0638\u0641 \u062C\u062F\u064A\u062F \u0641\u064A \u0623\u0648\u0644 \u064A\u0648\u0645 \u0639\u0645\u0644", "\u0642\u0635\u0629 \u0627\u0644\u0643\u0631\u0645 \u0641\u064A \u0644\u064A\u0644\u0629 \u0627\u0644\u0635\u062D\u0631\u0627\u0621", "\u0635\u062F\u064A\u0642\u0627\u0646 \u064A\u062A\u0633\u0627\u0628\u0642\u0627\u0646 \u0625\u0644\u0649 \u0635\u0644\u0627\u0629 \u0627\u0644\u062C\u0645\u0639\u0629"];
-  $("#ideas").innerHTML = IDEAS.map((x) => `<button class="chip">${x}</button>`).join("");
-  $$("#ideas .chip").forEach((b) => b.onclick = () => $("#idea").value = b.textContent);
+  var TPL_ON = "";
+  var IDEAS = {
+    ar: ["\u062C\u062D\u0627 \u064A\u0628\u064A\u0639 \u062D\u0645\u0627\u0631\u0647 \u0641\u064A \u0627\u0644\u0633\u0648\u0642", "\u0637\u0641\u0644 \u064A\u062A\u0639\u0644\u0645 \u0622\u062F\u0627\u0628 \u0627\u0644\u0636\u064A\u0627\u0641\u0629", "\u0645\u0648\u0638\u0641 \u062C\u062F\u064A\u062F \u0641\u064A \u0623\u0648\u0644 \u064A\u0648\u0645 \u0639\u0645\u0644", "\u0642\u0635\u0629 \u0627\u0644\u0643\u0631\u0645 \u0641\u064A \u0644\u064A\u0644\u0629 \u0627\u0644\u0635\u062D\u0631\u0627\u0621", "\u0635\u062F\u064A\u0642\u0627\u0646 \u064A\u062A\u0633\u0627\u0628\u0642\u0627\u0646 \u0625\u0644\u0649 \u0635\u0644\u0627\u0629 \u0627\u0644\u062C\u0645\u0639\u0629"],
+    en: ["Juha sells his donkey in the souq", "A kid learns how to host guests", "A new employee's first day", "A tale of generosity on a desert night", "Two friends race to Friday prayer"]
+  };
   $$("#nseg button").forEach((b) => b.onclick = () => {
     NSC = +b.dataset.n;
     $$("#nseg button").forEach((x) => x.classList.toggle("on", x === b));
@@ -3238,25 +3414,24 @@ textarea{resize:vertical;min-height:46px}
   function editor() {
     const pane = $("#pane-ed"), s = P.scenes[SEL];
     if (!s) {
-      pane.innerHTML = `<div class="box empty">\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0634\u0647\u062F \u0628\u0639\u062F</div>`;
+      pane.innerHTML = `<div class="box empty">${t("\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0634\u0647\u062F \u0628\u0639\u062F", "No scene yet")}</div>`;
       return;
     }
     const env = envOf(s.env);
     pane.innerHTML = `
-  <div class="box"><div class="h">\u0627\u0644\u0645\u0634\u0647\u062F ${AR(SEL + 1)} \xB7 \u0627\u0644\u0645\u0643\u0627\u0646</div><div class="envgrid">${ENVS.map((e) => `<button class="env ${e.id === s.env ? "on" : ""}" data-env="${e.id}"><img src="${thumbFor(e.id)}"><span>${e.name.ar}</span></button>`).join("")}</div></div>
-  <div class="box"><div class="h">\u0627\u0644\u0634\u062E\u0635\u064A\u0627\u062A</div><div style="display:flex;flex-direction:column;gap:8px">
+  <div class="box"><div class="h">${t("\u0627\u0644\u0645\u0634\u0647\u062F", "Scene")} ${AR(SEL + 1)} \xB7 ${t("\u0627\u0644\u0645\u0643\u0627\u0646", "Place")}</div><div class="envgrid">${ENVS.map((e) => `<button class="env ${e.id === s.env ? "on" : ""}" data-env="${e.id}"><img src="${thumbFor(e.id)}"><span>${e.name[UI]}</span></button>`).join("")}</div></div>
+  <div class="box"><div class="h">${t("\u0627\u0644\u0634\u062E\u0635\u064A\u0627\u062A", "Characters")}</div><div style="display:flex;flex-direction:column;gap:8px">
   ${s.cast.map((c, i) => {
-      const cd = castOf(c.who);
-      return `<div class="cast"><div class="av"><img src="${avatar(c.who)}"></div><div><b>${cd.name}</b><small>${cd.role}</small>
+      return `<div class="cast"><div class="av"><img src="${avatar(c.who)}"></div><div><b>${cName(c.who)}</b><small>${cRole(c.who)}</small>
   <div class="spots">${env.spots.map((sp, k) => `<button data-spot="${i}:${k}" class="${k === c.spot ? "on" : ""}">${sp.sit ? "\u{1FA91}" : "\u{1F9CD}"} ${AR(k + 1)}</button>`).join("")}</div></div>
-  <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><label class="tog"><input type="checkbox" data-enter="${i}" ${c.enter ? "checked" : ""} ${env.spots[c.spot]?.sit ? "disabled" : ""}> \u064A\u062F\u062E\u0644 \u0645\u0627\u0634\u064A\u0627\u064B</label><button class="btn sm ghost" data-cdel="${i}">\u0625\u0632\u0627\u0644\u0629</button></div></div>`;
+  <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><label class="tog"><input type="checkbox" data-enter="${i}" ${c.enter ? "checked" : ""} ${env.spots[c.spot]?.sit ? "disabled" : ""}> ${t("\u064A\u062F\u062E\u0644 \u0645\u0627\u0634\u064A\u0627\u064B", "Walks in")}</label><button class="btn sm ghost" data-cdel="${i}">${t("\u0625\u0632\u0627\u0644\u0629", "Remove")}</button></div></div>`;
     }).join("")}
-  </div>${s.cast.length < 4 ? `<div class="lbl" style="margin-top:10px">\u0623\u0636\u0641 \u0634\u062E\u0635\u064A\u0629</div><div class="addcast">${CAST.filter((c) => !s.cast.some((k) => k.who === c.id)).map((c) => `<button data-add="${c.id}" title="${c.name}"><div class="av"><img src="${avatar(c.id)}"></div></button>`).join("")}</div>` : ""}</div>
-  <div class="box"><div class="h">\u0627\u0644\u062D\u0648\u0627\u0631 <span class="lbl" style="margin:0">(\u0627\u0646\u0642\u0631 \u0627\u0644\u0635\u0648\u0631\u0629 \u0644\u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u0645\u062A\u062D\u062F\u062B)</span></div><div style="display:flex;flex-direction:column;gap:8px">
-  ${s.lines.map((L2, i) => `<div class="line" data-li="${i}"><div class="who" data-who="${i}"><div class="av"><img src="${avatar(L2.who)}"></div><small>${castOf(L2.who).name}</small></div>
+  </div>${s.cast.length < 4 ? `<div class="lbl" style="margin-top:10px">${t("\u0623\u0636\u0641 \u0634\u062E\u0635\u064A\u0629", "Add a character")}</div><div class="addcast">${CAST.filter((c) => !s.cast.some((k) => k.who === c.id)).map((c) => `<button data-add="${c.id}" title="${cName(c.id)}"><div class="av"><img src="${avatar(c.id)}"></div></button>`).join("")}</div>` : ""}</div>
+  <div class="box"><div class="h">${t("\u0627\u0644\u062D\u0648\u0627\u0631", "Dialogue")} <span class="lbl" style="margin:0">${t("(\u0627\u0646\u0642\u0631 \u0627\u0644\u0635\u0648\u0631\u0629 \u0644\u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u0645\u062A\u062D\u062F\u062B)", "(click the face to change speaker)")}</span></div><div style="display:flex;flex-direction:column;gap:8px">
+  ${s.lines.map((L2, i) => `<div class="line" data-li="${i}"><div class="who" data-who="${i}"><div class="av"><img src="${avatar(L2.who)}"></div><small>${cName(L2.who)}</small></div>
   <textarea dir="auto" data-text="${i}" rows="2">${esc(L2.text)}</textarea>
-  <div class="lact"><button class="btn sm ic" data-say="${i}" title="\u0627\u0633\u062A\u0645\u0639">\u25B6</button><button class="btn sm ic ghost" data-ldel="${i}" title="\u062D\u0630\u0641">\u2715</button><span class="dot ${L2.buf ? "ok" : ""}" title="${L2.buf ? "\u0627\u0644\u0635\u0648\u062A \u062C\u0627\u0647\u0632" : "\u0628\u062F\u0648\u0646 \u0635\u0648\u062A"}" style="margin:auto"></span></div></div>`).join("")}
-  </div><button class="btn sm" id="addline" style="margin-top:10px">\uFF0B \u0633\u0637\u0631 \u062D\u0648\u0627\u0631</button></div>`;
+  <div class="lact"><button class="btn sm ic" data-say="${i}" title="${t("\u0627\u0633\u062A\u0645\u0639", "Listen")}">\u25B6</button><button class="btn sm ic ghost" data-ldel="${i}" title="${t("\u062D\u0630\u0641", "Delete")}">\u2715</button><span class="dot ${L2.buf ? "ok" : ""}" title="${L2.buf ? t("\u0627\u0644\u0635\u0648\u062A \u062C\u0627\u0647\u0632", "Voice ready") : t("\u0628\u062F\u0648\u0646 \u0635\u0648\u062A", "No voice")}" style="margin:auto"></span></div></div>`).join("")}
+  </div><button class="btn sm" id="addline" style="margin-top:10px">${t("\uFF0B \u0633\u0637\u0631 \u062D\u0648\u0627\u0631", "\uFF0B Dialogue line")}</button></div>`;
     $$("[data-env]").forEach((b) => b.onclick = () => {
       s.env = b.dataset.env;
       const n = envOf(s.env).spots.length;
@@ -3293,21 +3468,21 @@ textarea{resize:vertical;min-height:46px}
       L2.env = null;
       changed();
     });
-    $$("[data-text]").forEach((t) => {
-      t.oninput = () => {
-        const L2 = s.lines[+t.dataset.text];
-        L2.text = t.value;
+    $$("[data-text]").forEach((t2) => {
+      t2.oninput = () => {
+        const L2 = s.lines[+t2.dataset.text];
+        L2.text = t2.value;
       };
-      t.onchange = () => {
-        const L2 = s.lines[+t.dataset.text];
+      t2.onchange = () => {
+        const L2 = s.lines[+t2.dataset.text];
         if (L2.key !== L2.who + "|" + L2.text) {
           L2.buf = null;
           L2.env = null;
         }
         changed(false);
       };
-      t.onfocus = () => {
-        const L2 = s.lines[+t.dataset.text];
+      t2.onfocus = () => {
+        const L2 = s.lines[+t2.dataset.text];
         stop();
         seek(s.t0 + L2.t0 + 0.05);
       };
@@ -3318,7 +3493,7 @@ textarea{resize:vertical;min-height:46px}
     });
     $$("[data-say]").forEach((b) => b.onclick = () => sayLine(s, s.lines[+b.dataset.say]));
     $("#addline") && ($("#addline").onclick = () => {
-      if (!s.cast.length) return toast("\u0623\u0636\u0641 \u0634\u062E\u0635\u064A\u0629 \u0623\u0648\u0644\u0627\u064B", true);
+      if (!s.cast.length) return toast(t("\u0623\u0636\u0641 \u0634\u062E\u0635\u064A\u0629 \u0623\u0648\u0644\u0627\u064B", "Add a character first"), true);
       const prev = s.lines[s.lines.length - 1];
       const who = s.cast.find((c) => c.who !== prev?.who)?.who || s.cast[0].who;
       s.lines.push({ who, text: P.lang === "ar" ? "\u0645\u0631\u062D\u0628\u0627\u064B!" : P.lang === "en" ? "Hello!" : "Halo!", dur: 0, t0: 0 });
@@ -3338,9 +3513,9 @@ textarea{resize:vertical;min-height:46px}
       speakLive(L2);
       const base0 = s.t0 + L2.t0, t00 = performance.now();
       const tk = () => {
-        const t = (performance.now() - t00) / 1e3;
-        if (t > L2.dur || PLAY) return;
-        TNOW = base0 + t;
+        const t2 = (performance.now() - t00) / 1e3;
+        if (t2 > L2.dur || PLAY) return;
+        TNOW = base0 + t2;
         drawFrame(TNOW);
         playhead();
         requestAnimationFrame(tk);
@@ -3350,10 +3525,10 @@ textarea{resize:vertical;min-height:46px}
     }
     if (!L2.buf) {
       try {
-        toast("\u062C\u0627\u0631\u064D \u062A\u0648\u0644\u064A\u062F \u0627\u0644\u0635\u0648\u062A\u2026");
+        toast(t("\u062C\u0627\u0631\u064D \u062A\u0648\u0644\u064A\u062F \u0627\u0644\u0635\u0648\u062A\u2026", "Generating voice\u2026"));
         await tts(L2);
         changed(false);
-        toast("\u0627\u0644\u0635\u0648\u062A \u062C\u0627\u0647\u0632");
+        toast(t("\u0627\u0644\u0635\u0648\u062A \u062C\u0627\u0647\u0632", "Voice ready"));
       } catch (e) {
         speakLive(L2);
         return;
@@ -3366,9 +3541,9 @@ textarea{resize:vertical;min-height:46px}
     src0.start(t0);
     const base = s.t0 + L2.t0;
     const tick = () => {
-      const t = actx.currentTime - t0;
-      if (t > L2.dur || PLAY) return;
-      TNOW = base + Math.max(0, t);
+      const t2 = actx.currentTime - t0;
+      if (t2 > L2.dur || PLAY) return;
+      TNOW = base + Math.max(0, t2);
       drawFrame(TNOW);
       playhead();
       requestAnimationFrame(tick);
@@ -3378,16 +3553,16 @@ textarea{resize:vertical;min-height:46px}
   var dragFrom = -1;
   function timeline() {
     retime();
-    const pct = (t) => t / P.total * 100;
+    const pct = (t2) => t2 / P.total * 100;
     const ready = P.scenes.flatMap((s) => s.lines).filter((L2) => L2.buf).length, all = P.scenes.flatMap((s) => s.lines).length;
-    $("#tlt").textContent = `${AR(P.total.toFixed(1))} \u062B\u0627\u0646\u064A\u0629 \xB7 ${AR(P.scenes.length)} ${P.scenes.length > 1 ? "\u0645\u0634\u0627\u0647\u062F" : "\u0645\u0634\u0647\u062F"}`;
-    $("#sdur").textContent = AR(P.total.toFixed(1)) + " \u062B";
+    $("#tlt").textContent = `${AR(P.total.toFixed(1))}${SEC()} \xB7 ${AR(P.scenes.length)} ${scWord(P.scenes.length)}`;
+    $("#sdur").textContent = AR(P.total.toFixed(1)) + SEC();
     $("#ssc").textContent = AR(P.scenes.length);
     const sv = $("#svo");
     if (sv) sv.textContent = `${AR(ready)}/${AR(all)}`;
-    $("#lv").innerHTML = P.scenes.map((s, i) => `<div class="blk vblk ${i === SEL ? "on" : ""}" draggable="true" data-s="${i}" style="right:${pct(s.t0)}%;width:calc(${pct(s.dur)}% - 4px)"><img src="${thumbFor(s.env, s.cast.map((c) => c.who).slice(0, 2))}"><div><b>${AR(i + 1)}. ${envOf(s.env).name.ar}</b><small>${AR(s.dur.toFixed(1))} \u062B</small></div></div>`).join("") + `<div class="ph" id="ph1"></div>`;
-    $("#la").innerHTML = P.scenes.flatMap((s) => s.lines.map((L2) => `<div class="blk ablk ${L2.buf ? "" : "pend"}" style="right:${pct(s.t0 + L2.t0)}%;width:calc(${pct(L2.dur)}% - 2px)" title="${esc(L2.text)}">${L2.buf ? '<i class="wave"></i>' : ""}<span style="position:relative">${esc(castOf(L2.who).name)}: ${esc(L2.text)}</span></div>`)).join("") + `<div class="ph" id="ph2"></div>`;
-    $("#lm").innerHTML = (musicOn ? `<div class="blk mblk" style="right:0;width:calc(100% - 2px)">\u266A \u0639\u0648\u062F \u0648\u062F\u0631\u0628\u0643\u0629</div>` : "") + `<div class="ph" id="ph3"></div>`;
+    $("#lv").innerHTML = P.scenes.map((s, i) => `<div class="blk vblk ${i === SEL ? "on" : ""}" draggable="true" data-s="${i}" style="${SIDE()}:${pct(s.t0)}%;width:calc(${pct(s.dur)}% - 4px)"><img src="${thumbFor(s.env, s.cast.map((c) => c.who).slice(0, 2))}"><div><b>${AR(i + 1)}. ${eName(s.env)}</b><small>${AR(s.dur.toFixed(1))}${SEC()}</small></div></div>`).join("") + `<div class="ph" id="ph1"></div>`;
+    $("#la").innerHTML = P.scenes.flatMap((s) => s.lines.map((L2) => `<div class="blk ablk ${L2.buf ? "" : "pend"}" style="${SIDE()}:${pct(s.t0 + L2.t0)}%;width:calc(${pct(L2.dur)}% - 2px)" title="${esc(L2.text)}">${L2.buf ? '<i class="wave"></i>' : ""}<span style="position:relative">${esc(cName(L2.who))}: ${esc(L2.text)}</span></div>`)).join("") + `<div class="ph" id="ph2"></div>`;
+    $("#lm").innerHTML = (musicOn ? `<div class="blk mblk" style="${SIDE()}:0;width:calc(100% - 2px)">\u266A ${t("\u0639\u0648\u062F \u0648\u062F\u0631\u0628\u0643\u0629", "Oud & darbuka")}</div>` : "") + `<div class="ph" id="ph3"></div>`;
     $$("[data-s]").forEach((el) => {
       el.onclick = (e) => {
         e.stopPropagation();
@@ -3417,13 +3592,13 @@ textarea{resize:vertical;min-height:46px}
         SEL = to;
         dragFrom = -1;
         changed();
-        toast("\u062A\u0645 \u062A\u063A\u064A\u064A\u0631 \u062A\u0631\u062A\u064A\u0628 \u0627\u0644\u0645\u0634\u0627\u0647\u062F");
+        toast(t("\u062A\u0645 \u062A\u063A\u064A\u064A\u0631 \u062A\u0631\u062A\u064A\u0628 \u0627\u0644\u0645\u0634\u0627\u0647\u062F", "Scenes reordered"));
       };
     });
     for (const id of ["#lv", "#la", "#lm"]) $(id).onclick = (e) => {
       const r = e.currentTarget.getBoundingClientRect();
       stop();
-      seek((r.right - e.clientX) / r.width * P.total);
+      seek((UI === "en" ? e.clientX - r.left : r.right - e.clientX) / r.width * P.total);
     };
     playhead();
   }
@@ -3431,7 +3606,11 @@ textarea{resize:vertical;min-height:46px}
     const p = TNOW / Math.max(0.01, P.total) * 100;
     for (const id of ["#ph1", "#ph2", "#ph3"]) {
       const el = $(id);
-      if (el) el.style.right = p + "%";
+      if (el) {
+        el.style.right = "";
+        el.style.left = "";
+        el.style[SIDE()] = p + "%";
+      }
     }
     $("#scrub").value = String(Math.round(TNOW / Math.max(0.01, P.total) * 1e3));
     $("#time").textContent = `${AR(TNOW.toFixed(1))} / ${AR(P.total.toFixed(1))}`;
@@ -3443,8 +3622,8 @@ textarea{resize:vertical;min-height:46px}
       el.classList.toggle("on", si === SEL && !!L2 && lt >= L2.t0 && lt < L2.t0 + L2.dur);
     });
   }
-  function seek(t) {
-    TNOW = Math.max(0, Math.min(P.total - 1e-3, t));
+  function seek(t2) {
+    TNOW = Math.max(0, Math.min(P.total - 1e-3, t2));
     drawFrame(TNOW);
     playhead();
     const si = sceneAt(TNOW);
@@ -3483,6 +3662,10 @@ textarea{resize:vertical;min-height:46px}
       stop();
       return;
     }
+    if (P.scenes.some((s) => s.lines.some((L2) => !L2.buf || L2.key !== L2.who + "|" + L2.text))) {
+      await actx.resume();
+      if (!await genVoices()) return;
+    }
     PLAY = true;
     $("#play").textContent = "\u275A\u275A";
     $("#view").classList.add("playing");
@@ -3500,13 +3683,13 @@ textarea{resize:vertical;min-height:46px}
     const spoken = /* @__PURE__ */ new Set();
     const tick = () => {
       if (!PLAY) return;
-      const t = actx.currentTime - t0;
-      if (t >= P.total) {
+      const t2 = actx.currentTime - t0;
+      if (t2 >= P.total) {
         stop();
         seek(P.total - 0.01);
         return;
       }
-      TNOW = Math.max(0, t);
+      TNOW = Math.max(0, t2);
       drawFrame(TNOW);
       playhead();
       const si = sceneAt(TNOW), s = P.scenes[si], L2 = s.lines.find((x) => TNOW - s.t0 >= x.t0 && TNOW - s.t0 < x.t0 + 0.1);
@@ -3523,7 +3706,7 @@ textarea{resize:vertical;min-height:46px}
   out.onclick = () => PLAY && stop();
   document.addEventListener("keydown", (e) => {
     const tg = e.target.tagName;
-    if (e.code === "Space" && tg !== "TEXTAREA" && tg !== "INPUT") {
+    if (VIEW === "studio" && e.code === "Space" && tg !== "TEXTAREA" && tg !== "INPUT") {
       e.preventDefault();
       play();
     }
@@ -3549,14 +3732,14 @@ textarea{resize:vertical;min-height:46px}
     P.scenes.splice(SEL + 1, 0, { ...s, cast: s.cast.map((c) => ({ ...c })), lines: s.lines.map((L2) => ({ ...L2 })) });
     SEL++;
     changed();
-    toast("\u062A\u0645 \u0646\u0633\u062E \u0627\u0644\u0645\u0634\u0647\u062F");
+    toast(t("\u062A\u0645 \u0646\u0633\u062E \u0627\u0644\u0645\u0634\u0647\u062F", "Scene duplicated"));
   };
   $("#del").onclick = () => {
-    if (P.scenes.length <= 1) return toast("\u064A\u062C\u0628 \u0623\u0646 \u064A\u0628\u0642\u0649 \u0645\u0634\u0647\u062F \u0648\u0627\u062D\u062F \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644", true);
+    if (P.scenes.length <= 1) return toast(t("\u064A\u062C\u0628 \u0623\u0646 \u064A\u0628\u0642\u0649 \u0645\u0634\u0647\u062F \u0648\u0627\u062D\u062F \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644", "At least one scene must stay"), true);
     P.scenes.splice(SEL, 1);
     SEL = Math.max(0, SEL - 1);
     changed();
-    toast("\u062A\u0645 \u062D\u0630\u0641 \u0627\u0644\u0645\u0634\u0647\u062F");
+    toast(t("\u062A\u0645 \u062D\u0630\u0641 \u0627\u0644\u0645\u0634\u0647\u062F", "Scene deleted"));
   };
   $("#mus").onchange = (e) => {
     musicOn = e.target.checked;
@@ -3579,7 +3762,7 @@ textarea{resize:vertical;min-height:46px}
     const old = P.lang;
     P.lang = b.dataset.lang;
     $$("#langseg button").forEach((x) => x.classList.toggle("on", x === b));
-    const tpl = TEMPLATES.find((t) => t.name === P.title);
+    const tpl = TEMPLATES.find((x) => x.name === P.title || x.nameEn === P.title);
     if (tpl && tpl.scenes.length === P.scenes.length) P.scenes.forEach((s, i) => s.lines.forEach((L2, j) => {
       const tl = tpl.scenes[i].lines[j];
       if (tl && tl[1][old] === L2.text) {
@@ -3588,14 +3771,20 @@ textarea{resize:vertical;min-height:46px}
         L2.env = null;
       }
     }));
+    UI = P.lang === "en" ? "en" : "ar";
+    applyI18n();
+    templates();
+    renderHome();
+    const tp = TEMPLATES.find((x) => x.name === P.title || x.nameEn === P.title);
+    if (tp) P.title = tName(tp);
     changed();
-    toast(P.lang === "ar" ? "\u0644\u063A\u0629 \u0627\u0644\u0641\u064A\u062F\u064A\u0648: \u0627\u0644\u0639\u0631\u0628\u064A\u0629" : "Video language: English");
+    toast(t("\u0627\u0644\u0644\u063A\u0629: \u0627\u0644\u0639\u0631\u0628\u064A\u0629", "Language: English"));
   });
   $("#ai").onclick = async () => {
     const idea = ($("#idea").value || "").trim();
-    if (!idea) return toast("\u0627\u0643\u062A\u0628 \u0627\u0644\u0641\u0643\u0631\u0629 \u0623\u0648\u0644\u0627\u064B", true);
+    if (!idea) return toast(t("\u0627\u0643\u062A\u0628 \u0627\u0644\u0641\u0643\u0631\u0629 \u0623\u0648\u0644\u0627\u064B", "Write the idea first"), true);
     $("#ai").disabled = true;
-    $("#ai").textContent = "Gemini \u064A\u0643\u062A\u0628\u2026";
+    $("#ai").textContent = t(I18N.aiBusy[0], I18N.aiBusy[1]);
     try {
       stop();
       await aiScript(idea, NSC);
@@ -3603,22 +3792,23 @@ textarea{resize:vertical;min-height:46px}
       changed();
       seek(0);
       $$(".tpl").forEach((x) => x.classList.remove("on"));
-      toast(`\u062C\u0627\u0647\u0632: \xAB${P.title}\xBB \xB7 ${AR(P.scenes.length)} \u0645\u0634\u0627\u0647\u062F`);
+      toast(t(`\u062C\u0627\u0647\u0632: \xAB${P.title}\xBB \xB7 ${AR(P.scenes.length)} ${scWord(P.scenes.length)}`, `Ready: "${P.title}" \xB7 ${P.scenes.length} ${scWord(P.scenes.length)}`));
       tab("ed");
+      if (true) await genVoices();
     } catch (e) {
-      toast("\u062A\u0639\u0630\u0651\u0631 \u0625\u0646\u0634\u0627\u0621 \u0627\u0644\u0633\u064A\u0646\u0627\u0631\u064A\u0648: " + (e?.message || e), true);
+      toast(t("\u062A\u0639\u0630\u0651\u0631 \u0625\u0646\u0634\u0627\u0621 \u0627\u0644\u0633\u064A\u0646\u0627\u0631\u064A\u0648: ", "Could not write the script: ") + (e?.message || e), true);
     }
     $("#ai").disabled = false;
-    $("#ai").textContent = "\u0627\u0643\u062A\u0628 \u0627\u0644\u0633\u064A\u0646\u0627\u0631\u064A\u0648";
+    $("#ai").textContent = t(I18N.aiBtn[0], I18N.aiBtn[1]);
   };
-  $("#voice").onclick = async () => {
+  async function genVoices() {
     stop();
     const todo = P.scenes.flatMap((s) => s.lines).filter((L2) => !L2.buf || L2.key !== L2.who + "|" + L2.text);
-    if (!todo.length) return toast("\u0643\u0644 \u0627\u0644\u0623\u0635\u0648\u0627\u062A \u062C\u0627\u0647\u0632\u0629 \u2713");
+    if (!todo.length) return true;
     CANCEL = false;
     let ok = 0, fail = 0;
     for (let i = 0; i < todo.length && !CANCEL; i++) {
-      modal(true, "\u062A\u0648\u0644\u064A\u062F \u0627\u0644\u0623\u0635\u0648\u0627\u062A", `${AR(i + 1)} \u0645\u0646 ${AR(todo.length)} \xB7 ${castOf(todo[i].who).name}`, i / todo.length);
+      modal(true, t("\u062A\u0648\u0644\u064A\u062F \u0627\u0644\u0623\u0635\u0648\u0627\u062A", "Generating voices"), `${AR(i + 1)} ${t("\u0645\u0646", "of")} ${AR(todo.length)} \xB7 ${cName(todo[i].who)}`, i / todo.length);
       try {
         await tts(todo[i]);
         ok++;
@@ -3629,7 +3819,12 @@ textarea{resize:vertical;min-height:46px}
     modal(false);
     changed(false);
     if (!$("#pane-ed").hidden) editor();
-    toast(fail ? `${AR(ok)} \u062C\u0627\u0647\u0632\u0629\u060C ${AR(fail)} \u0641\u0634\u0644\u062A (\u0631\u0628\u0645\u0627 \u062D\u062F\u0651 \u0627\u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645). \u062D\u0627\u0648\u0644 \u0644\u0627\u062D\u0642\u0627\u064B.` : `\u0643\u0644 \u0627\u0644\u0623\u0635\u0648\u0627\u062A \u062C\u0627\u0647\u0632\u0629 (${AR(ok)}) \u2713`, fail > 0);
+    toast(fail ? t(`${AR(ok)} \u062C\u0627\u0647\u0632\u0629\u060C ${AR(fail)} \u0641\u0634\u0644\u062A (\u0631\u0628\u0645\u0627 \u062D\u062F\u0651 \u0627\u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645). \u062D\u0627\u0648\u0644 \u0644\u0627\u062D\u0642\u0627\u064B.`, `${ok} ready, ${fail} failed (maybe a usage limit). Try again later.`) : t(`\u0643\u0644 \u0627\u0644\u0623\u0635\u0648\u0627\u062A \u062C\u0627\u0647\u0632\u0629 (${AR(ok)}) \u2713`, `All voices ready (${ok}) \u2713`), fail > 0);
+    return !CANCEL;
+  }
+  $("#voice").onclick = async () => {
+    if (!P.scenes.flatMap((s) => s.lines).some((L2) => !L2.buf || L2.key !== L2.who + "|" + L2.text)) return toast(t("\u0643\u0644 \u0627\u0644\u0623\u0635\u0648\u0627\u062A \u062C\u0627\u0647\u0632\u0629 \u2713", "All voices ready \u2713"));
+    await genVoices();
   };
   $("#mcancel").onclick = () => {
     CANCEL = true;
@@ -3639,7 +3834,7 @@ textarea{resize:vertical;min-height:46px}
     CANCEL = false;
     const w0 = RW, h0 = RH;
     try {
-      modal(true, "\u062A\u0635\u062F\u064A\u0631 MP4", "\u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0645\u062D\u0631\u0643\u2026", 0);
+      modal(true, t("\u062A\u0635\u062F\u064A\u0631 MP4", "Export MP4"), t("\u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0645\u062D\u0631\u0643\u2026", "Loading encoder\u2026"), 0);
       const MB = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm");
       const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, canEncodeVideo, canEncodeAudio } = MB;
       const W = RES === 1080 ? 1080 : 720, H = RES === 1080 ? 1920 : 1280;
@@ -3650,13 +3845,13 @@ textarea{resize:vertical;min-height:46px}
         vc = c;
         break;
       }
-      if (!vc) throw new Error("\u0627\u0644\u0645\u062A\u0635\u0641\u062D \u0644\u0627 \u064A\u062F\u0639\u0645 \u062A\u0631\u0645\u064A\u0632 \u0627\u0644\u0641\u064A\u062F\u064A\u0648\u060C \u062C\u0631\u0651\u0628 Chrome \u0627\u0644\u0623\u062D\u062F\u062B");
+      if (!vc) throw new Error(t("\u0627\u0644\u0645\u062A\u0635\u0641\u062D \u0644\u0627 \u064A\u062F\u0639\u0645 \u062A\u0631\u0645\u064A\u0632 \u0627\u0644\u0641\u064A\u062F\u064A\u0648\u060C \u062C\u0631\u0651\u0628 Chrome \u0627\u0644\u0623\u062D\u062F\u062B", "This browser can't encode video. Try the latest Chrome."));
       let ac = null;
       for (const c of ["aac", "opus"]) if (await canEncodeAudio(c)) {
         ac = c;
         break;
       }
-      modal(true, "\u062A\u0635\u062F\u064A\u0631 MP4", "\u062A\u062C\u0647\u064A\u0632 \u0627\u0644\u0635\u0648\u062A\u2026", 0);
+      modal(true, t("\u062A\u0635\u062F\u064A\u0631 MP4", "Export MP4"), t("\u062A\u062C\u0647\u064A\u0632 \u0627\u0644\u0635\u0648\u062A\u2026", "Preparing audio\u2026"), 0);
       const mix2 = await buildMix();
       const o = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
       const vs = new CanvasSource(out, { codec: vc, quality: QUALITY_HIGH });
@@ -3671,22 +3866,22 @@ textarea{resize:vertical;min-height:46px}
       for (let i = 0; i < N; i++) {
         if (CANCEL) {
           await o.cancel?.();
-          throw new Error("\u0623\u064F\u0644\u063A\u064A \u0627\u0644\u062A\u0635\u062F\u064A\u0631");
+          throw new Error(t("\u0623\u064F\u0644\u063A\u064A \u0627\u0644\u062A\u0635\u062F\u064A\u0631", "Export cancelled"));
         }
         drawFrame(i / FPS);
         await vs.add(i / FPS, 1 / FPS);
         if (i % 6 === 0) {
-          modal(true, "\u062A\u0635\u062F\u064A\u0631 MP4", `\u0627\u0644\u0625\u0637\u0627\u0631 ${AR(i + 1)} \u0645\u0646 ${AR(N)}`, i / N);
+          modal(true, t("\u062A\u0635\u062F\u064A\u0631 MP4", "Export MP4"), t(`\u0627\u0644\u0625\u0637\u0627\u0631 ${AR(i + 1)} \u0645\u0646 ${AR(N)}`, `Frame ${i + 1} of ${N}`), i / N);
           await new Promise((r) => setTimeout(r, 0));
         }
       }
       if (as) await as.add(mix2);
-      modal(true, "\u062A\u0635\u062F\u064A\u0631 MP4", "\u062D\u0641\u0638 \u0627\u0644\u0645\u0644\u0641\u2026", 1);
+      modal(true, t("\u062A\u0635\u062F\u064A\u0631 MP4", "Export MP4"), t("\u062D\u0641\u0638 \u0627\u0644\u0645\u0644\u0641\u2026", "Saving file\u2026"), 1);
       await o.finalize();
       const blob = new Blob([o.target.buffer], { type: "video/mp4" }), a = document.createElement("a");
       const fname = (P.title || "\u0631\u0633\u0648\u0645-\u0639\u0631\u0628\u064A\u0629").replace(/[^\w\u0600-\u06FF -]/g, "").trim().replace(/\s+/g, "-") + ".mp4";
       if (false) {
-        if (!claudeDL) throw new Error("\u0627\u0644\u062D\u0641\u0638 \u063A\u064A\u0631 \u0645\u062A\u0627\u062D \u0647\u0646\u0627");
+        if (!claudeDL) throw new Error(t("\u0627\u0644\u062D\u0641\u0638 \u063A\u064A\u0631 \u0645\u062A\u0627\u062D \u0647\u0646\u0627", "Saving isn't available here"));
         modal(false);
         await claudeDL.save({ filename: fname, data: blob });
       } else if (true) {
@@ -3697,9 +3892,9 @@ textarea{resize:vertical;min-height:46px}
         a.click();
       }
       const silent = P.scenes.some((s) => s.lines.some((L2) => !L2.buf));
-      toast("\u062A\u0645 \u0627\u0644\u062A\u0635\u062F\u064A\u0631 \u2713" + (silent ? " \xB7 \u0628\u0639\u0636 \u0627\u0644\u0633\u0637\u0648\u0631 \u0628\u062F\u0648\u0646 \u0635\u0648\u062A Gemini" : ""));
+      toast(t("\u062A\u0645 \u0627\u0644\u062A\u0635\u062F\u064A\u0631 \u2713", "Exported \u2713") + (silent ? t(" \xB7 \u0628\u0639\u0636 \u0627\u0644\u0633\u0637\u0648\u0631 \u0628\u062F\u0648\u0646 \u0635\u0648\u062A", " \xB7 some lines have no voice") : ""));
     } catch (e) {
-      toast("\u062A\u0639\u0630\u0651\u0631 \u0627\u0644\u062A\u0635\u062F\u064A\u0631: " + (e?.message || e), true);
+      toast(t("\u062A\u0639\u0630\u0651\u0631 \u0627\u0644\u062A\u0635\u062F\u064A\u0631: ", "Export failed: ") + (e?.message || e), true);
     }
     modal(false);
     setRes(w0, h0);
@@ -3708,19 +3903,25 @@ textarea{resize:vertical;min-height:46px}
   }
   $("#mp4top").onclick = exportMp4;
   if (false) {
-    $("#voice").closest(".stat").insertAdjacentHTML("afterbegin", `<div style="font-size:12px;color:var(--mu)">\u0627\u0644\u0635\u0648\u062A \u0647\u0646\u0627 \u0628\u0635\u0648\u062A Claude \u0623\u062B\u0646\u0627\u0621 \u0627\u0644\u062A\u0634\u063A\u064A\u0644 \u0641\u0642\u0637. \u0645\u0644\u0641 MP4 \u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0635\u0648\u0631\u0629 \u0648\u0627\u0644\u0645\u0648\u0633\u064A\u0642\u0649 \u0648\u0627\u0644\u062A\u0631\u062C\u0645\u0629.</div>`);
+    $("#voice").closest(".stat").insertAdjacentHTML("afterbegin", `<div style="font-size:12px;color:var(--mu)" data-i="claudeNote"></div>`);
     $("#voice").remove();
     $("#svo").closest(".stat").remove();
-    document.querySelectorAll(".logo small, #pane-ai .h").forEach((e) => {
-      e.innerHTML = e.innerHTML.replace(/Gemini/g, "Claude");
-    });
   }
+  applyI18n();
   loadTemplate(TEMPLATES[0]);
+  TPL_ON = TEMPLATES[0].id;
   templates();
   timeline();
   seek(0);
+  renderHome();
+  $$("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
+  $("#logo").onclick = () => go("home");
+  $("#logo").onkeydown = (e) => {
+    if (e.key === "Enter") go("home");
+  };
+  go("home");
   document.querySelector(".tpl")?.classList.add("on");
-  window.STUDIO = { P, drawFrame, setRes, loadTemplate, TEMPLATES, out, retime, cards, buildMix, tab };
+  window.STUDIO = { P, drawFrame, setRes, loadTemplate, TEMPLATES, out, retime, cards, buildMix, tab, go };
   window.READY = 1;
 })();
 
