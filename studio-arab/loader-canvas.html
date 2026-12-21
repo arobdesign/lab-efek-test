@@ -9,13 +9,10 @@ html,body{margin:0;height:100%;background:#0f0d0b;color:#f3ead8;font:15px/1.5 sy
 #app{position:fixed;inset:0;width:100%;height:100%;border:0;display:block}
 #msg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
 #msg.err{color:#ffb4a2}
-#upd{position:fixed;left:12px;bottom:12px;z-index:9;height:34px;padding:0 12px;border-radius:17px;border:1px solid rgba(255,255,255,.15);background:rgba(20,18,26,.85);color:#f3ead8;font:600 12.5px system-ui,sans-serif;cursor:pointer;opacity:.6}
-#upd:hover{opacity:1}
 </style>
 </head>
 <body>
 <p id="msg">جارٍ تحميل الاستوديو…</p>
-<button id="upd" title="Purge jsDelivr + muat versi terbaru">↻ تحديث / Update</button>
 <iframe id="app" title="استوديو الرسوم العربية" allow="fullscreen; autoplay" hidden></iframe>
 <script>
 // Loader kecil untuk Gemini Canvas. Aplikasi lengkapnya diambil dari GitHub lewat jsDelivr.
@@ -76,15 +73,6 @@ addEventListener("message", async (e) => {
     a.remove();
   }
 });
-
-// Tombol sekali klik: bersihkan cache jsDelivr untuk studio.html, lalu muat ulang versi terbaru.
-document.getElementById("upd").onclick = async () => {
-  const b = document.getElementById("upd"); b.disabled = true; b.textContent = "…";
-  try { await fetch("https://purge.jsdelivr.net/gh/" + REPO + "@main/" + FILE, { cache: "no-store" }); } catch (e) { console.log("purge", e); }
-  app.hidden = true; msg.hidden = false; msg.className = ""; msg.textContent = "جارٍ تحميل أحدث نسخة…";
-  await loadApp();
-  b.disabled = false; b.textContent = "↻ تحديث / Update";
-};
 
 loadApp();
 </script>
