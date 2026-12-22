@@ -4620,6 +4620,26 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     }
   );
 
+  // Sawalef CMS: template dari dashboard (disisipkan Worker sebagai window.SAWALEF_CONTENT).
+  // Kalau tidak ada, template bawaan di atas yang dipakai. Satu template kartun dan satu blok selalu ada.
+  (() => {
+    const C = globalThis.SAWALEF_CONTENT;
+    if (!C || !Array.isArray(C.templates)) return;
+    const s = (v) => String(v == null ? "" : v);
+    const list = C.templates.filter((t) => t && t.id && Array.isArray(t.scenes) && t.scenes.length).map((t) => ({
+      id: s(t.id), name: s(t.name || t.nameEn), nameEn: s(t.nameEn || t.name), ...(t.style === "block" ? { style: "block" } : {}),
+      scenes: t.scenes.map((c) => ({
+        env: s(c.env), cast: (c.cast || []).map((x) => ({ who: s(x.who), spot: +x.spot || 0, ...(x.enter ? { enter: true } : {}) })),
+        lines: (c.lines || []).map((l) => [s(l.who), { id: s(l.id || l.en), ar: s(l.ar), en: s(l.en) }, l.mood || void 0]),
+      })).filter((c) => c.env && c.cast.length && c.lines.length),
+    })).filter((t) => t.scenes.length);
+    if (!list.length) return;
+    for (const st of ["toon", "block"]) {
+      if (!list.some((t) => (t.style || "toon") === st)) { const b = TEMPLATES.find((t) => (t.style || "toon") === st); if (b) list.push(b); }
+    }
+    TEMPLATES.splice(0, TEMPLATES.length, ...list);
+  })();
+
   // harness/blocky.ts
   var THREE2 = __toESM(require_three_shim());
   var mat = (c, r = 0.55, extra = {}) => new THREE2.MeshStandardMaterial({ color: c, roughness: r, metalness: 0, ...extra });
