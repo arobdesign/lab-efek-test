@@ -14,3 +14,5 @@ Changes made for Sawalef Studio:
 
 The original shot designs and their per-card source attributions are documented in the
 video-shotcraft repository (`references/shots/ATTRIBUTION.md`).
+
+- v5.9: all demo cards adapted the same way (texts replaced automatically by the user's words; product screenshots replaced by generated neutral pictures; Arabic text joined and set right-to-left at render time); grouped into topics.
