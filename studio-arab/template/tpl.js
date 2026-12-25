@@ -13,7 +13,7 @@ const typed = (a, [st, d, off], i, n) => ez((a - st - (off * i) / Math.max(1, n)
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 10; };
 const clamp = (v) => Math.max(0, Math.min(1, v)), out = (v) => 1 - Math.pow(1 - clamp(v), 3), back = (v) => { v = clamp(v) - 1; return 1 + 2.7 * v * v * v + 1.7 * v * v; };
 const PALETTES = [["#cdf51e", "#18182a", "#07103a", "#e3ffd9"], ["#ec4899", "#1d1038", "#3b0a5c", "#ffffff"], ["#ffc93c", "#14110a", "#3a2405", "#fff6dc"], ["#38e8ff", "#07161c", "#062f4a", "#eafcff"], ["#ff5a36", "#f6efe2", "#eadfc8", "#23180f"]];
-const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, pan: {}, txt: {}, capK: {}, segs: [], tpl: 0, panel: "pick", pals: [PALETTES[0].slice(), null, null, null, null, null, null, null, null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
+const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, pan: {}, txt: {}, capK: {}, segs: [], tpl: 0, panel: "pick", pals: [PALETTES[0].slice(), null, null, null, null, null, null, null, null, null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
 /* the five layouts, in 1080x1920 units. media: [x,y,w,h] */
 const L = [
   { logo: [390, 120], media: [[170, 350, 740, 900]], text: [70, 1290, 940, 370, 150], pill: [146, 1700, 788, 134], bursts: [[1070, 290, 150], [40, 1140, 82]], boxes: [[95, 400, 126], [892, 1150, 126]] },
@@ -58,7 +58,7 @@ function drawMedia(g, m, x, y, w, h, z, push) {
 /* every upload runs through all the pages of its template, in order (1..5, or A..D). Longer clips go round again.
    Page changes move to the start of the nearest sentence, so a sentence is not cut in half. */
 function pages() {
-  const d = S.dur || 30, k = S.tpl === 1 || S.tpl === 5 ? 4 : S.tpl === 4 || S.tpl === 9 ? 6 : L.length, n = S.tpl === 13 ? (d < 44 ? Math.max(3, Math.round(d / 2.5)) : Math.max(22, Math.min(44, Math.round(d / 4)))) : S.tpl === 11 || S.tpl === 12 ? Math.max(3, Math.min(45, Math.round(d / 4))) : Math.max(k, Math.round(d / 6 / k) * k), len = d / n, cut = [0];
+  const d = S.dur || 30, k = S.tpl === 1 || S.tpl === 5 ? 4 : S.tpl === 4 || S.tpl === 9 ? 6 : L.length, n = S.tpl === 14 ? (d < 18 ? Math.max(3, Math.round(d / 2.5)) : Math.max(9, Math.min(45, Math.round(d / 6 / 9) * 9))) : S.tpl === 13 ? (d < 44 ? Math.max(3, Math.round(d / 2.5)) : Math.max(22, Math.min(44, Math.round(d / 4)))) : S.tpl === 11 || S.tpl === 12 ? Math.max(3, Math.min(45, Math.round(d / 4))) : Math.max(k, Math.round(d / 6 / k) * k), len = d / n, cut = [0];
   for (let i = 1; i < n; i++) { const want = i * len; let at = want, best = len * 0.3; for (const s of S.segs) if (Math.abs(s.start - want) < best) { best = Math.abs(s.start - want); at = s.start; } cut.push(at); }
   cut.push(d); return cut.slice(1).map((b, i) => ({ a: cut[i], b }));
 }
@@ -124,6 +124,7 @@ function draw(g, t) {
   if (S.tpl === 11) return multiPages(g, t);
   if (S.tpl === 12) return digitalPages(g, t);
   if (S.tpl === 13) return logoPages(g, t);
+  if (S.tpl === 14) return kineticPages(g, t);
   if (S.tpl === 2) return joined(g, t, drawNews);
   if (S.tpl === 3) return joined(g, t, drawTennis);
   if (S.tpl === 4) return joined(g, t, drawInsight);
@@ -886,6 +887,131 @@ function drawMulti(g, t, pi, T_, s) {
   g.restore();
 }
 
+/* ---------- template 15: "kinetic stories", nine pages. Layers, places and timing follow the "Kinetic Instagram Stories" Premiere project
+   (1080x1920); the project carries no pictures or renders, so every shape is drawn here and the words are ours (no prices or discounts). Latin type is Montserrat. ---------- */
+const PAL15 = [["#ffd400", "#111111", "#ffffff"], ["#ff4d6d", "#14142b", "#fff1e6"], ["#2b4cff", "#0b0b14", "#f4f1ff"], ["#e9e4d8", "#ff5a1f", "#161616"]];
+let montP = null;
+function montFonts() { return (montP ||= Promise.all([["SwMont", 900], ["SwMontB", 700]].map(([fam, w]) => new FontFace(fam, `url(https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-${w}-normal.woff2)`, { unicodeRange: "U+0000-00FF,U+2000-206F" }).load().then((f) => document.fonts.add(f)))).catch(() => { montP = null; })); }
+const MONT = `"SwMont","SwLalezar",sans-serif`;
+function kineticPages(g, t) {
+  const P = pages(); let pi = P.findIndex((p) => t >= p.a && t < p.b); if (pi < 0) pi = P.length - 1;
+  const keep = FAM; FAM = MONT;
+  try { drawKinetic(g, t, pi, (t - P[pi].a) * Math.max(1, 3.4 / Math.max(0.5, P[pi].b - P[pi].a)), t - P[pi].a, segAt(t)); } finally { FAM = keep; }
+}
+function drawKinetic(g, t, pi, T_, since, s) {
+  const [A, B, C] = S.pals[14], n = pi % 9, src = sources(), m = src[pi % src.length], z = ZOOM[src.length > 1 ? 0 : pi % 2], push = 1 + 0.07 * clamp(since / 8);
+  const on = (c) => (lum(c) > 140 ? "#111111" : "#ffffff");
+  const bg = [A, B, C, A, B, A, C, B, B][n], ink = on(bg), acc = bg === A ? B : A;
+  g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const at = (a, d = 0.8) => out((T_ - a) / d), seen = (a) => T_ > a;
+  const pic = (x, y, w, h, tag = "a") => slot(g, "k" + pi + tag, m, x, y, w, h, z, push);
+  const shadow = (fn) => { g.save(); g.shadowColor = "rgba(0,0,0,.38)"; g.shadowBlur = 40; g.shadowOffsetY = 22; fn(); g.restore(); };
+  const poly = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
+  /* one endless row of a word, drifting; hollow letters when outline is set */
+  const row = (str0, y, px, speed, col, alpha = 1, outline = false) => {
+    const { str } = own(str0); g.save(); g.globalAlpha *= alpha; g.font = F(px); g.textAlign = "left"; g.textBaseline = "middle"; g.direction = "ltr";
+    const step = g.measureText(str).width + px * 0.45; let x = ((((t * speed) % step) + step) % step) - step * 2;
+    for (; x < W + step * 2; x += step) { if (outline) { g.strokeStyle = col; g.lineWidth = Math.max(2, px * 0.022); g.strokeText(str, x, y); } else { g.fillStyle = col; g.fillText(str, x, y); } }
+    g.restore();
+  };
+  const tilted = (deg, fn) => { g.save(); g.translate(W / 2, H / 2); g.rotate((deg * Math.PI) / 180); g.translate(-W / 2, -H / 2); fn(); g.restore(); };
+  /* a word that flips up into place */
+  const flip = (a, str, cx, cy, maxW, px, col, box) => { const k = at(a, 0.7); if (k <= 0) return; g.save(); g.translate(cx, cy + (1 - k) * 60); g.scale(1, Math.max(0.02, k)); if (box) { g.font = F(px); const w = Math.min(maxW, g.measureText(own(str).str).width) + px * 0.7; g.fillStyle = box; g.fillRect(-w / 2, -px * 0.66, w, px * 1.32); } textIn(g, str, 0, 0, maxW, px, col); g.restore(); };
+  /* a word that slides in from one side */
+  const slide = (a, str, cx, cy, maxW, px, col, from, box) => { const k = at(a, 0.8); if (k <= 0) return; g.save(); g.translate((1 - k) * from, 0); if (box) { g.font = F(px); const w = Math.min(maxW, g.measureText(own(str).str).width) + px * 0.6; g.fillStyle = box; g.fillRect(cx - w / 2, cy - px * 0.62, w, px * 1.24); } textIn(g, str, cx, cy, maxW, px, col); g.restore(); };
+  /* the short picture glitch of the originals: two coloured copies for a tenth of a second */
+  const glitch = (a, fn) => { const on_ = T_ > a && T_ < a + 0.16; if (on_) { g.save(); g.globalAlpha *= 0.6; g.translate(38, 0); fn(A === bg ? C : A); g.translate(-76, 0); fn(B === bg ? C : B); g.restore(); } fn(); };
+  const button = (cy, fill) => flip(1.5, "LEARN MORE", W / 2, cy, 520, 46, on(fill), fill);
+  const diamond = (cx, cy, r, a, col) => { const k = at(a, 0.9); if (k <= 0) return; g.save(); g.translate(cx, cy); g.rotate(Math.PI / 4 + (1 - k) * 1.2 + Math.sin(t * 1.3) * 0.05); g.scale(k, k); g.strokeStyle = col; g.lineWidth = 16; g.strokeRect(-r, -r, r * 2, r * 2); g.fillStyle = col; g.fillRect(-r * 0.45, -r * 0.45, r * 0.9, r * 0.9); g.restore(); };
+  let capY = 1470;
+
+  if (n === 0) {
+    tilted(-20, () => { for (let i = -1; i < 12; i++) row("URBAN DESIGN", 80 + i * 190, 150, (i % 2 ? -1 : 1) * 70, ink, 0.12 + (i % 3 === 0 ? 0.08 : 0)); });
+    const k = at(0, 1.3), x = 90, w = 900;
+    const shape = [[x, 640 + (1 - k) * 420], [x + w, 500], [x + w, 1290 - (1 - k) * 420], [x, 1430]];
+    shadow(() => { poly(shape); g.fillStyle = C; g.fill(); });
+    g.save(); poly(shape); g.clip(); pic(x, 500, w, 930); g.restore();
+    g.save(); g.translate(540, 300); g.rotate((-13 * Math.PI) / 180);
+    glitch(1.2, (c) => slide(0.3, "TRENDY", 40, -110, 860, 180, c || ink, 900));
+    glitch(1.35, (c) => slide(0.45, "STORIES", 40, 80, 860, 180, on(acc), 1000, c || acc));
+    g.restore();
+    slide(0.3, "say it your way", 540, 1500 - 40, 900, 46, ink, -900); capY = 1520;
+  } else if (n === 1) {
+    tilted(-10, () => { for (let i = 0; i < 11; i++) { g.save(); g.translate(Math.sin(t * 2 + i) * 14, 0); row("INSTAGRAM STORY", 120 + i * 180, 128, (i % 2 ? -1 : 1) * 90, ink, 0.22, i % 2 === 0); g.restore(); } });
+    const k = at(0, 1), h = Math.max(20, 1140 * k), y = 820 - h / 2;
+    /* torn edges */
+    const torn = [], x0 = 140, x1 = 940; for (let i = 0; i <= 20; i++) torn.push([x0 + ((x1 - x0) * i) / 20, y - 26 + (i % 2 ? 16 : 0) + Math.sin(i * 3.1) * 7]); for (let i = 20; i >= 0; i--) torn.push([x0 + ((x1 - x0) * i) / 20, y + h + 26 - (i % 2 ? 16 : 0) - Math.sin(i * 2.3) * 7]);
+    shadow(() => { poly(torn); g.fillStyle = C; g.fill(); });
+    g.save(); g.beginPath(); g.rect(180, y + 24, 720, Math.max(0, h - 48)); g.clip(); pic(180, 274, 720, 1092); g.restore();
+    button(1780, acc);
+  } else if (n === 2) {
+    tilted(-30, () => { for (let i = -3; i < 14; i++) { const k = at(0.04 * (i + 3), 1); g.save(); g.translate((1 - k) * -1900, 0); row("MODERN", 100 + i * 165, 140, 45, i % 2 ? acc : ink, i % 2 ? 0.28 : 0.1); g.restore(); } });
+    const r = 340 * at(0.4, 1);
+    g.fillStyle = acc; g.beginPath(); g.arc(540, 650, 372 * at(0.25, 1), 0, 7); g.fill();
+    if (r > 2) { g.save(); g.beginPath(); g.arc(540, 650, r, 0, 7); g.clip(); pic(200, 310, 680, 680); g.restore(); }
+    flip(0.7, "MODERN", 540, 1110, 900, 108, on(acc), acc);
+    flip(0.6, "INSTAGRAM", 540, 1255, 900, 108, bg, ink);
+    flip(0.5, "STORIES", 540, 1400, 900, 108, on(acc), acc);
+    capY = 1500; button(1790, ink === "#ffffff" ? "#ffffff" : "#111111");
+  } else if (n === 3) {
+    [["URBAN STYLE", 0], ["URBAN STYLE", 1], ["URBAN STYLE", -1], ["URBAN STYLE", 2], ["URBAN STYLE", -2], ["URBAN STYLE", 3], ["URBAN STYLE", -3], ["URBAN STYLE", 4], ["URBAN STYLE", -4], ["URBAN STYLE", 5], ["URBAN STYLE", -5]].forEach(([str, i]) => { g.save(); g.globalAlpha = 0.2 * at(Math.abs(i) * 0.17, 1); g.strokeStyle = ink; g.lineWidth = 3; g.font = F(132); g.textAlign = "center"; g.textBaseline = "middle"; g.direction = "ltr"; g.strokeText(own(str).str, 540 + Math.sin(t * 1.4 + i) * 16, 960 + i * 150); g.restore(); });
+    const k = at(0, 1), sc = 1.13 - 0.13 * at(1, 1), w = 760 * sc, h = 900 * sc * k, y = 620;
+    if (h > 4) { shadow(() => { g.fillStyle = C; g.fillRect(540 - w / 2 - 14, y - h / 2 - 14, w + 28, h + 28); }); g.save(); g.beginPath(); g.rect(540 - w / 2, y - h / 2, w, h); g.clip(); pic(540 - w / 2, y - 510, w, 1020); g.restore(); }
+    diamond(915, 150, 62, 1, acc); diamond(150, 1085, 56, 1, acc);
+    ["URBAN", "STREET", "STYLE"].forEach((str, i) => slide(1 + i * 0.12, str, 520, 1150 + i * 142, 700, 112, i === 1 ? on(acc) : on(ink), -1100, i === 1 ? acc : ink));
+    const vk = at(1, 1); g.fillStyle = acc; for (let i = 0; i < 6; i++) { g.save(); g.translate(930, 1330); g.rotate((46 * Math.PI) / 180); g.fillRect(-80 + i * 30, -90, 17 * vk, 180); g.restore(); }
+    capY = 1550; button(1830, ink);
+  } else if (n === 4) {
+    for (let i = 0; i < 11; i++) row("NEW DROP", 110 + i * 172, 138, (i % 2 ? -1 : 1) * 110, ink, 0.16, i % 2 === 1);
+    const k = at(0.4, 1);
+    for (const [side, x] of [[1, 110], [-1, 540]]) { g.save(); g.translate(side * (1 - k) * -900, 0); shadow(() => { g.fillStyle = C; g.fillRect(x, 250, 430, 820); }); g.beginPath(); g.rect(x + (side > 0 ? 14 : 0), 264, 416, 792); g.clip(); pic(124, 264, 832, 792, side > 0 ? "a" : "a"); g.restore(); }
+    for (const [y, d, str] of [[170, 0, "NEW DROP • NEW DROP"], [1760, 0.1, "FOLLOW FOR MORE"]]) { g.save(); g.translate(-(1 - at(d, 1)) * 1500, 0); g.beginPath(); for (let x = -40; x <= 1120; x += 40) g.lineTo(x, y - 66 + Math.sin(x / 90 + t * 3) * 12); for (let x = 1120; x >= -40; x -= 40) g.lineTo(x, y + 66 + Math.sin(x / 90 + t * 3) * 12); g.closePath(); g.fillStyle = acc; g.fill(); row(str, y, 62, y < 900 ? 120 : -120, on(acc)); g.restore(); }
+    ["SUMMER", "STREET", "STYLE"].forEach((str, i) => slide(0.1 + i * 0.1, str, 635, 1160 + i * 132, 760, 112, i === 1 ? on(acc) : ink, -1400, i === 1 ? acc : null));
+    capY = 1530;
+  } else if (n === 5) {
+    const strip = 225;
+    row("URBAN STREET", 190, 140, 100, ink, 1); row("URBAN STREET", 1850, 110, -100, ink, 0.9, true);
+    [1, -1, 1, -1].forEach((dir, i) => { const k = at(0.5 + i * 0.1, 1); if (k <= 0) return; g.save(); g.translate(0, (1 - k) * dir * 1500); const x = 90 + i * strip; g.beginPath(); g.rect(x, 330 + (i % 2 ? 0 : 40), strip - 8, 760); g.clip(); pic(90, 330, 900, 800); g.restore(); });
+    { const k = at(0.67, 1); if (k > 0) { g.save(); g.translate(540, 730); g.scale(Math.max(0.02, k), 1); g.strokeStyle = acc; g.lineWidth = 16; g.strokeRect(-420, -430, 840, 860); g.restore(); } }
+    diamond(930, 330, 58, 1, acc);
+    ["MADE", "FOR", "SUMMER"].forEach((str, i) => slide(0.8 + i * 0.12, str, 540, 1235 + i * 118, 900, 104, i === 2 ? on(acc) : ink, -1100, i === 2 ? acc : null));
+    capY = 1555;
+  } else if (n === 6) {
+    for (let i = 0; i < 12; i++) row("KINETIC STORY", 90 + i * 165, 124, (i % 2 ? -1 : 1) * 60, ink, 0.09);
+    const r = 75 + 1500 * ez((T_ - 0.5) / 1.02);
+    g.save(); g.beginPath(); g.arc(540, 1150, r, 0, 7); g.clip(); shadow(() => { g.fillStyle = C; g.fillRect(166, 246, 748, 868); }); g.beginPath(); g.rect(180, 260, 720, 840); g.clip(); pic(180, 260, 720, 840); g.restore();
+    /* the four rows that frame the page */
+    for (const [deg, cx] of [[-90, 70], [90, 1010]]) { g.save(); g.translate(cx, 960); g.rotate((deg * Math.PI) / 180); g.beginPath(); g.rect(-760, -55, 1520, 110); g.clip(); g.translate(-540, 0); row("STREET STYLE", 0, 76, 90, acc === bg ? ink : acc); g.restore(); }
+    for (const [y, v] of [[120, -90], [1840, 90]]) row("STREET STYLE", y, 76, v, acc === bg ? ink : acc);
+    flip(1, "SUMMER", 540, 1180 + (1 - at(1, 1)) * -40, 820, 118, ink);
+    flip(0.9, "COLLECTION", 540, 1310, 820, 108, on(acc), acc);
+    { const k = at(1, 1); g.fillStyle = ink; g.fillRect(540 - 250 * k, 1400, 500 * k, 14); }
+    capY = 1450; button(1720, ink);
+  } else if (n === 7) {
+    /* a tilted wall of words climbing behind */
+    g.save(); g.translate(440, 500); g.transform(1, -0.36, 0.28, 1, 0, 0); g.translate(-440, -500); for (let i = -4; i < 17; i++) row("BIG NEWS", ((((i * 128 - t * 70) % 2688) + 2688) % 2688) - 500, 106, 0, i % 4 === 0 ? acc : ink, i % 4 === 0 ? 0.5 : 0.14); g.restore();
+    const r = 420 * at(0, 1);
+    g.fillStyle = acc; g.globalAlpha = 0.55; g.beginPath(); g.arc(540, 640, r * 1.17, 0, 7); g.fill(); g.globalAlpha = 1;
+    if (r > 2) { g.save(); g.beginPath(); g.arc(540, 640, r, 0, 7); g.clip(); pic(120, 220, 840, 840); g.restore(); }
+    { const k = at(0.33, 1); g.fillStyle = acc; g.beginPath(); g.arc(300, 1225, 215 * k, 0, 7); g.fill(); }
+    slide(0.5, "NEW", 300, 1125, 330, 60, on(acc), -600);
+    { const k = at(0.33, 1); if (k > 0) { g.save(); g.translate(300, 1225); g.rotate((1 - k) * 1.57); g.scale(k, k); textIn(g, "STORY", 0, 0, 370, 100, on(acc)); g.restore(); } }
+    slide(0.5, "NOW", 300, 1330, 330, 60, on(acc), -600);
+    for (const [str, cy, px, a] of [["THIS", 1180, 92, 0.5], ["SUMMER", 1285, 92, 0.33]]) { const k = at(a, 1); if (k <= 0) continue; g.save(); g.translate(1010, cy); g.rotate((1 - k) * 1.57); g.scale(1, k); textIn(g, str, -230, 0, 440, px, ink); g.restore(); }
+    capY = 1470; button(1780, ink);
+  } else {
+    /* grain that drifts, then huge bands flying across */
+    g.fillStyle = hexA(ink, 0.07); for (let i = 0; i < 260; i++) g.fillRect((i * 397 + Math.floor(t * 12) * 53) % 1080, (i * 211 + Math.floor(t * 12) * 131) % 1920, 6, 6);
+    const r = 955 * at(0.1, 1.1);
+    g.save(); g.beginPath(); g.arc(540, 770, r, 0, 7); g.clip(); shadow(() => { g.fillStyle = C; g.fillRect(116, 236, 848, 888); }); g.beginPath(); g.rect(130, 250, 820, 860); g.clip(); pic(130, 250, 820, 860); g.restore();
+    glitch(1.0, (c) => slide(0.1, "KINETIC", 540, 1185, 940, 128, c || ink, -1100));
+    glitch(1.15, (c) => slide(0, "DESIGN", 540, 1320, 940, 128, on(acc), -1100, c || acc));
+    capY = 1450; button(1780, ink);
+    if (T_ < 1.6) [[-16, 420], [-5, 1500], [-26, 1000], [10, 220]].forEach(([deg, y], i) => { g.save(); g.translate(540, y); g.rotate((deg * Math.PI) / 180); g.translate((i < 2 ? 1 : -1) * (-2600 + (T_ / 1.45) * 5200), 0); g.fillStyle = i % 2 ? acc : ink; g.fillRect(-900, -100, 1800, 200); textIn(g, "KINETIC DESIGN", 0, 0, 1700, 140, i % 2 ? on(acc) : bg); g.restore(); });
+  }
+  if (s) { g.fillStyle = "rgba(10,10,14,.9)"; g.beginPath(); g.roundRect(60, capY, 960, 210, 30); g.fill(); caption(g, s, t, [100, capY + 14, 880, 182, 70], { accent: lum(A) > 90 ? A : "#ffd400", bg1: lum(A) > 140 || lum(A) <= 90 ? "#111111" : "#ffffff", text: "#ffffff" }); }
+  g.restore();
+}
 /* ---------- template 14: "logo tunnel", twenty-two camera moves through a corridor papered with the person's logo, their clip floating inside.
    Geometry and camera moves follow the 22 "Logo Animated Display" originals; the wave mark is ours and nothing from the pack is used. ---------- */
 const PAL14 = [["#050505", "#ffffff", "#e9ff1f"], ["#12082b", "#ffffff", "#ff4fa3"], ["#f4efe4", "#16161c", "#ff5a36"], ["#04222b", "#eafcff", "#38e8ff"]];
@@ -1180,8 +1306,8 @@ const toast = (s, err) => { const e = $("#toast"); e.textContent = s; e.classNam
 const fmt = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function paint() { if (!S.on) return; HITS = []; TXT = []; draw(cg, S.t); { const e = editing && TXT.filter((h) => h.key === editing).pop(); if (e) { cg.save(); cg.setTransform(1, 0, 0, 1, 0, 0); cg.strokeStyle = "#38bdf8"; cg.lineWidth = 3; cg.setLineDash([10, 6]); cg.beginPath(); e.q.forEach(([x, y], i) => (i ? cg.lineTo(x, y) : cg.moveTo(x, y))); cg.closePath(); cg.stroke(); cg.restore(); } } $('[data-a="seek"]', stage).value = S.dur ? (S.t / S.dur) * 1000 : 0; $('[data-a="tm"]', stage).textContent = fmt(S.t) + " / " + fmt(S.dur || 0); }
-const tplNames = () => [T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup"), T("٩ · جريء وحيوي", "9 · Vibrant and bold"), T("١٠ · أزياء ريلز", "10 · Fashion reels"), T("١١ · بودكاست", "11 · Podcast"), T("١٢ · إطارات متعددة", "12 · Multi frame"), T("١٣ · قصص رقمية", "13 · Digital stories"), T("١٤ · نفق الشعار", "14 · Logo tunnel")];
-const groups = () => [[T("سوشيال وأزياء", "Social and fashion"), [11, 10, 9, 8, 5, 1, 0]], [T("أعمال وتسويق", "Business and marketing"), [13, 12, 4, 6, 7]], [T("أخبار ورياضة", "News and sports"), [2, 3]]];
+const tplNames = () => [T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup"), T("٩ · جريء وحيوي", "9 · Vibrant and bold"), T("١٠ · أزياء ريلز", "10 · Fashion reels"), T("١١ · بودكاست", "11 · Podcast"), T("١٢ · إطارات متعددة", "12 · Multi frame"), T("١٣ · قصص رقمية", "13 · Digital stories"), T("١٤ · نفق الشعار", "14 · Logo tunnel"), T("١٥ · ستوريز متحركة", "15 · Kinetic stories")];
+const groups = () => [[T("سوشيال وأزياء", "Social and fashion"), [14, 11, 10, 9, 8, 5, 1, 0]], [T("أعمال وتسويق", "Business and marketing"), [13, 12, 4, 6, 7]], [T("أخبار ورياضة", "News and sports"), [2, 3]]];
 const PANELS = () => [["pick", "🗂️", T("١ · القالب", "1 · Template")], ["media", "⬆️", T("٢ · المقطع", "2 · Your clip")], ["look", "🎨", T("٣ · التصميم", "3 · Design")], ["text", "💬", T("٤ · النص", "4 · Text")]];
 const nextB = (to, label) => `<button class="btn pri tplnext" data-panel="${to}">${label} ${T("←", "→")}</button>`;
 /* a small still of every template, drawn with the person's own picture once there is one */
@@ -1209,8 +1335,8 @@ function ui() {
   const tn = tplNames();
   cPick.innerHTML = `<h2>${T("اختر القالب", "Pick a template")}</h2>${groups().map(([g, ids]) => `<div class="tplcat">${g}</div><div class="tplgrid">${ids.map((i) => `<button class="tplcard ${S.tpl === i ? "on" : ""}" data-tp="${i}"><img data-th="${i}" alt=""><span>${tn[i]}</span></button>`).join("")}</div>`).join("")}${nextB("media", T("التالي: ارفع مقطعك", "Next: your clip"))}`;
   cMedia.innerHTML = `<h2>${T("ارفع مقطعك", "Upload your clip")}</h2><button class="tpldrop" data-a="clip"><b>${S.file ? esc(S.file.name) : T("اختر فيديو أو صوتاً", "Choose a video or audio file")}</b><span>${S.file ? T("اضغط لتغييره", "Tap to change it") : T("كلامك يتحوّل إلى نص ويملأ القالب", "Your words become the text in the template")}</span></button><div class="mu" style="margin-top:10px">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="mu" style="margin-top:6px">${T("👆 اضغط أي خانة في الفيديو لتغيير صورتها، واسحبها لتحريك الصورة داخلها، أو اضغط أي نص لتعديله وتكبيره.", "👆 Tap a box in the video to change its picture, drag it to move the picture inside, or tap any text to edit and resize it.")}</div>${Object.keys(S.slots).length || Object.keys(S.pan).length ? `<button class="btn" data-a="unslot" style="margin-top:8px">${T("رجّع الخانات الأصلية", "Reset the boxes")}</button>` : ""}<div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>${nextB("look", T("التالي: التصميم", "Next: design"))}`;
-  const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11, PAL12, PAL13, PAL14][S.tpl], pal = S.pals[S.tpl];
-  const names = S.tpl === 13 ? [T("الخلفية", "Background"), T("الشعار", "Logo"), T("الموجة", "Wave")] : S.tpl === 12 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الفاتح", "Light")] : S.tpl === 11 ? [T("التمييز", "Highlight"), T("الخلفية", "Background"), T("الإطارات", "Frames")] : S.tpl === 10 ? [T("الخلفية", "Background"), T("الأساسي", "Main"), T("التمييز", "Highlight"), T("البطاقات", "Cards"), T("النص", "Text")] : S.tpl === 9 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 8 ? [T("اللون الأساسي", "Main"), T("الفاتح", "Light"), T("الداكن", "Dark"), T("الوميض", "Flash")] : S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
+  const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11, PAL12, PAL13, PAL14, PAL15][S.tpl], pal = S.pals[S.tpl];
+  const names = S.tpl === 14 ? [T("اللون الأول", "First"), T("اللون الثاني", "Second"), T("اللون الثالث", "Third")] : S.tpl === 13 ? [T("الخلفية", "Background"), T("الشعار", "Logo"), T("الموجة", "Wave")] : S.tpl === 12 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الفاتح", "Light")] : S.tpl === 11 ? [T("التمييز", "Highlight"), T("الخلفية", "Background"), T("الإطارات", "Frames")] : S.tpl === 10 ? [T("الخلفية", "Background"), T("الأساسي", "Main"), T("التمييز", "Highlight"), T("البطاقات", "Cards"), T("النص", "Text")] : S.tpl === 9 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 8 ? [T("اللون الأساسي", "Main"), T("الفاتح", "Light"), T("الداكن", "Dark"), T("الوميض", "Flash")] : S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
   cLook.innerHTML = `<h2>${T("الألوان والعلامة", "Colours and brand")} · ${tn[S.tpl]}</h2>
   <div class="tplrow">${pals.map((p, i) => `<button class="tplpal ${p.join() === pal.join() ? "on" : ""}" data-p="${i}">${p.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px">${names.map((n, i) => `<label class="mu"><input type="color" data-c="${i}" value="${pal[i]}"> ${n}</label>`).join("")}</div>
@@ -1226,10 +1352,10 @@ function ui() {
   on('[data-a="add"]', "onchange", async (e) => { for (const f of [...e.files].slice(0, 4 - S.extra.length)) { try { S.extra.push(await loadMedia(f)); } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); } } ui(); seek(S.t); });
   on('[data-a="unslot"]', "onclick", () => { S.slots = {}; S.pan = {}; bar.hidden = true; ui(); seek(S.t); });
   on("[data-del]", "onclick", (e) => { S.extra.splice(+e.dataset.del, 1); ui(); seek(S.t); });
-  on("[data-tp]", "onclick", async (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; ui(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10) await podFonts(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.92 * (p.b - p.a)); });
+  on("[data-tp]", "onclick", async (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; ui(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10) await podFonts(); if (S.tpl === 14) await montFonts(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.92 * (p.b - p.a)); });
   on('[data-a="tape1"]', "oninput", (e) => { S.tape1 = e.value; paint(); });
   on('[data-a="tape2"]', "oninput", (e) => { S.tape2 = e.value; paint(); });
-  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11, PAL12, PAL13, PAL14][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
+  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11, PAL12, PAL13, PAL14, PAL15][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
   on("[data-c]", "oninput", (e) => { S.pals[S.tpl][+e.dataset.c] = e.value; paint(); });
   on('[data-a="logoOn"]', "onchange", (e) => { S.logoOn = e.checked; paint(); });
   on('[data-a="logo"]', "onchange", async (e) => { try { S.logo = (await loadMedia(e.files[0])).el; S.logoOn = true; ui(); paint(); } catch { toast(T("تعذّر فتح الشعار", "Couldn't open the logo"), true); } });
@@ -1242,7 +1368,7 @@ function ui() {
 }
 async function setMode(v) {
   if (v === S.on) return; stop(); window.WADH?.stop(); S.on = v; document.body.classList.toggle("tplmode", v); ui(); header();
-  if (v) { header(); await fonts(); Promise.all([gonnerFonts(), podFonts()]).then(() => { thumbSig = ""; ui(); paint(); }); thumbSig = ""; ui(); seek(S.buf ? Math.max(S.t, Math.min(4.3, S.dur)) : 4.3); }
+  if (v) { header(); await fonts(); Promise.all([gonnerFonts(), podFonts(), montFonts()]).then(() => { thumbSig = ""; ui(); paint(); }); thumbSig = ""; ui(); seek(S.buf ? Math.max(S.t, Math.min(4.3, S.dur)) : 4.3); }
 }
 let fontsP = null;
 function fonts() { return (fontsP ||= Promise.all(["arabic", "latin"].map((sub) => new FontFace("SwLalezar", `url(https://cdn.jsdelivr.net/npm/@fontsource/lalezar@5/files/lalezar-${sub}-400-normal.woff2)`, { unicodeRange: sub === "arabic" ? "U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF" : "U+0000-05FF,U+2000-206F" }).load().then((f) => document.fonts.add(f)))).catch(() => {})); }
@@ -1296,7 +1422,7 @@ $("#rcancel").addEventListener("click", () => (cancel = true));
 async function exportMp4() {
   if (!S.buf || S.busy) return; stop(); S.busy = true; cancel = false; ui(); modal(true, T("تحميل المحرك…", "Loading the encoder…"));
   try {
-    await fonts(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10) await podFonts();
+    await fonts(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10) await podFonts(); if (S.tpl === 14) await montFonts();
     const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, canEncodeVideo, canEncodeAudio } = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm");
     let vc = null; for (const c of ["avc", "vp9", "av1"]) if (await canEncodeVideo(c, { width: W, height: H })) { vc = c; break; } if (!vc) throw new Error(T("المتصفح لا يدعم ترميز الفيديو", "This browser can't encode video"));
     let ac = null; for (const c of ["aac", "opus"]) if (await canEncodeAudio(c)) { ac = c; break; } if (!ac) throw new Error(T("المتصفح لا يدعم ترميز الصوت", "This browser can't encode audio"));
@@ -1311,7 +1437,7 @@ async function exportMp4() {
   } catch (e) { toast(T("تعذّر التصدير: ", "Export failed: ") + (e?.message || e), true); }
   S.busy = false; modal(false); ui(); seek(S.t);
 }
-S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); S.pals[9] = PAL10[0].slice(); S.pals[10] = PAL11[0].slice(); S.pals[11] = PAL12[0].slice(); S.pals[12] = PAL13[0].slice(); S.pals[13] = PAL14[0].slice(); ui();
+S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); S.pals[9] = PAL10[0].slice(); S.pals[10] = PAL11[0].slice(); S.pals[11] = PAL12[0].slice(); S.pals[12] = PAL13[0].slice(); S.pals[13] = PAL14[0].slice(); S.pals[14] = PAL15[0].slice(); ui();
 if (parent !== window) parent.postMessage({ type: "tpl-ready" }, "*");
 window.SWTPL = { S, draw, seek, setMode, pages, hits: () => HITS, texts: () => TXT };
 })();
