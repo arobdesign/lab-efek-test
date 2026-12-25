@@ -13,7 +13,7 @@ const typed = (a, [st, d, off], i, n) => ez((a - st - (off * i) / Math.max(1, n)
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 10; };
 const clamp = (v) => Math.max(0, Math.min(1, v)), out = (v) => 1 - Math.pow(1 - clamp(v), 3), back = (v) => { v = clamp(v) - 1; return 1 + 2.7 * v * v * v + 1.7 * v * v; };
 const PALETTES = [["#cdf51e", "#18182a", "#07103a", "#e3ffd9"], ["#ec4899", "#1d1038", "#3b0a5c", "#ffffff"], ["#ffc93c", "#14110a", "#3a2405", "#fff6dc"], ["#38e8ff", "#07161c", "#062f4a", "#eafcff"], ["#ff5a36", "#f6efe2", "#eadfc8", "#23180f"]];
-const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, pan: {}, txt: {}, capK: {}, segs: [], tpl: 0, panel: "pick", pals: [PALETTES[0].slice(), null, null, null, null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
+const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, pan: {}, txt: {}, capK: {}, segs: [], tpl: 0, panel: "pick", pals: [PALETTES[0].slice(), null, null, null, null, null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
 /* the five layouts, in 1080x1920 units. media: [x,y,w,h] */
 const L = [
   { logo: [390, 120], media: [[170, 350, 740, 900]], text: [70, 1290, 940, 370, 150], pill: [146, 1700, 788, 134], bursts: [[1070, 290, 150], [40, 1140, 82]], boxes: [[95, 400, 126], [892, 1150, 126]] },
@@ -120,6 +120,7 @@ function draw(g, t) {
   if (S.tpl === 7) return startupPages(g, t);
   if (S.tpl === 8) return vibrantPages(g, t);
   if (S.tpl === 9) return gonnerPages(g, t);
+  if (S.tpl === 10) return podPages(g, t);
   if (S.tpl === 2) return joined(g, t, drawNews);
   if (S.tpl === 3) return joined(g, t, drawTennis);
   if (S.tpl === 4) return joined(g, t, drawInsight);
@@ -732,6 +733,87 @@ function drawGonner(g, t, pi, a, s) {
   g.restore();
 }
 
+/* ---------- template 11: "podcast", five pages; places and timing follow the original preview videos ---------- */
+const PAL11 = [["#f4b1ff", "#543dd3", "#ffc04b", "#ffffff", "#282828"], ["#bfe3ff", "#1d4ed8", "#ffb020", "#ffffff", "#16202c"], ["#c9f2d5", "#0f6b4f", "#ffd166", "#ffffff", "#14251f"], ["#ffd9c2", "#b23a48", "#ffc857", "#ffffff", "#2b1a1c"]];
+const POD_BOLD = `"SwPoppinsB","SwLalezar","IBM Plex Sans Arabic",sans-serif`, POD_TEXT = `"SwPoppins","IBM Plex Sans Arabic",sans-serif`;
+let podP = null;
+function podFonts() { return (podP ||= Promise.all([["SwPoppinsB", 700], ["SwPoppins", 400]].map(([fam, w]) => new FontFace(fam, `url(https://cdn.jsdelivr.net/npm/@fontsource/poppins@5/files/poppins-latin-${w}-normal.woff2)`, { unicodeRange: "U+0000-00FF,U+2000-206F" }).load().then((f) => document.fonts.add(f)))).catch(() => { podP = null; })); }
+/* per page: ring centre, the two yellow pills and every card, as laid out in the original */
+const POD = [
+  { ring: [545, 1007], pill: [1134, 135], cards: [[138, 1380, 812, 364, 2]], web: [216, 192], wave: [837, 170], head: [219, 335], text: [500, 165], who: [1447, 1517], btn: 1628, play: [850, 810], eye: [278, 842] },
+  { ring: [545, 451], pill: [672, 135], cards: [[86, 880, 913, 942, 0]], web: [213, 967], wave: [256, 742], head: [219, 1134], text: [1290, 190], who: [1534, 1601], btn: 1715, play: [837, 265], eye: [845, 967] },
+  { ring: [472, 1399], pill: [1571, 135], line: [35, 54, 1021, 1814], cards: [[138, 559, 812, 373, 0.4]], web: [262, 1785], wave: [796, 1053], head: [219, 208], text: [368, 175], who: [621, 689], btn: 845, play: [243, 1021], eye: [813, 1461] },
+  { ring: [545, 451], pill: [140, 125], line: [35, 818, 1018, 1061], cards: [[138, 1463, 812, 368, 0.4]], web: [338, 891], wave: [842, 891], head: [219, 1085], text: [1245, 185], who: [1534, 1601], btn: 1715, play: [270, 648], eye: [856, 640] },
+  { ring: [545, 1067], pill: [759, 127], glass: [40, 1404, 1005, 560], cards: [[40, 59, 1005, 635, 0], [138, 1463, 812, 368, 0.4]], web: [335, 194], wave: [229, 1256], head: [219, 338], text: [505, 185], who: [1534, 1601], btn: 1715, play: [869, 1029], eye: [858, 178] },
+];
+function podPages(g, t) {
+  const P = pages(); let pi = P.findIndex((p) => t >= p.a && t < p.b); if (pi < 0) pi = P.length - 1;
+  const keep = FAM; FAM = POD_BOLD;
+  try { drawPod(g, t, pi, (t - P[pi].a) * Math.max(1, 3.8 / Math.max(0.5, P[pi].b - P[pi].a)), segAt(t)); } finally { FAM = keep; }
+}
+function drawPod(g, t, pi, a, s) {
+  const [bg, main, pop, paper, ink] = S.pals[10], n = pi % 5, l = POD[n], src = sources(), m = src[pi % src.length], [cx, cy] = l.ring, ar = T("ar", "en") === "ar";
+  g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
+  /* each page opens as a circle growing out of the ring */
+  g.fillStyle = main; g.fillRect(0, 0, W, H);
+  { const r = kf(a, [[0, 0], [0.1, 32], [0.2, 130], [0.3, 340], [0.4, 560], [0.5, 760], [0.65, 950], [0.85, 1400], [1.1, 2300]]); g.fillStyle = bg; if (r >= 2290) g.fillRect(0, 0, W, H); else if (r > 0) { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); } }
+  const box = (x, y, w, h, r, col) => { g.fillStyle = col; g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); g.fill(); };
+  /* shapes open sideways from a thin upright line */
+  const grow = (x, y, w, h, r, col, from, len) => { const k = ez((a - from) / len); if (k > 0) box(x + (w * (1 - k)) / 2, y, Math.max(3, w * k), h, r, col); };
+  if (l.line) { const k = ez((a - 0.9) / 1); if (k > 0) { const [x, y, w, h] = l.line; g.strokeStyle = hexA(paper, 0.6 * k); g.lineWidth = 3; g.beginPath(); g.roundRect(x + (w * (1 - k)) / 2, y, w * k, h, 80); g.stroke(); } }
+  if (l.glass) { const [x, y, w, h] = l.glass; grow(x, y, w, h, 80, hexA(paper, 0.4), 0.8, 0.7); }
+  l.cards.forEach(([x, y, w, h, wait]) => grow(x, y, w, h, 70, paper, 0.55 + wait * 0.55, 0.7));
+  /* the yellow bar behind the ring */
+  grow(n === 1 ? 138 : 135, l.pill[0], 815, l.pill[1], 70, pop, 0.55, 0.75);
+  /* the ring with the picture in it */
+  {
+    const out1 = kf(a, [[0.45, 0], [0.6, 0.35], [0.8, 0.58], [0.95, 0.68], [1.2, 0.78], [1.5, 0.9], [1.9, 1]]), hole = kf(a, [[0.7, 0], [1, 0.3], [1.2, 0.62], [1.5, 0.8], [1.8, 0.836]]), R = 343 * out1, r = R * hole;
+    if (R > 1) {
+      g.fillStyle = main; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+      if (r > 3) { g.save(); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.clip(); g.fillStyle = bg; g.fillRect(cx - r, cy - r, 2 * r, 2 * r); slot(g, n + ":0", m, cx - 287, cy - 287, 574, 574, ZOOM[src.length > 1 ? 0 : pi % 2], 1.04); g.restore(); }
+      /* the word goes around the band */
+      g.save(); g.translate(cx, cy); g.scale(out1, out1); g.fillStyle = paper; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `42px ${POD_BOLD}`; const turn = t * 0.06;
+      for (let i = 0; i < 6; i++) {
+        const at = turn + (i / 6) * Math.PI * 2;
+        if (ar) { g.save(); g.rotate(at); g.direction = "rtl"; g.fillText("بودكاست", 0, -314); g.restore(); }
+        else { g.direction = "ltr"; const word = "PODCAST", ws = [...word].map((c) => g.measureText(c).width + 3); let x = -ws.reduce((q, w) => q + w, 0) / 2; [...word].forEach((c, j) => { g.save(); g.rotate(at + (x + ws[j] / 2) / 314); g.fillText(c, 0, -314); g.restore(); x += ws[j]; }); }
+      }
+      g.restore();
+    }
+  }
+  /* play bubble and the yellow "eye" pause button */
+  { const k = back((a - 1.1) / 0.55); if (k > 0) { const [x, y] = l.play, u = (t + n) % 3.2; g.save(); g.translate(x, y + Math.sin(t * 2.1) * 6); g.scale(k, k); box(-92, -62, 184, 124, 62, paper); g.rotate(u < 0.5 ? ez(u / 0.5) * Math.PI * 2 : 0); g.fillStyle = pop; g.beginPath(); g.moveTo(-22, -34); g.lineTo(34, 0); g.lineTo(-22, 34); g.closePath(); g.fill(); g.restore(); } }
+  { const k = back((a - 1.25) / 0.55); if (k > 0) { const [x, y] = l.eye, u = (t + n + 1.6) % 3.2; g.save(); g.translate(x, y); g.scale(k, k); g.rotate(0.13); g.fillStyle = pop; g.beginPath(); g.moveTo(-135, 0); g.quadraticCurveTo(0, -118, 135, 0); g.quadraticCurveTo(0, 118, -135, 0); g.fill(); g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.moveTo(-122, 0); g.quadraticCurveTo(0, -84, 122, 0); g.quadraticCurveTo(0, 84, -122, 0); g.stroke(); g.fillStyle = ink; g.beginPath(); g.arc(0, 0, 46, 0, 7); g.fill(); g.rotate(u < 0.6 ? ez(u / 0.6) * Math.PI : 0); g.fillStyle = paper; g.fillRect(-17, -21, 11, 42); g.fillRect(7, -21, 11, 42); g.restore(); } }
+  /* sound bars */
+  { const k = back((a - 1) / 0.7); if (k > 0) { const [x, y] = l.wave, base = [70, 130, 180, 46, 106]; g.save(); g.translate(x, y); g.scale(k, k); base.forEach((h, i) => { const hh = Math.max(46, h * (0.72 + 0.34 * Math.sin(t * 7 + i * 1.9))); box(-137 + i * 60, -hh / 2, 46, hh, 23, paper); }); g.restore(); } }
+  /* one line on the reading side, revealed from where reading starts */
+  const line = (str, y, maxW, size, col, from, x0, fam) => {
+    const q = clamp((a - from) / 0.9); if (q <= 0) return null; const keep = FAM; FAM = fam || POD_BOLD;
+    const mine = own(str), rtl = rtlOf(mine.str); g.font = F(size * mine.k); const w = Math.min(g.measureText(mine.str).width, Math.min(1040, maxW * Math.max(1, mine.k))), left = rtl ? W - x0 - w : x0;
+    g.save(); g.beginPath(); g.rect(rtl ? left + w * (1 - q) : left - 4, y - size * mine.k, w * q + 4, size * 2 * mine.k); g.clip(); g.globalAlpha = 0.3 + 0.7 * q; textIn(g, str, left + w / 2, y, maxW, size, col); g.restore(); FAM = keep; return { left, w, rtl };
+  };
+  /* the headline, up to two lines, with the yellow mark under its first word */
+  {
+    const head = S.title || T("حلقة جديدة من البودكاست", "A new podcast episode"), all = head.trim().split(/\s+/); g.font = F(90);
+    let cut = all.length; while (cut > 1 && g.measureText(all.slice(0, cut).join(" ")).width > 620) cut--;
+    const rows = [all.slice(0, cut).join(" "), all.slice(cut).join(" ")].filter(Boolean), [x0, y] = l.head;
+    { const k = ez((a - 0.95) / 0.5); if (k > 0) { g.font = F(90 * own(rows[0]).k); const fw = g.measureText(all[0]).width + 96, x = rtlOf(head) ? W - x0 + 48 - fw : x0 - 48; box(rtlOf(head) ? x + fw * (1 - k) : x, y - 65, Math.max(40, fw * k), 119, 60, pop); } }
+    rows.forEach((r, i) => line(r, y + i * 102, 680, 90, ink, 1 + i * 0.25, x0));
+  }
+  /* what is being said, under the headline */
+  { const [y, h] = l.text, q = clamp((a - 1.3) / 0.6); if (q > 0) { const keep = FAM; FAM = POD_TEXT; g.save(); g.globalAlpha = q; if (s) caption(g, s, t, [rtlOf(s.text) ? 161 : 219, y, 700, h, 58], { text: ink, accent: main, bg1: lum(main) > 150 ? ink : paper }); else textIn(g, T("كلامك يظهر هنا وأنت تتكلم", "Your words appear here as you speak"), 540, y + h / 2, 700, 49, ink); g.restore(); FAM = keep; } }
+  line(S.tape1 || "sawalef.site", l.web[1], 420, 37, ink, 2.1, l.web[0] - 136, POD_TEXT);
+  line(T("يقدّمها", "Speaker by:"), l.who[0], 640, 50, ink, 2.1, 227, POD_TEXT);
+  line(S.tape2 || T("مقدّم البودكاست", "Your host name"), l.who[1], 640, 50, ink, 2.3, 227);
+  /* the button, on the same side as the words above it */
+  {
+    const label = S.cta || [T("استمع الآن", "LISTEN NOW"), T("ابدأ الاستماع", "START LISTENING"), T("استمع واستمتع", "LISTEN AND ENJOY"), T("تابع الحلقة اليوم", "TUNE IN TODAY"), T("شغّل الحلقة", "PRESS PLAY NOW")][n], k = ez((a - 1.7) / 0.45);
+    if (k > 0) { g.font = F(40 * own(label).k); const w = Math.max(470, Math.min(720, g.measureText(label).width + 140)), x = rtlOf(label) ? W - 230 - w : 230; box(x + (w * (1 - k)) / 2, l.btn - 46, Math.max(20, w * k), 92, 46, main); const q = clamp((a - 2.3) / 0.5); if (q > 0) { g.globalAlpha = q; textIn(g, label, x + w / 2, l.btn + 3, w - 60, 40, lum(main) > 150 ? ink : paper); g.globalAlpha = 1; } }
+  }
+  if (S.logoOn && S.logo) { const f = Math.min(200 / S.logo.width, 84 / S.logo.height), lw = S.logo.width * f, lh = S.logo.height * f, [x, y] = [[540, 1832], [150, 86], [842, 1795], [150, 86], [540, 1875]][n]; g.globalAlpha = ez((a - 0.6) / 0.8); g.drawImage(S.logo, x - lw / 2, y - lh / 2, lw, lh); g.globalAlpha = 1; }
+  g.restore();
+}
+
 /* ---------- UI ---------- */
 const css = document.createElement("style");
 css.textContent = `.tpltabs,.tplexp,.wrap>div:first-child>.tplstage,.wrap>div:last-child>.tplc{display:none}
@@ -814,8 +896,8 @@ const toast = (s, err) => { const e = $("#toast"); e.textContent = s; e.classNam
 const fmt = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function paint() { if (!S.on) return; HITS = []; TXT = []; draw(cg, S.t); { const e = editing && TXT.filter((h) => h.key === editing).pop(); if (e) { cg.save(); cg.setTransform(1, 0, 0, 1, 0, 0); cg.strokeStyle = "#38bdf8"; cg.lineWidth = 3; cg.setLineDash([10, 6]); cg.beginPath(); e.q.forEach(([x, y], i) => (i ? cg.lineTo(x, y) : cg.moveTo(x, y))); cg.closePath(); cg.stroke(); cg.restore(); } } $('[data-a="seek"]', stage).value = S.dur ? (S.t / S.dur) * 1000 : 0; $('[data-a="tm"]', stage).textContent = fmt(S.t) + " / " + fmt(S.dur || 0); }
-const tplNames = () => [T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup"), T("٩ · جريء وحيوي", "9 · Vibrant and bold"), T("١٠ · أزياء ريلز", "10 · Fashion reels")];
-const groups = () => [[T("سوشيال وأزياء", "Social and fashion"), [9, 8, 5, 1, 0]], [T("أعمال وتسويق", "Business and marketing"), [4, 6, 7]], [T("أخبار ورياضة", "News and sports"), [2, 3]]];
+const tplNames = () => [T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup"), T("٩ · جريء وحيوي", "9 · Vibrant and bold"), T("١٠ · أزياء ريلز", "10 · Fashion reels"), T("١١ · بودكاست", "11 · Podcast")];
+const groups = () => [[T("سوشيال وأزياء", "Social and fashion"), [10, 9, 8, 5, 1, 0]], [T("أعمال وتسويق", "Business and marketing"), [4, 6, 7]], [T("أخبار ورياضة", "News and sports"), [2, 3]]];
 const PANELS = () => [["pick", "🗂️", T("١ · القالب", "1 · Template")], ["media", "⬆️", T("٢ · المقطع", "2 · Your clip")], ["look", "🎨", T("٣ · التصميم", "3 · Design")], ["text", "💬", T("٤ · النص", "4 · Text")]];
 const nextB = (to, label) => `<button class="btn pri tplnext" data-panel="${to}">${label} ${T("←", "→")}</button>`;
 /* a small still of every template, drawn with the person's own picture once there is one */
@@ -843,15 +925,15 @@ function ui() {
   const tn = tplNames();
   cPick.innerHTML = `<h2>${T("اختر القالب", "Pick a template")}</h2>${groups().map(([g, ids]) => `<div class="tplcat">${g}</div><div class="tplgrid">${ids.map((i) => `<button class="tplcard ${S.tpl === i ? "on" : ""}" data-tp="${i}"><img data-th="${i}" alt=""><span>${tn[i]}</span></button>`).join("")}</div>`).join("")}${nextB("media", T("التالي: ارفع مقطعك", "Next: your clip"))}`;
   cMedia.innerHTML = `<h2>${T("ارفع مقطعك", "Upload your clip")}</h2><button class="tpldrop" data-a="clip"><b>${S.file ? esc(S.file.name) : T("اختر فيديو أو صوتاً", "Choose a video or audio file")}</b><span>${S.file ? T("اضغط لتغييره", "Tap to change it") : T("كلامك يتحوّل إلى نص ويملأ القالب", "Your words become the text in the template")}</span></button><div class="mu" style="margin-top:10px">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="mu" style="margin-top:6px">${T("👆 اضغط أي خانة في الفيديو لتغيير صورتها، واسحبها لتحريك الصورة داخلها، أو اضغط أي نص لتعديله وتكبيره.", "👆 Tap a box in the video to change its picture, drag it to move the picture inside, or tap any text to edit and resize it.")}</div>${Object.keys(S.slots).length || Object.keys(S.pan).length ? `<button class="btn" data-a="unslot" style="margin-top:8px">${T("رجّع الخانات الأصلية", "Reset the boxes")}</button>` : ""}<div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>${nextB("look", T("التالي: التصميم", "Next: design"))}`;
-  const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10][S.tpl], pal = S.pals[S.tpl];
-  const names = S.tpl === 9 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 8 ? [T("اللون الأساسي", "Main"), T("الفاتح", "Light"), T("الداكن", "Dark"), T("الوميض", "Flash")] : S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
+  const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11][S.tpl], pal = S.pals[S.tpl];
+  const names = S.tpl === 10 ? [T("الخلفية", "Background"), T("الأساسي", "Main"), T("التمييز", "Highlight"), T("البطاقات", "Cards"), T("النص", "Text")] : S.tpl === 9 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 8 ? [T("اللون الأساسي", "Main"), T("الفاتح", "Light"), T("الداكن", "Dark"), T("الوميض", "Flash")] : S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
   cLook.innerHTML = `<h2>${T("الألوان والعلامة", "Colours and brand")} · ${tn[S.tpl]}</h2>
   <div class="tplrow">${pals.map((p, i) => `<button class="tplpal ${p.join() === pal.join() ? "on" : ""}" data-p="${i}">${p.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px">${names.map((n, i) => `<label class="mu"><input type="color" data-c="${i}" value="${pal[i]}"> ${n}</label>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px"><label class="mu"><input type="checkbox" data-a="logoOn" ${S.logoOn ? "checked" : ""}> ${T("إظهار الشعار", "Show logo")}</label><label class="btn">${T("شعارك", "Your logo")}<input type="file" data-a="logo" accept="image/*" hidden></label></div>
-  ${S.tpl ? `<input type="text" data-a="tape1" dir="auto" placeholder="${S.tpl >= 7 ? T("اسم علامتك", "Your brand name") : S.tpl === 6 ? T("اسم علامتك (إذا أخفيت الشعار)", "Your brand name (when the logo is off)") : S.tpl === 4 ? T("اسم القسم: رؤية السوق", "Section name: Market insight") : S.tpl === 3 ? T("الوسم الصغير: رياضتك وفريقك", "Small label: Your team sport") : S.tpl === 2 ? T("عنوان الشريط: خبر عاجل", "Bar title: BREAKING NEWS") : S.tpl === 5 ? T("نص الزر (اختياري)", "Button text (optional)") : T("نص الشريط ١", "Tape 1 text")}" value="${esc(S.tape1)}"><input type="text" data-a="tape2" dir="auto" placeholder="${S.tpl === 9 ? T("سطر صغير تحت الصور", "Small line under the pictures") : S.tpl === 8 ? T("السطر السفلي: تابعنا للمزيد", "Footer: Follow for more") : S.tpl === 7 ? T("نص الزر: تابعنا", "Button text: Follow us") : S.tpl === 6 ? T("نص الزر: تابعنا للمزيد", "Button text: Follow for more") : S.tpl === 4 ? T("سطر البطاقة (اختياري)", "Card line (optional)") : S.tpl === 3 ? T("سطر إضافي (اختياري)", "Extra line (optional)") : S.tpl === 2 ? T("الشريط السفلي: تابعنا للمزيد", "Ticker: Follow for more") : S.tpl === 5 ? T("سطر يظهر قبل الكلام (اختياري)", "Line shown before speech (optional)") : T("نص الشريط ٢", "Tape 2 text")}" value="${esc(S.tape2)}">` : ""}${nextB("text", T("التالي: النص", "Next: text"))}`;
+  ${S.tpl ? `<input type="text" data-a="tape1" dir="auto" placeholder="${S.tpl === 10 ? T("عنوان موقعك: sawalef.site", "Your web address: sawalef.site") : S.tpl >= 7 ? T("اسم علامتك", "Your brand name") : S.tpl === 6 ? T("اسم علامتك (إذا أخفيت الشعار)", "Your brand name (when the logo is off)") : S.tpl === 4 ? T("اسم القسم: رؤية السوق", "Section name: Market insight") : S.tpl === 3 ? T("الوسم الصغير: رياضتك وفريقك", "Small label: Your team sport") : S.tpl === 2 ? T("عنوان الشريط: خبر عاجل", "Bar title: BREAKING NEWS") : S.tpl === 5 ? T("نص الزر (اختياري)", "Button text (optional)") : T("نص الشريط ١", "Tape 1 text")}" value="${esc(S.tape1)}"><input type="text" data-a="tape2" dir="auto" placeholder="${S.tpl === 10 ? T("اسم مقدّم البودكاست", "Host name") : S.tpl === 9 ? T("سطر صغير تحت الصور", "Small line under the pictures") : S.tpl === 8 ? T("السطر السفلي: تابعنا للمزيد", "Footer: Follow for more") : S.tpl === 7 ? T("نص الزر: تابعنا", "Button text: Follow us") : S.tpl === 6 ? T("نص الزر: تابعنا للمزيد", "Button text: Follow for more") : S.tpl === 4 ? T("سطر البطاقة (اختياري)", "Card line (optional)") : S.tpl === 3 ? T("سطر إضافي (اختياري)", "Extra line (optional)") : S.tpl === 2 ? T("الشريط السفلي: تابعنا للمزيد", "Ticker: Follow for more") : S.tpl === 5 ? T("سطر يظهر قبل الكلام (اختياري)", "Line shown before speech (optional)") : T("نص الشريط ٢", "Tape 2 text")}" value="${esc(S.tape2)}">` : ""}${nextB("text", T("التالي: النص", "Next: text"))}`;
   cText.innerHTML = `<h2>${T("النص من كلامك", "Text from your words")}</h2><div class="mu">${T("الذكاء يكتب ما تقوله، وتضيء الكلمات مع صوتك. عدّل أي سطر.", "AI writes what you say and the words light up with your voice. Edit any line.")}</div><div class="ctl"><button class="btn pri" data-a="ai" ${S.buf && !S.busy ? "" : "disabled"}>${S.busy ? T("جارٍ الاستماع…", "Listening…") : T("✨ اكتب كلامي", "✨ Write my words")}</button></div>
-  <input type="text" data-a="title" placeholder="${T("عنوان كبير (اختياري)", "Big headline (optional)")}" value="${esc(S.title)}"><input type="text" data-a="cta" placeholder="${S.tpl ? T("عنوان موقعك: sawalef.site", "Your web address: sawalef.site") : T("نص الزر: تابعنا للمزيد", "Button text: Follow for more")}" value="${esc(S.cta)}">
+  <input type="text" data-a="title" placeholder="${T("عنوان كبير (اختياري)", "Big headline (optional)")}" value="${esc(S.title)}"><input type="text" data-a="cta" placeholder="${S.tpl === 10 ? T("نص الزر: استمع الآن", "Button text: Listen now") : S.tpl ? T("عنوان موقعك: sawalef.site", "Your web address: sawalef.site") : T("نص الزر: تابعنا للمزيد", "Button text: Follow for more")}" value="${esc(S.cta)}">
   <div class="tplsegs">${S.segs.map((s, i) => `<div class="tplseg"><span class="mu">${fmt(s.start)}</span><input type="text" dir="auto" data-s="${i}" value="${esc(s.text)}"><input type="text" dir="auto" data-k="${i}" value="${esc(s.kw)}" title="${T("الكلمة المميزة", "Highlighted word")}"></div>`).join("")}</div>`;
   const on = (sel, ev, fn) => $$(sel).forEach((e) => (e[ev] = () => fn(e)));
   on("[data-panel]", "onclick", (e) => { S.panel = e.dataset.panel; ui(); paint(); });
@@ -860,10 +942,10 @@ function ui() {
   on('[data-a="add"]', "onchange", async (e) => { for (const f of [...e.files].slice(0, 4 - S.extra.length)) { try { S.extra.push(await loadMedia(f)); } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); } } ui(); seek(S.t); });
   on('[data-a="unslot"]', "onclick", () => { S.slots = {}; S.pan = {}; bar.hidden = true; ui(); seek(S.t); });
   on("[data-del]", "onclick", (e) => { S.extra.splice(+e.dataset.del, 1); ui(); seek(S.t); });
-  on("[data-tp]", "onclick", async (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; ui(); if (S.tpl === 9) await gonnerFonts(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.92 * (p.b - p.a)); });
+  on("[data-tp]", "onclick", async (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; ui(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10) await podFonts(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.92 * (p.b - p.a)); });
   on('[data-a="tape1"]', "oninput", (e) => { S.tape1 = e.value; paint(); });
   on('[data-a="tape2"]', "oninput", (e) => { S.tape2 = e.value; paint(); });
-  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
+  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
   on("[data-c]", "oninput", (e) => { S.pals[S.tpl][+e.dataset.c] = e.value; paint(); });
   on('[data-a="logoOn"]', "onchange", (e) => { S.logoOn = e.checked; paint(); });
   on('[data-a="logo"]', "onchange", async (e) => { try { S.logo = (await loadMedia(e.files[0])).el; S.logoOn = true; ui(); paint(); } catch { toast(T("تعذّر فتح الشعار", "Couldn't open the logo"), true); } });
@@ -876,7 +958,7 @@ function ui() {
 }
 async function setMode(v) {
   if (v === S.on) return; stop(); window.WADH?.stop(); S.on = v; document.body.classList.toggle("tplmode", v); ui(); header();
-  if (v) { header(); await fonts(); gonnerFonts().then(() => { thumbSig = ""; ui(); paint(); }); thumbSig = ""; ui(); seek(S.buf ? Math.max(S.t, Math.min(4.3, S.dur)) : 4.3); }
+  if (v) { header(); await fonts(); Promise.all([gonnerFonts(), podFonts()]).then(() => { thumbSig = ""; ui(); paint(); }); thumbSig = ""; ui(); seek(S.buf ? Math.max(S.t, Math.min(4.3, S.dur)) : 4.3); }
 }
 let fontsP = null;
 function fonts() { return (fontsP ||= Promise.all(["arabic", "latin"].map((sub) => new FontFace("SwLalezar", `url(https://cdn.jsdelivr.net/npm/@fontsource/lalezar@5/files/lalezar-${sub}-400-normal.woff2)`, { unicodeRange: sub === "arabic" ? "U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF" : "U+0000-05FF,U+2000-206F" }).load().then((f) => document.fonts.add(f)))).catch(() => {})); }
@@ -930,7 +1012,7 @@ $("#rcancel").addEventListener("click", () => (cancel = true));
 async function exportMp4() {
   if (!S.buf || S.busy) return; stop(); S.busy = true; cancel = false; ui(); modal(true, T("تحميل المحرك…", "Loading the encoder…"));
   try {
-    await fonts(); if (S.tpl === 9) await gonnerFonts();
+    await fonts(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10) await podFonts();
     const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, canEncodeVideo, canEncodeAudio } = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm");
     let vc = null; for (const c of ["avc", "vp9", "av1"]) if (await canEncodeVideo(c, { width: W, height: H })) { vc = c; break; } if (!vc) throw new Error(T("المتصفح لا يدعم ترميز الفيديو", "This browser can't encode video"));
     let ac = null; for (const c of ["aac", "opus"]) if (await canEncodeAudio(c)) { ac = c; break; } if (!ac) throw new Error(T("المتصفح لا يدعم ترميز الصوت", "This browser can't encode audio"));
@@ -945,7 +1027,7 @@ async function exportMp4() {
   } catch (e) { toast(T("تعذّر التصدير: ", "Export failed: ") + (e?.message || e), true); }
   S.busy = false; modal(false); ui(); seek(S.t);
 }
-S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); S.pals[9] = PAL10[0].slice(); ui();
+S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); S.pals[9] = PAL10[0].slice(); S.pals[10] = PAL11[0].slice(); ui();
 if (parent !== window) parent.postMessage({ type: "tpl-ready" }, "*");
 window.SWTPL = { S, draw, seek, setMode, pages, hits: () => HITS, texts: () => TXT };
 })();
