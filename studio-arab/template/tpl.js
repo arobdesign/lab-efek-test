@@ -13,7 +13,7 @@ const typed = (a, [st, d, off], i, n) => ez((a - st - (off * i) / Math.max(1, n)
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 10; };
 const clamp = (v) => Math.max(0, Math.min(1, v)), out = (v) => 1 - Math.pow(1 - clamp(v), 3), back = (v) => { v = clamp(v) - 1; return 1 + 2.7 * v * v * v + 1.7 * v * v; };
 const PALETTES = [["#cdf51e", "#18182a", "#07103a", "#e3ffd9"], ["#ec4899", "#1d1038", "#3b0a5c", "#ffffff"], ["#ffc93c", "#14110a", "#3a2405", "#fff6dc"], ["#38e8ff", "#07161c", "#062f4a", "#eafcff"], ["#ff5a36", "#f6efe2", "#eadfc8", "#23180f"]];
-const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], segs: [], tpl: 0, pals: [PALETTES[0].slice(), null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
+const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], segs: [], tpl: 0, pals: [PALETTES[0].slice(), null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
 /* the five layouts, in 1080x1920 units. media: [x,y,w,h] */
 const L = [
   { logo: [390, 120], media: [[170, 350, 740, 900]], text: [70, 1290, 940, 370, 150], pill: [146, 1700, 788, 134], bursts: [[1070, 290, 150], [40, 1140, 82]], boxes: [[95, 400, 126], [892, 1150, 126]] },
@@ -40,7 +40,7 @@ function drawMedia(g, m, x, y, w, h, z, push) {
 /* every upload runs through all the pages of its template, in order (1..5, or A..D). Longer clips go round again.
    Page changes move to the start of the nearest sentence, so a sentence is not cut in half. */
 function pages() {
-  const d = S.dur || 30, k = S.tpl === 1 ? 4 : L.length, n = Math.max(k, Math.round(d / 6 / k) * k), len = d / n, cut = [0];
+  const d = S.dur || 30, k = S.tpl === 1 ? 4 : S.tpl === 4 ? 6 : L.length, n = Math.max(k, Math.round(d / 6 / k) * k), len = d / n, cut = [0];
   for (let i = 1; i < n; i++) { const want = i * len; let at = want, best = len * 0.3; for (const s of S.segs) if (Math.abs(s.start - want) < best) { best = Math.abs(s.start - want); at = s.start; } cut.push(at); }
   cut.push(d); return cut.slice(1).map((b, i) => ({ a: cut[i], b }));
 }
@@ -88,6 +88,7 @@ function draw(g, t) {
   if (S.tpl === 1) return drawStreet(g, t);
   if (S.tpl === 2) return joined(g, t, drawNews);
   if (S.tpl === 3) return joined(g, t, drawTennis);
+  if (S.tpl === 4) return joined(g, t, drawInsight);
   const col = { accent: S.pals[0][0], bg1: S.pals[0][1], bg2: S.pals[0][2], text: S.pals[0][3] };
   const P = pages(); let pi = P.findIndex((p) => t >= p.a && t < p.b); if (pi < 0) pi = P.length - 1;
   const p = P[pi], a = (t - p.a) * pace(p), l = L[pi % L.length];
@@ -257,6 +258,58 @@ function drawTennis(g, t, pi, a, s) {
   if (S.logoOn && S.logo) { const k = Math.min(200 / S.logo.width, 100 / S.logo.height), lw = S.logo.width * k, lh = S.logo.height * k, lx = n === 4 ? 70 : 80, ly = n === 4 ? 1720 : n === 1 ? 120 : n === 2 ? 190 : n === 3 ? 180 : 215; g.globalAlpha = ez((a - 0.3) / 0.8); g.drawImage(S.logo, lx, ly - lh / 2, lw, lh); g.globalAlpha = 1; }
   g.restore();
 }
+/* ---------- template 5: market insight, six pages (positions and timing from the original After Effects project; its pictures, figures and texts were not used) ---------- */
+/* [main, ink, background, card] */
+const PAL5 = [["#2f6bff", "#0d1b2a", "#dce9fb", "#ffffff"], ["#0f9d76", "#0b241c", "#e2f4ec", "#ffffff"], ["#e4572e", "#2a1710", "#fbeadf", "#ffffff"], ["#7c3aed", "#1a1030", "#ece5fb", "#ffffff"], ["#d9a300", "#f7f7f7", "#111318", "#23262e"]];
+/* head = sentence box; win = photo windows [x,y,w,h,appear] */
+const MI = [
+  { head: [60, 330, 960, 440, 100], win: [[90, 830, 900, 620, 0.85]] },
+  { head: [60, 250, 960, 280, 96], win: [[70, 780, 455, 440, 0.4], [555, 780, 455, 440, 0.55]] },
+  { head: [60, 290, 960, 470, 104], win: [[90, 990, 900, 540, 0.4]] },
+  { head: [60, 260, 960, 380, 100], win: [[70, 680, 455, 700, 0.4], [555, 760, 455, 700, 0.55]] },
+  { head: [60, 280, 960, 430, 96], win: [[90, 760, 900, 500, 0.4]] },
+  { head: [60, 290, 960, 440, 100], win: [[90, 800, 900, 640, 0.6]] },
+];
+const clean = (w) => (w || "").replace(/[.,!?؟،؛:«»"()]/g, "");
+function plate(g, x, y, w, h, r, col, k = 1) { if (k <= 0) return; g.save(); g.translate(x + w / 2, y + h / 2); g.scale(k, k); g.shadowColor = "rgba(10,20,40,.16)"; g.shadowBlur = 30; g.shadowOffsetY = 14; g.fillStyle = col; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, r); g.fill(); g.restore(); }
+/* a line globe whose strokes draw themselves */
+function globe(g, x, y, r, col, q, rot) { if (q <= 0) return; g.save(); g.translate(x, y); g.strokeStyle = col; g.lineWidth = 5; const end = Math.PI * 2 * q; g.beginPath(); g.arc(0, 0, r, 0, end); g.stroke(); for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(0, 0, Math.max(1, r * Math.abs(Math.cos(rot + (i * Math.PI) / 3))), r, 0, 0, end); g.stroke(); } for (const v of [-0.5, 0, 0.5]) { const hw = Math.sqrt(1 - v * v) * r; g.beginPath(); g.moveTo(-hw, v * r); g.lineTo(-hw + 2 * hw * q, v * r); g.stroke(); } g.restore(); }
+function drawInsight(g, t, pi, a, s) {
+  const [main, ink, back3, paper] = S.pals[4];
+  const n = pi % 6, l = MI[n], src = sources(), onMain = lum(main) > 150 ? "#111318" : "#ffffff";
+  /* key words of the sentences from this page on, for the tabs and answer cards */
+  const words = []; for (let i = 0; i < S.segs.length && words.length < 3; i++) { const w = clean(S.segs[(Math.max(0, S.segs.indexOf(s)) + i) % S.segs.length].kw); if (w && !words.includes(w)) words.push(w); }
+  [T("الفكرة", "Idea"), T("الجديد", "New"), T("الخلاصة", "Takeaway")].forEach((w) => { if (words.length < 3 && !words.includes(w)) words.push(w); });
+  const key = S.title || clean(s && s.kw) || words[0];
+  g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
+  g.fillStyle = back3; g.fillRect(0, 0, W, H);
+  { g.fillStyle = hexA(ink, 0.07); const off = (t * 14) % 60; for (let y = -60 + off; y < H; y += 60) for (let x = 30; x < W; x += 60) g.fillRect(x, y, 5, 5); }
+  if (n === 1) globe(g, 900, 640, 150, hexA(main, 0.55), ez((a - 0.5) / 1.2), t * 0.6);
+  if (n === 3) globe(g, 110, 560, 170, hexA(main, 0.45), ez((a - 0.9) / 1.0), t * 0.6);
+  if (n === 5) globe(g, 540, 1920 - 200 * ez((a - 0.38) / 1.2), 420, hexA(main, 0.4), 1, t * 0.8);
+  /* header: brand pill and address */
+  { const k = ez((a - 0.27) / 0.9), label = S.tape1 || T("رؤية السوق", "Market insight"); g.globalAlpha = k; g.font = F(42); const tw = Math.min(430, g.measureText(label).width); plate(g, W - 130 - tw, 112, tw + 70, 84, 42, paper); textIn(g, label, W - 95 - tw / 2, 158, tw + 10, 42, ink); g.globalAlpha = 1;
+    if (S.logoOn && S.logo) { const f = Math.min(190 / S.logo.width, 66 / S.logo.height), lw = S.logo.width * f, lh = S.logo.height * f; g.globalAlpha = k; plate(g, 60, 112, lw + 50, 84, 22, "#111318"); g.drawImage(S.logo, 85, 154 - lh / 2, lw, lh); g.globalAlpha = 1; } }
+  /* what is being said is the headline, inside a selection box with a caret */
+  { const [hx, hy, hw, hh, max] = l.head, q = ez((a - 0.35) / 0.9); if (q > 0) { g.fillStyle = hexA(main, 0.09); g.fillRect(hx + hw * (1 - q), hy, hw * q, hh); g.strokeStyle = main; g.lineWidth = 4; g.strokeRect(hx + hw * (1 - q), hy, hw * q, hh); g.fillStyle = main; for (const [cx, cy] of [[hx + hw * (1 - q), hy], [hx + hw, hy], [hx + hw * (1 - q), hy + hh], [hx + hw, hy + hh]]) g.fillRect(cx - 11, cy - 11, 22, 22); if (Math.floor(t * 2.5) % 2 === 0) g.fillRect(hx + hw * (1 - q) - 3, hy + 30, 7, hh - 60); }
+    rise(g, a, 0.35, 540, hy + hh / 2, hh / 2 + 10, () => { if (s) caption(g, s, t, [hx + 30, hy + 10, hw - 60, hh - 20, max], { text: ink, accent: main, bg1: onMain }); else textIn(g, S.title || T("عنوانك يظهر هنا", "Your headline appears here"), 540, hy + hh / 2, hw - 80, max, ink); }); }
+  /* photo windows */
+  l.win.forEach(([x, y, w, h, at], i) => { const q = ez((a - at) / 0.9); if (q <= 0) return; plate(g, x - 14, y - 14 + (1 - q) * 90, w + 28, h + 28, 52, paper); g.save(); g.beginPath(); g.roundRect(x, y + (1 - q) * 90, w, h, 40); g.clip(); g.fillStyle = ink; g.fillRect(x, y, w, h + 90); if (src.length) { const two = l.win.length > 1; drawMedia(g, src[(pi + i) % src.length], x, y + (1 - q) * 90, w, h, ZOOM[src.length > 1 ? 0 : two ? i : pi % 2], 1 + 0.1 * ez(a / 7)); } g.restore(); });
+  const pop = (at) => back((a - at) / 0.9);
+  if (n === 0) { const k = pop(1.5); plate(g, 90, 1500, 900, 200, 100, paper, k); if (k > 0) { plate(g, 660, 1530, 300, 140, 70, main, k); textIn(g, key, 810, 1606, 260, 62, onMain); textIn(g, S.tape2 || T("الكلمة اللي تهمك", "The word that matters"), 375, 1606, 500, 50, ink); } }
+  if (n === 1) { const k = pop(1.0); plate(g, 90, 590, 900, 120, 60, paper, k); if (k > 0) { g.strokeStyle = main; g.lineWidth = 9; g.beginPath(); g.arc(912, 644, 24, 0, 7 * ez((a - 1.2) / 0.6)); g.moveTo(895, 661); g.lineTo(874, 682); g.stroke(); const typed = [...key].slice(0, Math.max(0, Math.floor((a - 1.3) * 12))).join(""); if (typed) textIn(g, typed, 510, 655, 680, 54, ink); }
+    const k2 = pop(1.6); plate(g, 70, 1330, 940, 300, 56, ink, k2); if (k2 > 0) { textIn(g, T("وش الجديد؟", "What's next?"), 540, 1420, 800, 70, paper); plate(g, 320, 1500, 440, 90, 45, main, k2); textIn(g, words[1], 540, 1550, 390, 50, onMain); } }
+  if (n === 2) { words.forEach((w, i) => { const k = pop(1.0 + i * 0.09), x = 720 - i * 320; plate(g, x, 830, 290, 100, 50, i === 0 ? main : paper, k); if (k > 0) textIn(g, w, x + 145, 884, 250, 48, i === 0 ? onMain : ink); });
+    const k = pop(1.3); plate(g, 90, 1590, 900, 190, 56, paper, k); if (k > 0) { textIn(g, key, 750, 1690, 400, 80, main); textIn(g, S.tape2 || T("يستاهل انتباهك", "Worth your attention"), 320, 1690, 420, 48, ink); } }
+  if (n === 3) { for (let i = 0; i < 6; i++) { const q = back((a - 0.85 - i * 0.07) / 0.8), h = [70, 130, 100, 170, 140, 210][i] * q; if (h > 0) { g.fillStyle = i === 5 ? main : hexA(main, 0.45); g.beginPath(); g.roundRect(80 + i * 92, 1770 - h, 66, h, 20); g.fill(); } }
+    const k = pop(1.35); plate(g, 660, 1610, 360, 130, 65, ink, k); if (k > 0) textIn(g, key, 840, 1682, 310, 58, paper); }
+  if (n === 4) { const k = pop(1.0); plate(g, 90, 1320, 900, 110, 55, paper, k); if (k > 0) textIn(g, T("وش يهمك أكثر؟", "What matters more?"), 540, 1382, 800, 52, ink);
+    for (let i = 0; i < 2; i++) { const k2 = pop(1.15 + i * 0.3), x = i ? 90 : 555, on = !i && a > 2.6; plate(g, x, 1470, 435, 270, 48, on || i === 0 ? paper : paper, k2); if (k2 > 0) { textIn(g, words[i], x + 217, 1570, 380, 70, ink); g.strokeStyle = main; g.lineWidth = 7; g.beginPath(); g.arc(x + 217, 1668, 34, 0, 7); g.stroke(); if (i === 0 && a > 2.6) { g.fillStyle = main; g.beginPath(); g.arc(x + 217, 1668, 20 * back((a - 2.6) / 0.6), 0, 7); g.fill(); } } } }
+  if (n === 5) { const k = pop(1.25); plate(g, 90, 1490, 900, 170, 56, ink, k); if (k > 0) textIn(g, S.tape2 || T("كل تغيير فيه فرصة", "Every change is a chance"), 540, 1578, 820, 58, paper);
+    const k2 = pop(1.6); plate(g, 320, 1700, 440, 100, 50, main, k2); if (k2 > 0) textIn(g, S.cta || "sawalef.site", 540, 1755, 390, 50, onMain); }
+  else if (n !== 0 || !S.tape2) { g.globalAlpha = ez((a - 0.6) / 0.9); textIn(g, S.cta || "sawalef.site", 540, 1850, 600, 40, hexA(ink, 0.75)); g.globalAlpha = 1; }
+  g.restore();
+}
 /* ---------- UI ---------- */
 const css = document.createElement("style");
 css.textContent = `.tpltabs{display:flex;gap:8px;margin-bottom:12px}.tpltabs .btn{flex:1}.tplmode .wrap>div:last-child>.card:not(:first-of-type):not(.tplc),.tplmode .wrap>div:first-child>:not(.tplstage),.tplmode #exp{display:none!important}
@@ -281,13 +334,13 @@ function ui() {
   tabs.innerHTML = `<button class="btn ${S.on ? "" : "pri"}" data-m="0">🧊 ${T("ثلاثي الأبعاد تلقائي", "Automatic 3D")}</button><button class="btn ${S.on ? "pri" : ""}" data-m="1">🗂️ ${T("قالب", "Template")}</button>`;
   $$("[data-m]").forEach((b) => (b.onclick = () => setMode(b.dataset.m === "1")));
   cMedia.innerHTML = `<h2>${T("٢. فيديوهات وصور الشبكة", "2. Videos and photos for the grid")}</h2><div class="mu">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>`;
-  const pals = [PALETTES, PAL2, PAL3, PAL4][S.tpl], pal = S.pals[S.tpl];
-  const names = S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
-  cLook.innerHTML = `<h2>${T("٣. القالب والألوان", "3. Template and colours")}</h2><div class="tplrow">${[T("١ · شبكة نيون", "1 · Neon grid"), T("٢ · كولاج الشارع", "2 · Street collage"), T("٣ · خبر عاجل", "3 · Breaking news"), T("٤ · رياضة التنس", "4 · Tennis sport")].map((n, i) => `<button class="btn ${S.tpl === i ? "pri" : ""}" data-tp="${i}">${n}</button>`).join("")}</div>
+  const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5][S.tpl], pal = S.pals[S.tpl];
+  const names = S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
+  cLook.innerHTML = `<h2>${T("٣. القالب والألوان", "3. Template and colours")}</h2><div class="tplrow">${[T("١ · شبكة نيون", "1 · Neon grid"), T("٢ · كولاج الشارع", "2 · Street collage"), T("٣ · خبر عاجل", "3 · Breaking news"), T("٤ · رياضة التنس", "4 · Tennis sport"), T("٥ · رؤية السوق", "5 · Market insight")].map((n, i) => `<button class="btn ${S.tpl === i ? "pri" : ""}" data-tp="${i}">${n}</button>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px">${pals.map((p, i) => `<button class="tplpal ${p.join() === pal.join() ? "on" : ""}" data-p="${i}">${p.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px">${names.map((n, i) => `<label class="mu"><input type="color" data-c="${i}" value="${pal[i]}"> ${n}</label>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px"><label class="mu"><input type="checkbox" data-a="logoOn" ${S.logoOn ? "checked" : ""}> ${T("إظهار الشعار", "Show logo")}</label><label class="btn">${T("شعارك", "Your logo")}<input type="file" data-a="logo" accept="image/*" hidden></label></div>
-  ${S.tpl ? `<input type="text" data-a="tape1" dir="auto" placeholder="${S.tpl === 3 ? T("الوسم الصغير: رياضتك وفريقك", "Small label: Your team sport") : S.tpl === 2 ? T("عنوان الشريط: خبر عاجل", "Bar title: BREAKING NEWS") : T("نص الشريط ١", "Tape 1 text")}" value="${esc(S.tape1)}"><input type="text" data-a="tape2" dir="auto" placeholder="${S.tpl === 3 ? T("سطر إضافي (اختياري)", "Extra line (optional)") : S.tpl === 2 ? T("الشريط السفلي: تابعنا للمزيد", "Ticker: Follow for more") : T("نص الشريط ٢", "Tape 2 text")}" value="${esc(S.tape2)}">` : ""}`;
+  ${S.tpl ? `<input type="text" data-a="tape1" dir="auto" placeholder="${S.tpl === 4 ? T("اسم القسم: رؤية السوق", "Section name: Market insight") : S.tpl === 3 ? T("الوسم الصغير: رياضتك وفريقك", "Small label: Your team sport") : S.tpl === 2 ? T("عنوان الشريط: خبر عاجل", "Bar title: BREAKING NEWS") : T("نص الشريط ١", "Tape 1 text")}" value="${esc(S.tape1)}"><input type="text" data-a="tape2" dir="auto" placeholder="${S.tpl === 4 ? T("سطر البطاقة (اختياري)", "Card line (optional)") : S.tpl === 3 ? T("سطر إضافي (اختياري)", "Extra line (optional)") : S.tpl === 2 ? T("الشريط السفلي: تابعنا للمزيد", "Ticker: Follow for more") : T("نص الشريط ٢", "Tape 2 text")}" value="${esc(S.tape2)}">` : ""}`;
   cText.innerHTML = `<h2>${T("٤. النص من كلامك", "4. Text from your words")}</h2><div class="mu">${T("الذكاء يكتب ما تقوله، وتضيء الكلمات مع صوتك. عدّل أي سطر.", "AI writes what you say and the words light up with your voice. Edit any line.")}</div><div class="ctl"><button class="btn pri" data-a="ai" ${S.buf && !S.busy ? "" : "disabled"}>${S.busy ? T("جارٍ الاستماع…", "Listening…") : T("✨ اكتب كلامي", "✨ Write my words")}</button></div>
   <input type="text" data-a="title" placeholder="${T("عنوان كبير (اختياري)", "Big headline (optional)")}" value="${esc(S.title)}"><input type="text" data-a="cta" placeholder="${S.tpl ? T("عنوان موقعك: sawalef.site", "Your web address: sawalef.site") : T("نص الزر: تابعنا للمزيد", "Button text: Follow for more")}" value="${esc(S.cta)}">
   <div class="tplsegs">${S.segs.map((s, i) => `<div class="tplseg"><span class="mu">${fmt(s.start)}</span><input type="text" dir="auto" data-s="${i}" value="${esc(s.text)}"><input type="text" dir="auto" data-k="${i}" value="${esc(s.kw)}" title="${T("الكلمة المميزة", "Highlighted word")}"></div>`).join("")}</div>`;
@@ -298,7 +351,7 @@ function ui() {
   on("[data-tp]", "onclick", (e) => { S.tpl = +e.dataset.tp; ui(); seek(S.t < 3.2 ? Math.min(3.2, S.dur || 3.2) : S.t); });
   on('[data-a="tape1"]', "oninput", (e) => { S.tape1 = e.value; paint(); });
   on('[data-a="tape2"]', "oninput", (e) => { S.tape2 = e.value; paint(); });
-  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
+  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
   on("[data-c]", "oninput", (e) => { S.pals[S.tpl][+e.dataset.c] = e.value; paint(); });
   on('[data-a="logoOn"]', "onchange", (e) => { S.logoOn = e.checked; paint(); });
   on('[data-a="logo"]', "onchange", async (e) => { try { S.logo = (await loadMedia(e.files[0])).el; S.logoOn = true; ui(); paint(); } catch { toast(T("تعذّر فتح الشعار", "Couldn't open the logo"), true); } });
@@ -380,6 +433,6 @@ async function exportMp4() {
   } catch (e) { toast(T("تعذّر التصدير: ", "Export failed: ") + (e?.message || e), true); }
   S.busy = false; modal(false); ui(); seek(S.t);
 }
-S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); ui();
+S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); ui();
 window.SWTPL = { S, draw, seek, setMode, pages };
 })();
