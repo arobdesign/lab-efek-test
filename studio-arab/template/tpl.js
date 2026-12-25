@@ -105,7 +105,7 @@ function draw(g, t) {
   if (S.tpl === 1) return drawStreet(g, t);
   if (S.tpl === 5) return joined(g, t, drawFashion);
   if (S.tpl === 6) return joined(g, t, drawFintech);
-  if (S.tpl === 7) return joined(g, t, drawStartup);
+  if (S.tpl === 7) return startupPages(g, t);
   if (S.tpl === 2) return joined(g, t, drawNews);
   if (S.tpl === 3) return joined(g, t, drawTennis);
   if (S.tpl === 4) return joined(g, t, drawInsight);
@@ -444,53 +444,77 @@ const PAL8 = [["#3f42a8", "#eaa6f0", "#dbe468", "#eaa6f0"], ["#0f6b55", "#ffd166
 const HOLE = "#100f12";
 /* a closed shape from points; [cx,cy,x,y] entries are curves */
 function shape(g, pts) { g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) { const p = pts[i]; p.length === 4 ? g.quadraticCurveTo(p[0], p[1], p[2], p[3]) : g.lineTo(p[0], p[1]); } g.closePath(); }
+/* timing below is the original project's, in seconds: each page builds from the plain background */
+const kf = (a, k) => { if (a <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (a < k[i][0]) { const [t0, v0] = k[i - 1], [t1, v1] = k[i]; return v0 + (v1 - v0) * ez((a - t0) / (t1 - t0)); } return k[k.length - 1][1]; };
+/* typed-on text: uncovered from the reading side, right to left */
+function typedIn(g, a, t0, t1, x, y, w, h, fn) { const q = clamp((a - t0) / (t1 - t0)); if (q <= 0) return; g.save(); if (q < 1) { g.beginPath(); g.rect(x + w * (1 - q), y - h / 2, w * q + 60, h * 2); g.clip(); } fn(); g.restore(); }
+function startupPages(g, t) {
+  const P = pages(); let pi = P.findIndex((p) => t >= p.a && t < p.b); if (pi < 0) pi = P.length - 1;
+  const speed = (p) => Math.max(1, 4.2 / Math.max(0.5, p.b - p.a)), local = t - P[pi].a;
+  drawStartup(g, t, pi, local * speed(P[pi]), segAt(t));
+  if (!pi || local >= 0.25) return;
+  /* the finished page fades off while the next one starts to build */
+  const cw = g.canvas.width, ch = g.canvas.height; prevCv ||= document.createElement("canvas"); if (prevCv.width !== cw || prevCv.height !== ch) { prevCv.width = cw; prevCv.height = ch; }
+  const q = pi - 1, end = P[pi].a - 1 / 30; drawStartup(prevCv.getContext("2d"), t, q, (end - P[q].a) * speed(P[q]), segAt(end));
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1 - local / 0.25; g.drawImage(prevCv, 0, 0); g.restore();
+}
 function drawStartup(g, t, pi, a, s) {
   const [bg, head, btn, wave] = S.pals[7], n = pi % 5, src = sources(), m = src[pi % src.length], z = ZOOM[src.length > 1 ? 0 : pi % 2];
-  const onBtn = lum(btn) > 140 ? "#16161c" : "#ffffff", sway = Math.sin(t * 1.6) * 18, fade = (at) => ez((a - at) / 0.8), pop = (at) => back((a - at) / 0.8);
+  const onBtn = lum(btn) > 140 ? "#16161c" : "#ffffff", wig = (i) => 8 * Math.sin(t * 6.3 + i);
   const words = []; const from = Math.max(0, S.segs.indexOf(s)); for (let i = 0; i < S.segs.length && words.length < 2; i++) { const w = clean(S.segs[(from + i) % S.segs.length].kw); if (w && !words.includes(w)) words.push(w); }
   [T("الفكرة", "Idea"), T("الخطوة", "Step")].forEach((w) => { if (words.length < 2 && !words.includes(w)) words.push(w); });
   const label = S.tape2 || T("تابعنا", "Follow us"), line = S.title || T("كل مشروع يبدأ بخطوة", "Every project starts with one step"), brand = S.tape1 || S.cta || "sawalef.site";
   g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  { g.fillStyle = hexA("#000000", 0.07); g.beginPath(); g.ellipse(930 + sway * 3, 300, 330, 190, 0.5, 0, 7); g.ellipse(80 - sway * 3, 1450, 360, 210, -0.4, 0, 7); g.fill(); }
+  /* two soft strokes that draw themselves in the background */
+  { const q = kf(a, [[0, 0], [1.43, 1]]); if (q > 0) { g.strokeStyle = hexA("#000000", 0.07); g.lineWidth = 190; g.lineCap = "round"; g.beginPath(); g.moveTo(1180, 120); g.bezierCurveTo(1180 - 560 * q, 60, 900 - 500 * q, 620 * q + 120, 1000 - 420 * q, 120 + 330 * q); g.stroke(); g.beginPath(); g.moveTo(-100, 1560); g.bezierCurveTo(100 * q, 1560 - 300 * q, 420 * q, 1600, 560 * q - 100, 1560 - 140 * q); g.stroke(); } }
   const fill = (col, pts) => { g.fillStyle = col; g.beginPath(); shape(g, pts); g.fill(); };
-  /* the picture sits in this page's wavy window, which opens up */
-  const photo = (box, path, at) => { const [x, y, w, h] = box, q = ez((a - at) / 1.0); if (q <= 0) return; g.save(); g.beginPath(); path(); g.clip(); g.fillStyle = HOLE; g.fillRect(x, y, w, h); g.translate(0, (1 - q) * h * 0.25); g.globalAlpha = q; slot(g, n, m, x, y, w, h, z, 1.12 - 0.12 * ez(a / 6)); g.restore(); };
-  const headline = (x, y, w, h, size, ink) => rise(g, a, 0.45, 540, y + h / 2, h / 2 + 20, () => { if (s) caption(g, s, t, [x, y, w, h, size], { text: ink, accent: btn, bg1: onBtn }); else textIn(g, S.title || T("عنوانك يظهر هنا", "Your headline appears here"), x + w / 2, y + h / 2, w, size, ink); });
-  const button = (x, y, w, h, at) => { const k = pop(at); if (k <= 0) return; g.save(); g.translate(x + w / 2, y + h / 2); g.scale(k, k); g.fillStyle = btn; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, 24); g.fill(); textIn(g, label, 0, 4, w - 40, 46, onBtn); g.restore(); };
-  const rule = (x, y, w, col, at) => { g.fillStyle = col; g.fillRect(x + w * (1 - fade(at)), y, w * fade(at), 6); };
-  const small = (str, x, y, w, size, col, at) => { g.globalAlpha = fade(at); textIn(g, str, x, y, w, size, col); g.globalAlpha = 1; };
+  /* the picture settles from 145% to 100%, then keeps creeping in */
+  const zoom = (t0) => kf(a - t0, [[0, 1.45], [1.23, 1]]) + 0.17 * clamp((a - t0 - 1.23) / 13.75);
+  const photo = (box, path, t0) => { const [x, y, w, h] = box; g.save(); g.beginPath(); path(); g.clip(); g.fillStyle = HOLE; g.fillRect(x, y, w, h); slot(g, n, m, x, y, w, h, z, zoom(t0)); g.restore(); };
+  const headline = (x, y, w, h, size, ink, t0, t1) => typedIn(g, a, t0, t1, x, y, w, h, () => { if (s) caption(g, s, t, [x, y, w, h, size], { text: ink, accent: btn, bg1: onBtn }); else textIn(g, S.title || T("عنوانك يظهر هنا", "Your headline appears here"), x + w / 2, y + h / 2, w, size, ink); });
+  const small = (str, x, y, w, size, col, t0) => typedIn(g, a, t0, t0 + 1.4, x - w / 2, y - size / 2, w, size, () => textIn(g, str, x, y, w, size, col));
+  /* the line draws, the button box stretches open and then pulses */
+  const rule = (x, y, w, col, st) => { const q = kf(a - st, [[0.73, 0], [1.7, 1]]); if (q > 0) { g.fillStyle = col; g.fillRect(x + w * (1 - q), y, w * q, 6); } };
+  const button = (cx, cy, w, h, st, str = label, size = 46) => { const q = kf(a - st, [[1.23, 0], [2.2, 1]]); if (q <= 0) return; const u = a - st - 2.2, pulse = u > 0 ? 1 + 0.12 * (0.5 - 0.5 * Math.cos((Math.PI * u) / 0.67)) : 1; g.save(); g.translate(cx, cy); g.scale(pulse, pulse); g.fillStyle = btn; g.beginPath(); g.roundRect((-w * q) / 2, -h / 2, w * q, h, Math.min(24, (w * q) / 2)); g.fill(); if (q > 0.55) textIn(g, str, 0, 4, w - 40, size, onBtn); g.restore(); };
+  /* the splash in the corner swells out of the edge and wobbles */
+  const splash = (st, fn) => { const q = kf(a - st, [[0, 0], [0.97, 1]]); if (q <= 0) return; g.save(); g.translate(1080, 1920); g.scale(q, q); g.translate(-1080 + wig(1) * q, -1920 + wig(3) * q); fn(); g.restore(); };
   if (n === 0) {
-    small(brand, 850, 185, 300, 36, "#ffffff", 0.2); headline(80, 260, 920, 420, 112, head); small(line, 540, 745, 900, 44, "#ffffff", 1.2); rule(470, 868, 520, "#ffffff", 1.4); button(90, 825, 340, 90, 1.6);
-    const d = (1 - fade(0.1)) * 700;
-    photo([0, 990, 1080, 930], () => shape(g, [[0, 1070 + d], [90, 1120 + d, 160, 1005 + d], [130, 1180 + d, 300, 1145 + d], [520, 1110 + d, 690, 1060 + d], [880, 990 + d, 1080, 1030 + d], [1080, 1920], [0, 1920]]), 0.2);
-    fill(wave, [[560, 1920 + d], [760, 1900 + d, 790, 1760 + d], [800, 1640 + d, 850, 1720 + d], [890, 1800 + d, 930, 1650 + d], [970, 1480 + d, 1080, 1500 + d], [1080, 1920 + d]]);
-    g.fillStyle = wave; g.beginPath(); g.ellipse(985, 1470 + d + sway, 30, 44, 0.5, 0, 7); g.fill(); }
+    small(brand, 850, 185, 300, 36, "#ffffff", 0.97); headline(80, 260, 920, 420, 112, head, 0.15, 1.15); small(line, 540, 745, 900, 44, "#ffffff", 0.05); rule(470, 868, 520, "#ffffff", 0.97); button(260, 870, 340, 90, 0.97);
+    const d = kf(a, [[0.2, 900], [1.07, 0]]), turn = kf(a, [[0, -17], [1.07, 3], [2, 0]]);
+    if (a > 0.2) { g.save(); g.translate(540, 1450 + d); g.rotate((turn * Math.PI) / 180); g.translate(-540, -1450);
+      photo([-120, 960, 1320, 1200], () => shape(g, [[-160, 1070], [90, 1120, 160, 1005], [130, 1180, 300, 1145], [520, 1110, 690, 1060], [880, 990, 1240, 1030], [1240, 2200], [-160, 2200]]), 0.2); g.restore(); }
+    splash(1.03, () => { fill(wave, [[560, 1940], [760, 1900, 790, 1760], [800, 1640, 850, 1720], [890, 1800, 930, 1650], [970, 1480, 1100, 1500], [1100, 1940]]); g.fillStyle = wave; g.beginPath(); g.ellipse(985, 1470, 30, 44, 0.5, 0, 7); g.fill(); }); }
   if (n === 1) {
-    g.strokeStyle = wave; g.lineWidth = 110; g.lineCap = "round"; { const q = fade(0.1); g.beginPath(); g.moveTo(-80, 420); g.quadraticCurveTo(230, 250, -80 + 480 * q, 420 - 520 * q); g.stroke(); }
-    photo([80, 195, 920, 790], () => shape(g, [[80, 240], [80, 195, 125, 195], [955, 195], [1000, 195, 1000, 240], [1000, 700], [1000, 750, 950, 750], [740, 750], [690, 750, 690, 800], [690, 935], [690, 985, 640, 985], [125, 985], [80, 985, 80, 940]]), 0.15);
-    { const k = pop(1.4); if (k > 0) { g.save(); g.translate(842, 790); g.scale(k, k); g.fillStyle = btn; g.beginPath(); g.roundRect(-140, -36, 280, 72, 18); g.fill(); textIn(g, words[1], 0, 3, 250, 40, onBtn); g.restore(); } }
-    { const k = pop(1.65); if (k > 0) { g.save(); g.translate(842, 915); g.scale(k, k); g.fillStyle = "#ffffff"; g.beginPath(); g.roundRect(-148, -76, 296, 152, 30); g.fill(); textIn(g, words[0], 0, 6, 260, 64, "#16161c"); g.restore(); } }
-    headline(90, 1050, 900, 400, 88, "#ffffff");
-    const d = (1 - fade(0.6)) * 500; fill(wave, [[0, 1500 + d], [760, 1500 + d], [800, 1480 + d, 790, 1600 + d], [880, 1470 + d, 1080, 1520 + d], [1080, 1920 + d], [0, 1920 + d]]);
-    small(brand, 760, 1655, 540, 58, "#16161c", 1.3); small(line, 760, 1735, 540, 36, "#16161c", 1.45); rule(880, 1795, 120, "#16161c", 1.6); }
+    { const q = kf(a - 0.67, [[0, 0], [1.43, 1]]); if (q > 0) { g.strokeStyle = wave; g.lineWidth = 110; g.lineCap = "round"; const at = (u) => [(1 - u) * (1 - u) * -80 + 2 * u * (1 - u) * 230 + u * u * 400, (1 - u) * (1 - u) * 420 + 2 * u * (1 - u) * 250 + u * u * -100]; g.beginPath(); g.moveTo(-80, 420); for (let i = 1; i <= 24; i++) g.lineTo(...at((i / 24) * q)); g.stroke(); } }
+    { const q = kf(a, [[0.1, 0], [0.93, 1]]); if (q > 0) { g.save(); g.translate(80, 195); g.scale(q, q); g.translate(-80, -195); photo([80, 195, 920, 790], () => shape(g, [[80, 240], [80, 195, 125, 195], [955, 195], [1000, 195, 1000, 240], [1000, 700], [1000, 750, 950, 750], [740, 750], [690, 750, 690, 800], [690, 935], [690, 985, 640, 985], [125, 985], [80, 985, 80, 940]]), 0); g.restore(); } }
+    { const q = kf(a - 0.97, [[0, 0], [1.07, 1]]); if (q > 0) { g.save(); g.translate(842, 790); g.scale(q, q); g.fillStyle = btn; g.beginPath(); g.roundRect(-140, -36, 280, 72, 18); g.fill(); textIn(g, words[1], 0, 3, 250, 40, onBtn); g.restore(); } }
+    { const q = kf(a - 0.67, [[0, 0], [1.2, 1]]); if (q > 0) { g.save(); g.translate(842, 915); g.scale(q, 0.5 + 0.5 * q); g.fillStyle = "#ffffff"; g.beginPath(); g.roundRect(-148, -76, 296, 152, 30); g.fill(); typedIn(g, a, 1.3, 1.9, -130, -40, 260, 80, () => textIn(g, words[0], 0, 6, 260, 64, "#16161c")); g.restore(); } }
+    headline(90, 1050, 900, 400, 88, "#ffffff", 0.97, 2.0);
+    const d = kf(a - 0.67, [[0, 470], [1.84, 0]]); if (a > 0.67) { fill(wave, [[0, 1500 + d], [760, 1500 + d], [800, 1480 + d, 790, 1600 + d], [880, 1470 + d, 1080, 1520 + d], [1080, 2400], [0, 2400]]); g.save(); g.beginPath(); g.rect(0, 1500 + d, W, H); g.clip(); g.fillStyle = hexA("#000000", 0.07); g.beginPath(); g.ellipse(1050, 1920, 420, 230, -0.6, 0, 7); g.fill(); g.restore(); }
+    small(brand, 760, 1655 + d, 540, 58, "#16161c", 1.37); small(line, 760, 1735 + d, 540, 36, "#16161c", 1.5); rule(880, 1795, 120, "#16161c", 0.97); }
   if (n === 2) {
-    small(brand, 850, 185, 300, 36, "#ffffff", 0.2); headline(80, 260, 920, 360, 108, head); small(line, 540, 665, 900, 44, "#ffffff", 1.2);
-    photo([0, 710, 1080, 710], () => shape(g, [[0, 1000], [120, 860, 380, 870], [640, 880, 800, 760], [930, 690, 1080, 730], [1080, 1230], [860, 1180, 660, 1300], [430, 1430, 240, 1340], [140, 1300, 150, 1420], [60, 1360, 0, 1390]]), 0.25);
-    small(T("من كلامك", "In your words"), 540, 1560, 900, 40, hexA("#ffffff", 0.85), 1.5); rule(470, 1702, 520, "#ffffff", 1.6); button(90, 1660, 340, 90, 1.8); }
+    small(brand, 850, 185, 300, 36, "#ffffff", 0.97); headline(80, 260, 920, 360, 108, head, 0.15, 1.15); small(line, 540, 665, 900, 44, "#ffffff", 0.05);
+    const band = () => shape(g, [[0, 1000], [120, 860, 380, 870], [640, 880, 800, 760], [930, 690, 1080, 730], [1080, 1230], [860, 1180, 660, 1300], [430, 1430, 240, 1340], [140, 1300, 150, 1420], [60, 1360, 0, 1390]]);
+    /* the window opens from a thin line: the coloured band first, the picture inside it just after */
+    const open = (q, fn) => { if (q <= 0) return; g.save(); g.translate(0, 1055); g.scale(1, q); g.translate(0, -1055); fn(); g.restore(); };
+    open(kf(a - 0.43, [[0, 0], [0.97, 1]]), () => { g.fillStyle = wave; for (const dy of [-26, 26]) { g.save(); g.translate(0, dy); g.beginPath(); band(); g.fill(); g.restore(); } g.beginPath(); band(); g.fill(); });
+    open(kf(a - 0.63, [[0, 0], [0.97, 1]]), () => photo([0, 710, 1080, 710], band, 0.63));
+    small(T("من كلامك", "In your words"), 540, 1560, 900, 40, hexA("#ffffff", 0.85), 1.4); rule(470, 1702, 520, "#ffffff", 1.4); button(260, 1705, 340, 90, 1.4); }
   if (n === 3) {
-    photo([0, 0, 1080, 1100], () => shape(g, [[0, 0], [1080, 0], [1080, 1010], [900, 1110, 700, 990], [560, 900, 430, 840], [300, 790, 250, 950], [190, 1060, 0, 1060]]), 0);
-    { const q = fade(0.7); if (q > 0) { g.strokeStyle = wave; g.lineWidth = 92; g.lineCap = "round"; g.beginPath(); g.moveTo(490, 1010); g.bezierCurveTo(520, 920, 700, 930, 490 + 700 * q, 1010 + 80 * q + sway); g.stroke(); } }
-    small(brand, 830, 1135, 340, 36, "#ffffff", 0.9); headline(90, 1180, 900, 400, 92, "#ffffff");
-    const d = (1 - fade(0.8)) * 500; fill(wave, [[640, 1920 + d], [760, 1880 + d, 800, 1780 + d], [850, 1660 + d, 910, 1740 + d], [960, 1800 + d, 990, 1660 + d], [1010, 1570 + d, 1080, 1590 + d], [1080, 1920 + d]]);
-    { const k = pop(1.7); if (k > 0) { g.save(); g.translate(430, 1692); g.scale(k, k); g.fillStyle = btn; g.beginPath(); g.roundRect(-345, -60, 690, 120, 34); g.fill(); textIn(g, line, 0, 4, 640, 50, onBtn); g.restore(); } } }
+    { const d = kf(a, [[0.2, -1150], [1.13, 0]]); if (a > 0.2) { g.save(); g.translate(0, d); photo([0, -200, 1080, 1300], () => shape(g, [[0, -200], [1080, -200], [1080, 1010], [900, 1110, 700, 990], [560, 900, 430, 840], [300, 790, 250, 950], [190, 1060, 0, 1060]]), 0); g.restore(); } }
+    { const q = kf(a - 0.97, [[0, 0], [1.43, 1]]); if (q > 0) { g.strokeStyle = wave; g.lineWidth = 92; g.lineCap = "round"; const P0 = [1190, 1090], P1 = [930, 930], P2 = [720, 920], P3 = [490, 1010]; const at = (u) => [0, 1].map((k) => (1 - u) ** 3 * P0[k] + 3 * (1 - u) ** 2 * u * P1[k] + 3 * (1 - u) * u * u * P2[k] + u ** 3 * P3[k]); g.beginPath(); g.moveTo(...P0); for (let i = 1; i <= 24; i++) g.lineTo(...at((i / 24) * q)); g.stroke(); } }
+    small(brand, 830, 1135, 340, 36, "#ffffff", 0.97); headline(90, 1180, 900, 400, 92, "#ffffff", 0.97, 2.0);
+    splash(0.2, () => fill(wave, [[640, 1940], [760, 1880, 800, 1780], [850, 1660, 910, 1740], [960, 1800, 990, 1660], [1010, 1570, 1100, 1590], [1100, 1940]]));
+    button(430, 1692, 690, 120, 0.97, line, 50); }
   if (n === 4) {
-    small(brand, 850, 185, 300, 36, "#ffffff", 0.2); headline(80, 260, 920, 380, 100, head); small(line, 540, 690, 900, 44, "#ffffff", 1.2);
-    const d = (1 - fade(0.5)) * 500; fill(wave, [[0, 1495 + d], [780, 1495 + d], [850, 1500 + d, 840, 1600 + d], [900, 1450 + d, 1080, 1480 + d], [1080, 1920 + d], [0, 1920 + d]]);
-    photo([110, 805, 595, 795], () => g.roundRect(110, 805, 595, 795, 70), 0.25);
-    { const k = pop(1.4); if (k > 0) { g.save(); g.translate(757, 1100); g.scale(k, k); g.fillStyle = btn; g.beginPath(); g.roundRect(-198, -172, 396, 344, 54); g.fill(); textIn(g, words[0], 0, -30, 340, 96, onBtn); textIn(g, words[1], 0, 80, 340, 44, onBtn); g.restore(); } }
-    rule(480, 1702, 500, "#16161c", 1.6); button(90, 1660, 340, 90, 1.8); }
-  if (S.logoOn && S.logo) { const f = Math.min(190 / S.logo.width, 76 / S.logo.height), lw = S.logo.width * f, lh = S.logo.height * f, x = n === 1 ? 850 : 80, y = n === 1 ? 60 : n === 3 ? 1100 : 150; g.globalAlpha = fade(0.3); if (n === 3) { g.fillStyle = bg; g.beginPath(); g.roundRect(x - 16, y - 8, lw + 32, lh + 16, 18); g.fill(); } g.drawImage(S.logo, x, y, lw, lh); g.globalAlpha = 1; }
+    small(brand, 850, 185, 300, 36, "#ffffff", 0.53); headline(80, 260, 920, 380, 100, head, 0.15, 1.15); small(line, 540, 690, 900, 44, "#ffffff", 0.7);
+    const d = kf(a, [[0.2, 460], [1.0, 0]]), bob = a > 1.53 ? 14 * (0.5 - 0.5 * Math.cos((Math.PI * (a - 1.53)) / 1.71)) : 0;
+    if (a > 0.2) fill(wave, [[0, 1495 + d + bob], [780, 1495 + d + bob], [850, 1500 + d, 840, 1600 + d], [900, 1450 + d, 1080, 1480 + d], [1080, 2400], [0, 2400]]);
+    { const q = kf(a, [[0.05, 0], [0.63, 1.09], [1.13, 1]]); if (q > 0) { g.save(); g.translate(407, 1203); g.scale(q, q); g.translate(-407, -1203); photo([110, 805, 595, 795], () => g.roundRect(110, 805, 595, 795, 70), 0.2); g.restore(); } }
+    { const q = kf(a - 1.13, [[0, 0], [0.63, 1.09], [1.13, 1]]); if (q > 0) { g.save(); g.translate(560, 1100); g.scale(q, q); g.translate(197, 0); g.fillStyle = btn; g.beginPath(); g.roundRect(-198, -172, 396, 344, 54); g.fill(); typedIn(g, a, 1.37, 1.9, -170, -90, 340, 120, () => textIn(g, words[0], 0, -30, 340, 96, onBtn)); typedIn(g, a, 1.8, 2.8, -170, 50, 340, 60, () => textIn(g, words[1], 0, 80, 340, 44, onBtn)); g.restore(); } }
+    rule(480, 1702, 500, "#16161c", 1.7); button(260, 1705, 340, 90, 1.7); }
+  if (S.logoOn && S.logo) { const f = Math.min(190 / S.logo.width, 76 / S.logo.height), lw = S.logo.width * f, lh = S.logo.height * f, x = n === 1 ? 850 : 80, y = n === 1 ? 60 : n === 3 ? 1100 : 150; g.globalAlpha = kf(a, [[0.6, 0], [1.4, 1]]); if (n === 3 && g.globalAlpha > 0) { g.fillStyle = bg; g.beginPath(); g.roundRect(x - 16, y - 8, lw + 32, lh + 16, 18); g.fill(); } g.drawImage(S.logo, x, y, lw, lh); g.globalAlpha = 1; }
   g.restore();
 }
 /* ---------- UI ---------- */
