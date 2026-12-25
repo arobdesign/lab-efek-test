@@ -13,7 +13,7 @@ const typed = (a, [st, d, off], i, n) => ez((a - st - (off * i) / Math.max(1, n)
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 10; };
 const clamp = (v) => Math.max(0, Math.min(1, v)), out = (v) => 1 - Math.pow(1 - clamp(v), 3), back = (v) => { v = clamp(v) - 1; return 1 + 2.7 * v * v * v + 1.7 * v * v; };
 const PALETTES = [["#cdf51e", "#18182a", "#07103a", "#e3ffd9"], ["#ec4899", "#1d1038", "#3b0a5c", "#ffffff"], ["#ffc93c", "#14110a", "#3a2405", "#fff6dc"], ["#38e8ff", "#07161c", "#062f4a", "#eafcff"], ["#ff5a36", "#f6efe2", "#eadfc8", "#23180f"]];
-const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], segs: [], tpl: 0, pals: [PALETTES[0].slice(), null], layouts: [0, 0], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
+const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], segs: [], tpl: 0, pals: [PALETTES[0].slice(), null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
 /* the five layouts, in 1080x1920 units. media: [x,y,w,h] */
 const L = [
   { logo: [390, 120], media: [[170, 350, 740, 900]], text: [70, 1290, 940, 370, 150], pill: [146, 1700, 788, 134], bursts: [[1070, 290, 150], [40, 1140, 82]], boxes: [[95, 400, 126], [892, 1150, 126]] },
@@ -37,12 +37,14 @@ function drawMedia(g, m, x, y, w, h, z, push) {
   g.drawImage(e, (mw - sw) * fx, (mh - sh) * fy, sw, sh, x, y, w, h);
 }
 /* ---------- pages and words ---------- */
+/* every upload runs through all the pages of its template, in order (1..5, or A..D). Longer clips go round again.
+   Page changes move to the start of the nearest sentence, so a sentence is not cut in half. */
 function pages() {
-  const P = [];
-  if (S.segs.length) { let cur = null; for (const s of S.segs) { if (!cur) cur = { a: cur ? 0 : s.start, b: s.end }; else cur.b = s.end; if (cur.b - cur.a >= 4.5) { P.push(cur); cur = null; } } if (cur) P.length && cur.b - cur.a < 2 ? (P[P.length - 1].b = cur.b) : P.push(cur); P[0].a = 0; P[P.length - 1].b = Math.max(P[P.length - 1].b, S.dur); for (let i = 1; i < P.length; i++) P[i].a = P[i - 1].b; }
-  else { const d = S.dur || 30, n = Math.max(1, Math.round(d / 6)); for (let i = 0; i < n; i++) P.push({ a: (i * d) / n, b: ((i + 1) * d) / n }); }
-  return P;
+  const d = S.dur || 30, k = S.tpl ? 4 : L.length, n = Math.max(k, Math.round(d / 6 / k) * k), len = d / n, cut = [0];
+  for (let i = 1; i < n; i++) { const want = i * len; let at = want, best = len * 0.3; for (const s of S.segs) if (Math.abs(s.start - want) < best) { best = Math.abs(s.start - want); at = s.start; } cut.push(at); }
+  cut.push(d); return cut.slice(1).map((b, i) => ({ a: cut[i], b }));
 }
+const pace = (p) => Math.max(1, 4.5 / Math.max(0.5, p.b - p.a));
 const segAt = (t) => { let r = S.segs[0] || null; for (const s of S.segs) if (s.start <= t + 0.15) r = s; return r; }; /* a pause keeps the last sentence on screen */
 const rtlOf = (s) => /[\u0590-\u08FF]/.test(s);
 const norm = (s) => (s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
@@ -86,7 +88,7 @@ function draw(g, t) {
   if (S.tpl === 1) return drawStreet(g, t);
   const col = { accent: S.pals[0][0], bg1: S.pals[0][1], bg2: S.pals[0][2], text: S.pals[0][3] };
   const P = pages(); let pi = P.findIndex((p) => t >= p.a && t < p.b); if (pi < 0) pi = P.length - 1;
-  const p = P[pi], a = t - p.a, l = L[S.layouts[0] ? S.layouts[0] - 1 : pi % L.length];
+  const p = P[pi], a = (t - p.a) * pace(p), l = L[pi % L.length];
   g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
   const bg = g.createLinearGradient(0, 0, W * 0.25, H); bg.addColorStop(0, col.bg1); bg.addColorStop(0.8, col.bg2); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   g.fillStyle = hexA(col.text, 0.2); { const wx = 20 * Math.sin(t * 3.1) * Math.sin(t * 0.7), wy = 20 * Math.sin(t * 2.6 + 1.3); let k = 0; for (let x = 58 + wx; x < W; x += 96, k++) g.fillRect(x, 0, 3, H * ez(a - k / 30)); k = 0; for (let y = 76 + wy; y < H; y += 96, k++) g.fillRect(0, y, W * ez(a - k / 30), 3); }
@@ -128,7 +130,7 @@ function star6(g, r, col) { g.fillStyle = col; g.beginPath(); for (let i = 0; i 
 function drawStreet(g, t) {
   const [c1, c2, deep, paper] = S.pals[1], cols = [c1, c2, deep, paper];
   const P = pages(); let pi = P.findIndex((p) => t >= p.a && t < p.b); if (pi < 0) pi = P.length - 1;
-  const a = t - P[pi].a, n = S.layouts[1] ? S.layouts[1] - 1 : pi % 4, l = ST[n];
+  const a = (t - P[pi].a) * pace(P[pi]), n = pi % 4, l = ST[n];
   g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
   const bg = g.createRadialGradient(540, 600, 0, 540, 600, 1500); bg.addColorStop(0, deep); bg.addColorStop(0.75, INK); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   g.fillStyle = "rgba(255,255,255,.13)"; for (let i = 0; i < 520; i++) g.fillRect(rnd(i) * W, rnd(i + 999) * H, 2 + (i % 3) * 2, 2 + (i % 3) * 2);
@@ -180,10 +182,9 @@ function ui() {
   tabs.innerHTML = `<button class="btn ${S.on ? "" : "pri"}" data-m="0">🧊 ${T("ثلاثي الأبعاد تلقائي", "Automatic 3D")}</button><button class="btn ${S.on ? "pri" : ""}" data-m="1">🗂️ ${T("قالب", "Template")}</button>`;
   $$("[data-m]").forEach((b) => (b.onclick = () => setMode(b.dataset.m === "1")));
   cMedia.innerHTML = `<h2>${T("٢. فيديوهات وصور الشبكة", "2. Videos and photos for the grid")}</h2><div class="mu">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>`;
-  const pals = S.tpl ? PAL2 : PALETTES, pal = S.pals[S.tpl], lay = S.layouts[S.tpl];
+  const pals = S.tpl ? PAL2 : PALETTES, pal = S.pals[S.tpl];
   const names = S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
   cLook.innerHTML = `<h2>${T("٣. القالب والألوان", "3. Template and colours")}</h2><div class="tplrow">${[T("١ · شبكة نيون", "1 · Neon grid"), T("٢ · كولاج الشارع", "2 · Street collage")].map((n, i) => `<button class="btn ${S.tpl === i ? "pri" : ""}" data-tp="${i}">${n}</button>`).join("")}</div>
-  <div class="tplrow" style="margin-top:10px">${[0, 1, 2, 3, 4, 5].slice(0, S.tpl ? 5 : 6).map((n) => `<button class="btn ${lay === n ? "pri" : ""}" data-l="${n}">${!n ? T("تلقائي", "Auto") : S.tpl ? "ABCD"[n - 1] : n + " · " + L[n - 1].media.length + "▦"}</button>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px">${pals.map((p, i) => `<button class="tplpal ${p.join() === pal.join() ? "on" : ""}" data-p="${i}">${p.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px">${names.map((n, i) => `<label class="mu"><input type="color" data-c="${i}" value="${pal[i]}"> ${n}</label>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px"><label class="mu"><input type="checkbox" data-a="logoOn" ${S.logoOn ? "checked" : ""}> ${T("إظهار الشعار", "Show logo")}</label><label class="btn">${T("شعارك", "Your logo")}<input type="file" data-a="logo" accept="image/*" hidden></label></div>
@@ -198,7 +199,6 @@ function ui() {
   on("[data-tp]", "onclick", (e) => { S.tpl = +e.dataset.tp; ui(); seek(S.t < 3.2 ? Math.min(3.2, S.dur || 3.2) : S.t); });
   on('[data-a="tape1"]', "oninput", (e) => { S.tape1 = e.value; paint(); });
   on('[data-a="tape2"]', "oninput", (e) => { S.tape2 = e.value; paint(); });
-  on("[data-l]", "onclick", (e) => { S.layouts[S.tpl] = +e.dataset.l; ui(); const t = S.t; if (t < 3.2) S.t = Math.min(3.2, S.dur || 3.2); seek(S.t); });
   on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = (S.tpl ? PAL2 : PALETTES)[+e.dataset.p].slice(); ui(); paint(); });
   on("[data-c]", "oninput", (e) => { S.pals[S.tpl][+e.dataset.c] = e.value; paint(); });
   on('[data-a="logoOn"]', "onchange", (e) => { S.logoOn = e.checked; paint(); });
