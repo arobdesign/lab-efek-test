@@ -13,7 +13,7 @@ const typed = (a, [st, d, off], i, n) => ez((a - st - (off * i) / Math.max(1, n)
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 10; };
 const clamp = (v) => Math.max(0, Math.min(1, v)), out = (v) => 1 - Math.pow(1 - clamp(v), 3), back = (v) => { v = clamp(v) - 1; return 1 + 2.7 * v * v * v + 1.7 * v * v; };
 const PALETTES = [["#cdf51e", "#18182a", "#07103a", "#e3ffd9"], ["#ec4899", "#1d1038", "#3b0a5c", "#ffffff"], ["#ffc93c", "#14110a", "#3a2405", "#fff6dc"], ["#38e8ff", "#07161c", "#062f4a", "#eafcff"], ["#ff5a36", "#f6efe2", "#eadfc8", "#23180f"]];
-const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, pan: {}, txt: {}, capK: {}, segs: [], tpl: 0, panel: "pick", pals: [PALETTES[0].slice(), null, null, null, null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
+const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, pan: {}, txt: {}, capK: {}, segs: [], tpl: 0, panel: "pick", pals: [PALETTES[0].slice(), null, null, null, null, null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
 /* the five layouts, in 1080x1920 units. media: [x,y,w,h] */
 const L = [
   { logo: [390, 120], media: [[170, 350, 740, 900]], text: [70, 1290, 940, 370, 150], pill: [146, 1700, 788, 134], bursts: [[1070, 290, 150], [40, 1140, 82]], boxes: [[95, 400, 126], [892, 1150, 126]] },
@@ -120,6 +120,7 @@ function draw(g, t) {
   if (S.tpl === 7) return startupPages(g, t);
   if (S.tpl === 8) return vibrantPages(g, t);
   if (S.tpl === 9) return gonnerPages(g, t);
+  if (S.tpl === 10) return salesPages(g, t);
   if (S.tpl === 2) return joined(g, t, drawNews);
   if (S.tpl === 3) return joined(g, t, drawTennis);
   if (S.tpl === 4) return joined(g, t, drawInsight);
@@ -732,6 +733,100 @@ function drawGonner(g, t, pi, a, s) {
   g.restore();
 }
 
+/* ---------- template 11: "sales reels", the two reels one after the other, 17 s each; places and times follow the original files.
+   Five pictures: a transparent one stands as a cut-out with an outline, any other one as a framed card. ---------- */
+const PAL11 = [["#fff0a8", "#b42b18", "#fff8ee", "#ffffff"], ["#aef4f4", "#133a6b", "#ffe93d", "#ffffff"], ["#ffe3ef", "#8e1b5a", "#ffffff", "#ffffff"], ["#e9f7c9", "#1f5a3a", "#fffbe8", "#ffffff"]];
+/* the script faces stand in for the paid one of the original */
+const SCRIPT = `"SwDelafield","SwRuqaa",cursive`;
+let salesP = null;
+function salesFonts() { return (salesP ||= Promise.all([["SwDelafield", "mrs-saint-delafield", "latin"], ["SwRuqaa", "aref-ruqaa", "arabic"]].map(([fam, pkg, sub]) => new FontFace(fam, `url(https://cdn.jsdelivr.net/npm/@fontsource/${pkg}@5/files/${pkg}-${sub}-400-normal.woff2)`).load().then((f) => document.fonts.add(f)))).catch(() => {})); }
+/* five drawn figures, shown until the person adds pictures */
+let figs = null;
+function figures() {
+  return (figs ||= [["#f4a7b9", "#2b2b33"], ["#f4f4f4", "#9dbbd6"], ["#ef7d6b", "#3f6c9e"], ["#7c8b4f", "#d9b08c"], ["#8fb4d8", "#f1f1f1"]].map(([top, low], n) => {
+    const c = document.createElement("canvas"); c.width = 800; c.height = 1200; const g = c.getContext("2d"), box = (col, x, y, w, h, r) => { g.fillStyle = col; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }, leg = 1 + (n % 3) * 0.06;
+    box("#5a3a2a", 318, 70, 164, n % 2 ? 250 : 190, 82); box("#e8b793", 345, 110, 110, 140, 55); box("#e8b793", 378, 225, 44, 60, 10);
+    box(low, 300, 610, 88, 500, 30); box(low, 412 * leg - 6, 610, 88, 500, 30); box("#ffffff", 280, 1085, 120, 56, 24); box("#ffffff", 412 * leg - 12, 1085, 120, 56, 24);
+    box(top, 270, 265, 260, 400, 90); box(top, 215, 300, 75, 300, 36); box(top, 510, 300, 75, 300, 36); box("#e8b793", 228, 590, 50, 60, 24); box("#e8b793", 522, 590, 50, 60, 24);
+    return { el: c, video: false, cut: true };
+  }));
+}
+function isCut(m) {
+  if (m.cut !== undefined) return m.cut; if (m.video || !(m.el.width > 0)) return false;
+  const c = document.createElement("canvas"); c.width = c.height = 24; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(m.el, 0, 0, 24, 24); const d = g.getImageData(0, 0, 24, 24).data;
+  return (m.cut = [0, 23, 552, 575].filter((i) => d[i * 4 + 3] < 16).length >= 2);
+}
+const outlines = new WeakMap(), PAD = 16;
+function outlineOf(m, col) {
+  let o = outlines.get(m.el); if (o && o.col === col) return o;
+  const r = 600 / Math.max(m.el.width, m.el.height), w = m.el.width * r, h = m.el.height * r, c = document.createElement("canvas"), sil = document.createElement("canvas");
+  sil.width = Math.ceil(w); sil.height = Math.ceil(h); const sg = sil.getContext("2d"); sg.drawImage(m.el, 0, 0, w, h); sg.globalCompositeOperation = "source-in"; sg.fillStyle = col; sg.fillRect(0, 0, w, h);
+  c.width = Math.ceil(w + PAD * 2); c.height = Math.ceil(h + PAD * 2); const g = c.getContext("2d"); for (let i = 0; i < 20; i++) g.drawImage(sil, PAD + Math.cos((i * Math.PI) / 10) * 10, PAD + Math.sin((i * Math.PI) / 10) * 10);
+  o = { c, r, col }; outlines.set(m.el, o); return o;
+}
+/* picture i, centred at cx,cy inside an 800x1200 cell scaled by k */
+function figure(g, src, i, cx, cy, k, alpha, stroke) {
+  if (alpha <= 0.01 || cy + 640 * k < 0 || cy - 640 * k > H || cx - 420 * k > W) return;
+  i = ((i % 5) + 5) % 5; const own5 = src[i % src.length], key = "s" + i, m = S.slots[S.tpl + ":" + key] || own5, cut = isCut(m);
+  const mw = m.el.videoWidth || m.el.width, mh = m.el.videoHeight || m.el.height; let w = 800, h = 1200;
+  if (cut) { const f = Math.min(w / mw, h / mh); w = mw * f; h = mh * f; }
+  g.save(); g.translate(cx, cy); g.scale(k, k); g.globalAlpha *= alpha;
+  if (cut && stroke) { const o = outlineOf(m, stroke), p = S.pan[S.tpl + ":" + key], { sw, sh } = view(m, w, h, p ? p.k : 1, 1), fx = p ? p.x : 0.5, fy = p ? p.y : 0.5, px = (PAD * w) / (sw * o.r), py = (PAD * h) / (sh * o.r);
+    g.drawImage(o.c, (mw - sw) * fx * o.r, (mh - sh) * fy * o.r, sw * o.r + PAD * 2, sh * o.r + PAD * 2, -w / 2 - px, -h / 2 - py, w + px * 2, h + py * 2); }
+  if (!cut) { g.fillStyle = stroke || "rgba(255,255,255,.7)"; g.beginPath(); g.roundRect(-w / 2 - 16, -h / 2 - 16, w + 32, h + 32, 52); g.fill(); g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, 40); g.clip(); }
+  slot(g, key, own5, -w / 2, -h / 2, w, h, [1, 0.5, 0.5], 1); g.restore();
+}
+function salesPages(g, t) {
+  const d = S.dur || 30, n = d >= 16 ? Math.max(2, Math.round(d / 17)) : 1, len = d / n, i = Math.min(n - 1, Math.floor(t / len)), keep = FAM;
+  try { drawSales(g, t, i % 2, clamp((t - i * len) / len) * 17, segAt(t)); } finally { FAM = keep; }
+}
+function drawSales(g, t, reel, a, s) {
+  const [mid, edge, stroke, ink] = S.pals[10], raw = sources(), src = raw[0] === demoM ? figures() : raw;
+  g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
+  { const bg = g.createRadialGradient(540, 860, 60, 540, 860, 1200); bg.addColorStop(0, mid); bg.addColorStop(0.95, edge); g.fillStyle = bg; g.fillRect(0, 0, W, H); }
+  const step = (from, dur) => ez((a - from) / dur);
+  /* both reels open the same way: the first picture, then quick cuts through the other four */
+  const CUTS = [0, 0.5, 0.83, 1.17, 1.5];
+  if (a < 1.5) { let c = 0; while (c < 4 && a >= CUTS[c + 1]) c++; figure(g, src, c, 540, 820, c ? 1.07 - 0.07 * step(CUTS[c], 0.33) : 1, 1, stroke); }
+  else if (reel === 0) {
+    /* the fifth picture turns into a moving column on the right, and the big ones come in one by one */
+    const side = step(2.5, 1) * (1 - step(15, 1.5)), k = 1 - 0.68 * side;
+    let pos = 4; for (const at of [5, 7.5, 10, 12.5]) pos += step(at, 0.9); pos -= 8 * step(14.8, 1.9);
+    const base = Math.round(pos); for (let j = base - 4; j <= base + 4; j++) figure(g, src, j, 540 + 380 * side, 820 + 140 * side + (j - pos) * 1200 * k, k, j === base ? 1 : a > 14.8 ? 1 - step(16.3, 0.6) : side > 0.02 ? 1 : 0, side > 0.5 ? null : stroke);
+    [2.5, 5, 7.5, 10, 12.5].forEach((at, c) => {
+      const last = c === 4, leave = last ? 0 : step(at + 2.83, 0.67), away = last ? step(15, 1.17) : 0; if (a < at || leave >= 1 || away >= 1) return;
+      figure(g, src, c, 1550 - 1120 * step(at, 1) + 1120 * away, 820, (1.2 - 0.2 * step(at + 0.33, 0.5)) * (1 - 0.5 * leave), 1 - leave, stroke);
+    });
+  } else {
+    /* reel two: one tall strip at full size, moving up a picture at a time */
+    let pos = 4; for (const at of [2.5, 5, 7.5, 10, 12.5, 15]) pos += step(at, 1);
+    const base = Math.round(pos); for (let j = base - 1; j <= base + 1; j++) { const d = Math.min(1, Math.abs(j - pos)); figure(g, src, j, 540, 820 + (j - pos) * 1200, 1 + 0.08 * (1 - d) * (1 - step(16, 1)) * step(1.5, 1), (1 - 0.45 * d) * (j === Math.round(pos) ? 1 : step(1.5, 0.6) * (1 - step(16.3, 0.6))), d < 0.5 ? stroke : null); }
+  }
+  { const v = g.createRadialGradient(540, 960, 600, 540, 960, 1250); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.28)"); g.fillStyle = v; g.fillRect(0, 0, W, H); }
+  g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 16;
+  /* the opening line stays low, drops out, and returns for the next loop */
+  const away = reel === 0 ? step(1.9, 1.4) * (1 - step(14.83, 1.84)) : step(2.2, 1) * (1 - step(15.5, 1.3));
+  if (away < 1) { FAM = SCRIPT; const y = 1600 + 700 * away, one = S.title || T("تشكيلة جديدة", "New collection"); textIn(g, one, 540, y - 80, 900, 150, ink); textIn(g, T("بكل حب", "with love"), 540, y + 90, 900, 150, ink); }
+  /* one title to each picture, typed on, with its underline; the small line under it */
+  const starts = reel === 0 ? [2.67, 5.17, 7.67, 10.17, 12.67] : [3, 5.5, 8, 10.5, 13];
+  if (a >= starts[0]) {
+    let c = 0; while (c < 4 && a >= starts[c + 1]) c++;
+    const names = [T("ربيع وصيف", "Spring - summer"), T("وصل حديثاً", "Just arrived"), T("اختيارات الموسم", "Season picks"), T("خصم حتى ٥٠٪", "Up to 50% off"), T("اطلب الآن", "Order now")];
+    const x = reel === 0 ? 380 - 780 * (1 - step(starts[0], 1)) - 780 * step(15, 1.2) : 540, fade = reel === 0 ? 1 : 1 - step(15.3, 0.5);
+    g.save(); g.globalAlpha = fade;
+    FAM = SCRIPT; typedIn(g, a, starts[c], starts[c] + 1, x - 340, 1520, 680, 180, () => textIn(g, names[c], x, 1520, 680, 140, ink));
+    g.fillStyle = stroke; g.fillRect(x - 300, 1618, 600 * step(starts[c] + 0.2, 0.8), 4);
+    FAM = `"IBM Plex Sans Arabic",sans-serif`;
+    if (s) caption(g, s, t, [x - 340, 1645, 680, 200, 54], { text: ink, accent: stroke, bg1: edge });
+    else { textIn(g, S.tape2 || T("صورك تتبدّل بضغطة", "Very easy to use and edit"), x, 1680, 680, 44, ink); textIn(g, S.cta || T("وكتابتك كما تحب", "Add your images and texts"), x, 1742, 680, 44, ink); }
+    g.restore();
+  }
+  g.shadowColor = "transparent";
+  if (S.logoOn && S.logo) { const f = Math.min(200 / S.logo.width, 90 / S.logo.height); g.drawImage(S.logo, 60, 60, S.logo.width * f, S.logo.height * f); }
+  if (S.tape1) { FAM = `"IBM Plex Sans Arabic",sans-serif`; textIn(g, S.tape1, 540, 1860, 700, 40, ink); }
+  g.restore();
+}
+
 /* ---------- UI ---------- */
 const css = document.createElement("style");
 css.textContent = `.tpltabs,.tplexp,.wrap>div:first-child>.tplstage,.wrap>div:last-child>.tplc{display:none}
@@ -814,8 +909,8 @@ const toast = (s, err) => { const e = $("#toast"); e.textContent = s; e.classNam
 const fmt = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function paint() { if (!S.on) return; HITS = []; TXT = []; draw(cg, S.t); { const e = editing && TXT.filter((h) => h.key === editing).pop(); if (e) { cg.save(); cg.setTransform(1, 0, 0, 1, 0, 0); cg.strokeStyle = "#38bdf8"; cg.lineWidth = 3; cg.setLineDash([10, 6]); cg.beginPath(); e.q.forEach(([x, y], i) => (i ? cg.lineTo(x, y) : cg.moveTo(x, y))); cg.closePath(); cg.stroke(); cg.restore(); } } $('[data-a="seek"]', stage).value = S.dur ? (S.t / S.dur) * 1000 : 0; $('[data-a="tm"]', stage).textContent = fmt(S.t) + " / " + fmt(S.dur || 0); }
-const tplNames = () => [T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup"), T("٩ · جريء وحيوي", "9 · Vibrant and bold"), T("١٠ · أزياء ريلز", "10 · Fashion reels")];
-const groups = () => [[T("سوشيال وأزياء", "Social and fashion"), [9, 8, 5, 1, 0]], [T("أعمال وتسويق", "Business and marketing"), [4, 6, 7]], [T("أخبار ورياضة", "News and sports"), [2, 3]]];
+const tplNames = () => [T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup"), T("٩ · جريء وحيوي", "9 · Vibrant and bold"), T("١٠ · أزياء ريلز", "10 · Fashion reels"), T("١١ · تخفيضات ريلز", "11 · Sales reels")];
+const groups = () => [[T("سوشيال وأزياء", "Social and fashion"), [10, 9, 8, 5, 1, 0]], [T("أعمال وتسويق", "Business and marketing"), [4, 6, 7]], [T("أخبار ورياضة", "News and sports"), [2, 3]]];
 const PANELS = () => [["pick", "🗂️", T("١ · القالب", "1 · Template")], ["media", "⬆️", T("٢ · المقطع", "2 · Your clip")], ["look", "🎨", T("٣ · التصميم", "3 · Design")], ["text", "💬", T("٤ · النص", "4 · Text")]];
 const nextB = (to, label) => `<button class="btn pri tplnext" data-panel="${to}">${label} ${T("←", "→")}</button>`;
 /* a small still of every template, drawn with the person's own picture once there is one */
@@ -843,8 +938,8 @@ function ui() {
   const tn = tplNames();
   cPick.innerHTML = `<h2>${T("اختر القالب", "Pick a template")}</h2>${groups().map(([g, ids]) => `<div class="tplcat">${g}</div><div class="tplgrid">${ids.map((i) => `<button class="tplcard ${S.tpl === i ? "on" : ""}" data-tp="${i}"><img data-th="${i}" alt=""><span>${tn[i]}</span></button>`).join("")}</div>`).join("")}${nextB("media", T("التالي: ارفع مقطعك", "Next: your clip"))}`;
   cMedia.innerHTML = `<h2>${T("ارفع مقطعك", "Upload your clip")}</h2><button class="tpldrop" data-a="clip"><b>${S.file ? esc(S.file.name) : T("اختر فيديو أو صوتاً", "Choose a video or audio file")}</b><span>${S.file ? T("اضغط لتغييره", "Tap to change it") : T("كلامك يتحوّل إلى نص ويملأ القالب", "Your words become the text in the template")}</span></button><div class="mu" style="margin-top:10px">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="mu" style="margin-top:6px">${T("👆 اضغط أي خانة في الفيديو لتغيير صورتها، واسحبها لتحريك الصورة داخلها، أو اضغط أي نص لتعديله وتكبيره.", "👆 Tap a box in the video to change its picture, drag it to move the picture inside, or tap any text to edit and resize it.")}</div>${Object.keys(S.slots).length || Object.keys(S.pan).length ? `<button class="btn" data-a="unslot" style="margin-top:8px">${T("رجّع الخانات الأصلية", "Reset the boxes")}</button>` : ""}<div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>${nextB("look", T("التالي: التصميم", "Next: design"))}`;
-  const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10][S.tpl], pal = S.pals[S.tpl];
-  const names = S.tpl === 9 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 8 ? [T("اللون الأساسي", "Main"), T("الفاتح", "Light"), T("الداكن", "Dark"), T("الوميض", "Flash")] : S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
+  const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11][S.tpl], pal = S.pals[S.tpl];
+  const names = S.tpl === 10 ? [T("وسط الخلفية", "Centre"), T("طرف الخلفية", "Edge"), T("إطار الصور", "Outline"), T("النص", "Text")] : S.tpl === 9 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 8 ? [T("اللون الأساسي", "Main"), T("الفاتح", "Light"), T("الداكن", "Dark"), T("الوميض", "Flash")] : S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
   cLook.innerHTML = `<h2>${T("الألوان والعلامة", "Colours and brand")} · ${tn[S.tpl]}</h2>
   <div class="tplrow">${pals.map((p, i) => `<button class="tplpal ${p.join() === pal.join() ? "on" : ""}" data-p="${i}">${p.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px">${names.map((n, i) => `<label class="mu"><input type="color" data-c="${i}" value="${pal[i]}"> ${n}</label>`).join("")}</div>
@@ -860,10 +955,10 @@ function ui() {
   on('[data-a="add"]', "onchange", async (e) => { for (const f of [...e.files].slice(0, 4 - S.extra.length)) { try { S.extra.push(await loadMedia(f)); } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); } } ui(); seek(S.t); });
   on('[data-a="unslot"]', "onclick", () => { S.slots = {}; S.pan = {}; bar.hidden = true; ui(); seek(S.t); });
   on("[data-del]", "onclick", (e) => { S.extra.splice(+e.dataset.del, 1); ui(); seek(S.t); });
-  on("[data-tp]", "onclick", async (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; ui(); if (S.tpl === 9) await gonnerFonts(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.92 * (p.b - p.a)); });
+  on("[data-tp]", "onclick", async (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; ui(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10) await salesFonts(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.92 * (p.b - p.a)); });
   on('[data-a="tape1"]', "oninput", (e) => { S.tape1 = e.value; paint(); });
   on('[data-a="tape2"]', "oninput", (e) => { S.tape2 = e.value; paint(); });
-  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
+  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
   on("[data-c]", "oninput", (e) => { S.pals[S.tpl][+e.dataset.c] = e.value; paint(); });
   on('[data-a="logoOn"]', "onchange", (e) => { S.logoOn = e.checked; paint(); });
   on('[data-a="logo"]', "onchange", async (e) => { try { S.logo = (await loadMedia(e.files[0])).el; S.logoOn = true; ui(); paint(); } catch { toast(T("تعذّر فتح الشعار", "Couldn't open the logo"), true); } });
@@ -876,7 +971,7 @@ function ui() {
 }
 async function setMode(v) {
   if (v === S.on) return; stop(); window.WADH?.stop(); S.on = v; document.body.classList.toggle("tplmode", v); ui(); header();
-  if (v) { header(); await fonts(); gonnerFonts().then(() => { thumbSig = ""; ui(); paint(); }); thumbSig = ""; ui(); seek(S.buf ? Math.max(S.t, Math.min(4.3, S.dur)) : 4.3); }
+  if (v) { header(); await fonts(); Promise.all([gonnerFonts(), salesFonts()]).then(() => { thumbSig = ""; ui(); paint(); }); thumbSig = ""; ui(); seek(S.buf ? Math.max(S.t, Math.min(4.3, S.dur)) : 4.3); }
 }
 let fontsP = null;
 function fonts() { return (fontsP ||= Promise.all(["arabic", "latin"].map((sub) => new FontFace("SwLalezar", `url(https://cdn.jsdelivr.net/npm/@fontsource/lalezar@5/files/lalezar-${sub}-400-normal.woff2)`, { unicodeRange: sub === "arabic" ? "U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF" : "U+0000-05FF,U+2000-206F" }).load().then((f) => document.fonts.add(f)))).catch(() => {})); }
@@ -930,7 +1025,7 @@ $("#rcancel").addEventListener("click", () => (cancel = true));
 async function exportMp4() {
   if (!S.buf || S.busy) return; stop(); S.busy = true; cancel = false; ui(); modal(true, T("تحميل المحرك…", "Loading the encoder…"));
   try {
-    await fonts(); if (S.tpl === 9) await gonnerFonts();
+    await fonts(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10) await salesFonts();
     const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, canEncodeVideo, canEncodeAudio } = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm");
     let vc = null; for (const c of ["avc", "vp9", "av1"]) if (await canEncodeVideo(c, { width: W, height: H })) { vc = c; break; } if (!vc) throw new Error(T("المتصفح لا يدعم ترميز الفيديو", "This browser can't encode video"));
     let ac = null; for (const c of ["aac", "opus"]) if (await canEncodeAudio(c)) { ac = c; break; } if (!ac) throw new Error(T("المتصفح لا يدعم ترميز الصوت", "This browser can't encode audio"));
@@ -945,7 +1040,7 @@ async function exportMp4() {
   } catch (e) { toast(T("تعذّر التصدير: ", "Export failed: ") + (e?.message || e), true); }
   S.busy = false; modal(false); ui(); seek(S.t);
 }
-S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); S.pals[9] = PAL10[0].slice(); ui();
+S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); S.pals[10] = PAL11[0].slice(); S.pals[9] = PAL10[0].slice(); ui();
 if (parent !== window) parent.postMessage({ type: "tpl-ready" }, "*");
 window.SWTPL = { S, draw, seek, setMode, pages, hits: () => HITS, texts: () => TXT };
 })();
