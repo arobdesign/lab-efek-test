@@ -1,0 +1,286 @@
+/* Story template tab for "Talk to cartoon". Self-contained: it only shares the upload box, the toast and the
+   studio's AI/save messages with the 3D tab, so the 3D path is untouched. */
+(() => {
+const $ = (s, r = document) => r.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const UI = () => (document.documentElement.lang === "en" ? "en" : "ar"), T = (ar, en) => (UI() === "en" ? en : ar);
+const LOGO_URL = "__LOGO__";
+const W = 1080, H = 1920;
+/* timing taken from the original After Effects projects */
+const ez = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
+const AT = { frame: [0.8, 1.2], logo: [1.43, 1.97], starA: 1.3, starB: 1.6, starBtn: 1.74, boxA: 0.6, boxB: 1.2, btn: [0, 1], title: [0, 2, 0.6], cta: [0.33, 2, 0.6], slide: [[0.6, 1.4], [2.5, 1.4]] };
+/* AE text reveal: letters/words arrive one after another over 2 s, with a 0.6 s stagger */
+const typed = (a, [st, d, off], i, n) => ez((a - st - (off * i) / Math.max(1, n)) / d * 1.6);
+const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 10; };
+const clamp = (v) => Math.max(0, Math.min(1, v)), out = (v) => 1 - Math.pow(1 - clamp(v), 3), back = (v) => { v = clamp(v) - 1; return 1 + 2.7 * v * v * v + 1.7 * v * v; };
+const PALETTES = [["#cdf51e", "#18182a", "#07103a", "#e3ffd9"], ["#ec4899", "#1d1038", "#3b0a5c", "#ffffff"], ["#ffc93c", "#14110a", "#3a2405", "#fff6dc"], ["#38e8ff", "#07161c", "#062f4a", "#eafcff"], ["#ff5a36", "#f6efe2", "#eadfc8", "#23180f"]];
+const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], segs: [], tpl: 0, pals: [PALETTES[0].slice(), null], layouts: [0, 0], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
+/* the five layouts, in 1080x1920 units. media: [x,y,w,h] */
+const L = [
+  { logo: [390, 120], media: [[170, 350, 740, 900]], text: [70, 1290, 940, 370, 150], pill: [146, 1700, 788, 134], bursts: [[1070, 290, 150], [40, 1140, 82]], boxes: [[95, 400, 126], [892, 1150, 126]] },
+  { logo: [390, 120], media: [[554, 330, 430, 570], [96, 330, 430, 570], [554, 928, 430, 570], [96, 928, 430, 570]], text: [60, 1520, 960, 185, 100], pill: [146, 1724, 788, 134], bursts: [[10, 210, 150], [62, 1520, 80]], boxes: [[880, 110, 126], [930, 1440, 116]] },
+  { logo: [96, 120], media: [[96, 330, 690, 600], [96, 955, 690, 500]], vert: [925, 900, 1100, 150], text: [60, 1475, 960, 230, 104], pill: [146, 1730, 788, 134], bursts: [[905, 250, 80], [20, 955, 130]], boxes: [[934, 100, 126], [930, 1735, 116]] },
+  { logo: [390, 100], media: [[96, 320, 430, 660], [554, 320, 430, 660]], badge: [590, 990, 440, 100], text: [70, 1120, 940, 470, 132], pill: [270, 1670, 540, 124], tilt: -7, bursts: [[5, 1500, 100], [1050, 1890, 140]], boxes: [[880, 0, 200], [0, 1740, 180]] },
+  { logo: [684, 120], media: [[320, 330, 330, 500], [690, 330, 330, 500], [320, 880, 330, 500], [690, 880, 330, 500]], vert: [155, 1000, 1500, 180], text: [320, 1420, 700, 275, 90], panel: true, pill: [146, 1730, 788, 134], bursts: [[1010, 1700, 70], [10, 1900, 170]], boxes: [[0, 0, 200], [954, 1395, 126]] },
+];
+/* ---------- media ---------- */
+function loadMedia(f) {
+  const url = URL.createObjectURL(f);
+  return new Promise((ok, no) => {
+    if (f.type.startsWith("image/")) { const i = new Image(); i.onload = () => ok({ el: i, url, name: f.name, video: false }); i.onerror = no; i.src = url; return; }
+    const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.onloadeddata = () => ok({ el: v, url, name: f.name, video: true, dur: v.duration }); v.onerror = no; v.src = url;
+  });
+}
+const sources = () => [S.main, ...S.extra].filter((m) => m && (m.video ? m.el.videoWidth : m.el.width));
+const ZOOM = [[1, 0.5, 0.4], [1.3, 0.5, 0.38], [1.15, 0.3, 0.45], [1.42, 0.55, 0.38]];
+function drawMedia(g, m, x, y, w, h, z, push) {
+  const e = m.el, mw = e.videoWidth || e.width, mh = e.videoHeight || e.height, [zz, fx, fy] = z, k = Math.max(w / mw, h / mh) * zz * push, sw = w / k, sh = h / k;
+  g.drawImage(e, (mw - sw) * fx, (mh - sh) * fy, sw, sh, x, y, w, h);
+}
+/* ---------- pages and words ---------- */
+function pages() {
+  const P = [];
+  if (S.segs.length) { let cur = null; for (const s of S.segs) { if (!cur) cur = { a: cur ? 0 : s.start, b: s.end }; else cur.b = s.end; if (cur.b - cur.a >= 4.5) { P.push(cur); cur = null; } } if (cur) P.length && cur.b - cur.a < 2 ? (P[P.length - 1].b = cur.b) : P.push(cur); P[0].a = 0; P[P.length - 1].b = Math.max(P[P.length - 1].b, S.dur); for (let i = 1; i < P.length; i++) P[i].a = P[i - 1].b; }
+  else { const d = S.dur || 30, n = Math.max(1, Math.round(d / 6)); for (let i = 0; i < n; i++) P.push({ a: (i * d) / n, b: ((i + 1) * d) / n }); }
+  return P;
+}
+const segAt = (t) => { let r = S.segs[0] || null; for (const s of S.segs) if (s.start <= t + 0.15) r = s; return r; }; /* a pause keeps the last sentence on screen */
+const rtlOf = (s) => /[\u0590-\u08FF]/.test(s);
+const norm = (s) => (s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+function words(s) { return (s.text || "").split(/\s+/).filter(Boolean); }
+function wordStarts(s) {
+  const ws = words(s); if (Array.isArray(s.wt) && s.wt.length === ws.length && s.wt.every((v, i) => v >= s.start - 0.3 && v <= s.end && (!i || v >= s.wt[i - 1]))) return s.wt;
+  const len = ws.reduce((a, w) => a + w.length + 1, 0); let c = 0; return ws.map((w) => { const t = s.start + (c / len) * (s.end - s.start) * 0.92; c += w.length + 1; return t; });
+}
+const F = (px) => `${Math.round(px)}px "SwLalezar","IBM Plex Sans Arabic",sans-serif`;
+function fit(g, list, maxW, maxH, px) {
+  for (; px > 36; px -= 4) { g.font = F(px); const sp = px * 0.28, lines = [[]]; let w = 0, ok = true;
+    for (let i = 0; i < list.length; i++) { const ww = g.measureText(list[i]).width; if (ww > maxW) ok = false; if (w && w + sp + ww > maxW) { lines.push([]); w = 0; } lines[lines.length - 1].push({ i, s: list[i], w: ww }); w += (w ? sp : 0) + ww; }
+    if (ok && lines.length * px * 1.22 <= maxH) return { px, sp, lines }; }
+  g.font = F(36); return { px: 36, sp: 10, lines: [list.map((s, i) => ({ i, s, w: g.measureText(s).width }))] };
+}
+/* the sentence being said: words light up as they are spoken, the key word gets a marker box */
+function caption(g, s, t, box, col) {
+  const [x, y, w, h, max] = box, ws = words(s), rtl = rtlOf(s.text), st = wordStarts(s), kw = norm(s.kw), { px, sp, lines } = fit(g, ws, w, h, max), lh = px * 1.22;
+  let now = -1; st.forEach((v, i) => { if (t >= v - 0.05) now = i; });
+  g.textBaseline = "middle"; g.textAlign = "left"; g.direction = rtl ? "rtl" : "ltr"; g.font = F(px);
+  let cy = y + (h - lines.length * lh) / 2 + lh / 2;
+  for (const line of lines) {
+    const tw = line.reduce((a, o) => a + o.w, 0) + sp * (line.length - 1); let cx = x + (w - tw) / 2; if (rtl) cx += tw;
+    for (const o of line) {
+      if (rtl) cx -= o.w;
+      const isKw = kw && norm(o.s).includes(kw), said = o.i <= now, pop = o.i === now ? 1 + 0.09 * Math.max(0, 1 - (t - st[o.i]) * 5) : 1;
+      g.save(); g.translate(cx + o.w / 2, cy); g.scale(pop, pop); g.globalAlpha *= said ? 1 : 0.38;
+      if (said && (isKw || o.i === now)) { g.fillStyle = col.accent; g.beginPath(); g.roundRect(-o.w / 2 - 12, -px * 0.56, o.w + 24, px * 1.12, 14); g.fill(); g.fillStyle = col.bg1; } else g.fillStyle = col.text;
+      g.fillText(o.s, -o.w / 2 + (rtl ? 0 : 0), 0); g.restore();
+      cx += rtl ? -sp : o.w + sp;
+    }
+    cy += lh;
+  }
+}
+function textIn(g, str, cx, cy, maxW, px, color) { g.save(); g.direction = rtlOf(str) ? "rtl" : "ltr"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = F(px); const w = g.measureText(str).width; if (w > maxW) g.font = F((px * maxW) / w); g.fillStyle = color; g.fillText(str, cx, cy); g.restore(); }
+function burst(g, x, y, r, rot, col) { g.fillStyle = col; const n = r < 40 ? 14 : 16; for (let i = 0; i < n; i++) { const a = rot + (i * Math.PI * 2) / n, w = ((Math.PI * 2) / n) * 0.27, rr = r * (i % 2 ? 0.84 : 1); g.beginPath(); for (const [d, q] of [[r * 0.14, -0.5], [rr, -0.45], [rr, 0.45], [r * 0.14, 0.5]]) g.lineTo(x + d * Math.cos(a + w * q), y + d * Math.sin(a + w * q)); g.fill(); } }
+function arrowBox(g, x, y, s, loop, col, sc) { const k = s / 126; g.save(); g.translate(x + s / 2, y + s / 2); g.scale(k * sc, k * sc); g.translate(-63, -63); g.strokeStyle = col; g.lineWidth = 11; g.strokeRect(6, 6, 114, 114); g.beginPath(); g.rect(12, 12, 102, 102); g.clip(); const u = loop < 0.6 ? ez(loop / 0.6) : 1, out2 = loop > 0.8 ? ez((loop - 0.8) / 0.2) : 0, m = -90 * (1 - u) + 100 * out2; g.translate(m, -m); g.beginPath(); g.moveTo(34, 92); g.lineTo(88, 38); g.moveTo(48, 34); g.lineTo(92, 34); g.lineTo(92, 78); g.stroke(); g.restore(); }
+function hexA(h, a) { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+/* ---------- one frame ---------- */
+function draw(g, t) {
+  if (S.tpl === 1) return drawStreet(g, t);
+  const col = { accent: S.pals[0][0], bg1: S.pals[0][1], bg2: S.pals[0][2], text: S.pals[0][3] };
+  const P = pages(); let pi = P.findIndex((p) => t >= p.a && t < p.b); if (pi < 0) pi = P.length - 1;
+  const p = P[pi], a = t - p.a, l = L[S.layouts[0] ? S.layouts[0] - 1 : pi % L.length];
+  g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
+  const bg = g.createLinearGradient(0, 0, W * 0.25, H); bg.addColorStop(0, col.bg1); bg.addColorStop(0.8, col.bg2); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.fillStyle = hexA(col.text, 0.2); { const wx = 20 * Math.sin(t * 3.1) * Math.sin(t * 0.7), wy = 20 * Math.sin(t * 2.6 + 1.3); let k = 0; for (let x = 58 + wx; x < W; x += 96, k++) g.fillRect(x, 0, 3, H * ez(a - k / 30)); k = 0; for (let y = 76 + wy; y < H; y += 96, k++) g.fillRect(0, y, W * ez(a - k / 30), 3); }
+  if (S.logoOn && S.logo) { const q = ez((a - AT.logo[0]) / AT.logo[1]), k = Math.min(300 / S.logo.width, 160 / S.logo.height), lw = S.logo.width * k, lh = S.logo.height * k; g.globalAlpha = q; const n = parseInt(col.bg1.slice(1), 16); if (((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 10 > 150) { g.fillStyle = col.text; g.beginPath(); g.roundRect(l.logo[0] + (300 - lw) / 2 - 24, l.logo[1] - 20, lw + 48, lh + 40, 28); g.fill(); } g.drawImage(S.logo, l.logo[0] + (300 - lw) / 2, l.logo[1], lw, lh); g.globalAlpha = 1; }
+  const src = sources();
+  l.media.forEach(([x, y, w, h], i) => {
+    const slide = l.vert && l.media.length === 2, at = slide ? AT.slide[i][0] : l.media.length === 1 ? AT.frame[0] : 0.8 + i * 0.3, q = ez((a - at) / (slide ? AT.slide[i][1] : AT.frame[1])); if (q <= 0) return;
+    g.save(); if (slide) g.translate(-(x + w) * (1 - q), 0); else { g.translate(x + w / 2, y + h / 2); g.scale(q, q); g.translate(-x - w / 2, -y - h / 2); } g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = "#101018"; g.fillRect(x, y, w, h);
+    if (src.length) drawMedia(g, src[(pi + i) % src.length], x, y, w, h, ZOOM[Math.floor(i / src.length) % 4], 1.1 - 0.1 * out((a - at) / 3));
+    g.strokeStyle = col.accent; g.lineWidth = 10; g.strokeRect(x, y, w, h); g.restore();
+  });
+  const s = segAt(t), tq = typed(a, AT.title, 0, 1), tb = l.text;
+  g.save(); g.globalAlpha = tq; g.translate(0, 60 * (1 - tq));
+  if (l.panel) { g.fillStyle = hexA(col.bg2, 0.92); g.beginPath(); g.roundRect(tb[0], tb[1], tb[2], tb[3], 24); g.fill(); }
+  if (s) caption(g, s, t, l.panel ? [tb[0] + 24, tb[1] + 12, tb[2] - 48, tb[3] - 24, tb[4]] : tb, col);
+  else textIn(g, S.title || T("سوالفك صارت فيديو", "Your story, as a video"), tb[0] + tb[2] / 2, tb[1] + tb[3] / 2, tb[2] - 40, tb[4], col.text);
+  g.restore();
+  const big = S.title || (s && (s.kw || "").replace(/[.,!?؟،؛:«»"()]/g, "")) || T("سوالف", "SAWALEF");
+  if (l.vert) { const [x, y, len, px] = l.vert; g.save(); g.globalAlpha = tq; g.translate(x + 40 * (1 - tq), y); g.rotate(-Math.PI / 2); textIn(g, big, 0, 0, len, px, col.text); g.restore(); }
+  if (l.badge) { const [x, y, w, h] = l.badge, q = back((a - 0.8) / 0.45); if (q > 0 && (s?.kw || S.title)) { g.save(); g.translate(x + w / 2, y + h / 2); g.scale(q, q); g.fillStyle = col.bg2; g.strokeStyle = col.accent; g.lineWidth = 5; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, h / 2); g.fill(); g.stroke(); textIn(g, big, 0, 4, w - 60, 52, col.text); g.restore(); } }
+  { const [x, y, w, h] = l.pill, q = ez((a - AT.btn[0]) / AT.btn[1]); if (q > 0) { g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(((l.tilt || 0) * Math.PI) / 180); g.strokeStyle = col.accent; g.lineWidth = 5; g.beginPath(); g.roundRect((-w * q) / 2, (-h * q) / 2, w * q, h * q, (h * q) / 2); g.stroke(); const c = typed(a, AT.cta, 0, 1); g.globalAlpha = c; textIn(g, S.cta || T("تابعنا للمزيد", "Follow for more"), 0, 4 + 30 * (1 - c), w - 200, 58, col.text); g.globalAlpha = 1; const sq = ez(a - AT.starBtn); if (sq > 0) { burst(g, -w / 2 + 70, 0, 32 * sq, t * 0.436, col.accent); burst(g, w / 2 - 70, 0, 32 * sq, t * 0.436, col.accent); } g.restore(); } }
+  l.bursts.forEach(([x, y, r], i) => { const q = ez(a - (i % 2 ? AT.starB : AT.starA)); if (q > 0) burst(g, x + 8 * Math.sin(t * 3 + i), y + 8 * Math.cos(t * 2.3 + i), r * q, t * 0.436, col.accent); });
+  l.boxes.forEach(([x, y, sz], i) => { const q = ez(a - (i % 2 ? AT.boxB : AT.boxA)); if (q > 0) arrowBox(g, x, y, sz, (a % 2) / 2, col.accent, q); });
+  g.restore();
+}
+/* ---------- template 2: street collage (torn paper, tape strips, glitch headline) ---------- */
+const INK = "#141313";
+/* [tape 1, tape 2, background, paper] */
+const PAL2 = [["#7c3aed", "#ec4899", "#2a1a44", "#f3ead9"], ["#ff5a1f", "#ffd23f", "#2b1a12", "#f6efe2"], ["#0f9d76", "#e0b04a", "#0d2a24", "#f4efe0"], ["#1d4ed8", "#38e8ff", "#0d1838", "#eef4ff"], ["#d11a2a", "#f2f2f2", "#1c1c1c", "#f5f1ea"]];
+const ST = [ /* photo [cx,cy,w,h,rot]; head [cy,size]; cap [x,y,w,h]; tapes [cy,rot,colour,which text,height,dir,start] */
+  { photo: [540, 650, 760, 1000, -2], head: [1345, 140], cap: [90, 1460, 900, 300], web: [800, 1845], logo: [190, 150], code: [880, 170, 0, 0.5], tapes: [[1205, -5, 0, 0, 92, 1, 1.5]], stars: [[150, 1110, 92, 1, 0.75], [930, 1010, 70, 3, 1.25]] },
+  { photo: [430, 1310, 660, 1000, 3], head: [590, 148], cap: [70, 170, 800, 300], web: [290, 75], logo: [930, 85], tapes: [[1080, 23, 1, 0, 92, 1, 0.5], [1810, -10, 0, 1, 130, -1, 2]], stars: [[930, 750, 110, 0, 0.75], [890, 1500, 80, 3, 1.25]] },
+  { photo: [540, 650, 720, 960, 2], head: [1370, 148], cap: [90, 1490, 900, 320], web: [810, 75], logo: [180, 110], tapes: [[1150, 7, 1, 0, 80, 1, 1], [1232, -4, 3, 1, 80, -1, 1.25]], stars: [[190, 1020, 95, 0, 0.75], [905, 1245, 100, 3, 2]] },
+  { photo: [540, 860, 800, 860, -2], head: [270, 170], cap: [90, 1420, 900, 270], web: [280, 1825], logo: [830, 1780], code: [890, 1260, -6, 1.37], tapes: [[1335, 4, 0, 0, 96, 1, 0.87], [1735, -6, 1, 1, 80, -1, 2.17]], stars: [[180, 500, 90, 1, 0.5]] },
+];
+const rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+function torn(g, w, h, seed, a) { let k = seed * 100; const j = () => rnd(k++) * a; g.beginPath(); g.moveTo(-w / 2, -h / 2 + j()); for (let x = 22; x < w; x += 22) g.lineTo(-w / 2 + x, -h / 2 + j()); for (let y = 0; y < h; y += 22) g.lineTo(w / 2 - j(), -h / 2 + y); for (let x = w; x > 0; x -= 22) g.lineTo(-w / 2 + x, h / 2 - j()); for (let y = h; y > 0; y -= 22) g.lineTo(-w / 2 + j(), -h / 2 + y); g.closePath(); }
+function star6(g, r, col) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6, q = i % 2 ? r * 0.32 : r; g.lineTo(q * Math.cos(a), q * Math.sin(a)); } g.fill(); }
+function drawStreet(g, t) {
+  const [c1, c2, deep, paper] = S.pals[1], cols = [c1, c2, deep, paper];
+  const P = pages(); let pi = P.findIndex((p) => t >= p.a && t < p.b); if (pi < 0) pi = P.length - 1;
+  const a = t - P[pi].a, n = S.layouts[1] ? S.layouts[1] - 1 : pi % 4, l = ST[n];
+  g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
+  const bg = g.createRadialGradient(540, 600, 0, 540, 600, 1500); bg.addColorStop(0, deep); bg.addColorStop(0.75, INK); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.fillStyle = "rgba(255,255,255,.13)"; for (let i = 0; i < 520; i++) g.fillRect(rnd(i) * W, rnd(i + 999) * H, 2 + (i % 3) * 2, 2 + (i % 3) * 2);
+  /* photo drops in, turning into place, then breathes like wiggle(1, 5) */
+  { const [cx, cy, w, h, r] = l.photo, q = ez(a / 1.6), src = sources(); g.save(); g.translate(cx + 5 * Math.sin(t * 2.1), cy - 1700 * (1 - q) + 5 * Math.sin(t * 1.7)); g.rotate(((r + (n % 2 ? -70 : 40) * (1 - q) + 0.5 * Math.sin(t * 1.4)) * Math.PI) / 180);
+    g.shadowColor = "#0009"; g.shadowBlur = 30; g.shadowOffsetY = 18; g.fillStyle = paper; torn(g, w, h, n + 1, 14); g.fill(); g.shadowColor = "transparent";
+    g.save(); torn(g, w - 52, h - 52, n + 10, 10); g.clip(); g.fillStyle = "#101018"; g.fillRect(-w / 2, -h / 2, w, h); if (src.length) drawMedia(g, src[pi % src.length], -w / 2 + 26, -h / 2 + 26, w - 52, h - 52, ZOOM[src.length > 1 ? 0 : pi % 2], 1.08 - 0.08 * ez(a / 6)); g.restore();
+    g.rotate(-0.07); g.fillStyle = "rgba(233,217,168,.8)"; g.fillRect(-90, -h / 2 - 22, 180, 52); g.restore(); }
+  const s = segAt(t);
+  l.tapes.forEach(([cy, rot, ci, ti, th, dir, at]) => { const q = ez((a - Math.min(at, 1)) / 1.2); if (q <= 0) return; const word = (ti ? S.tape2 : S.tape1) || (ti ? T("سوالف ستوديو", "Sawalef Studio") : T("حوّل كلامك لكرتون", "Talk to cartoon"));
+    g.save(); g.translate(540 + dir * 1700 * (1 - q), cy); g.rotate((rot * Math.PI) / 180); g.shadowColor = "#0007"; g.shadowBlur = 20; g.fillStyle = cols[ci]; g.fillRect(-850, -th / 2, 1700, th); g.shadowColor = "transparent"; g.beginPath(); g.rect(-850, -th / 2, 1700, th); g.clip();
+    g.font = F(th * 0.62); g.textAlign = "left"; g.textBaseline = "middle"; g.direction = rtlOf(word) ? "rtl" : "ltr"; const unit = word + "  ✦  ", uw = g.measureText(unit).width; g.fillStyle = ci === 3 || lum(cols[ci]) > 150 ? INK : paper; for (let x = -850 - uw + ((((dir * t * 70) % uw) + uw) % uw); x < 850; x += uw) g.fillText(unit, x, 4); g.restore(); });
+  /* headline: the key word of the sentence, arriving with a glitch */
+  { const [cy, size] = l.head, big = S.title || (s && (s.kw || "").replace(/[.,!?؟،؛:«»"()]/g, "")) || T("سوالفك صارت كرتون", "Your story, drawn"), at = s ? Math.max(P[pi].a, s.start) : P[pi].a, b = t - at, p = out(b / 0.6), j = (b >= 0 && b < 0.6 ? 1 - p : 0) + (t % 3 < 0.14 ? 0.35 : 0);
+    g.save(); g.globalAlpha = clamp(a / 0.4); g.translate(540 + Math.sin(t * 91) * 60 * j, cy + 40 * (1 - p)); g.transform(1, 0, Math.tan((Math.sin(t * 57) * 14 * j * Math.PI) / 180), 1, 0, 0);
+    g.direction = rtlOf(big) ? "rtl" : "ltr"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = F(size); const w = g.measureText(big).width; if (w > 960) g.font = F((size * 960) / w);
+    for (const [dx, dy, c] of [[0, 7, INK], [7, 0, c1], [-7, 0, c2], [0, 0, paper]]) { g.fillStyle = c; g.fillText(big, dx, dy); } g.restore(); }
+  /* torn paper strip with the sentence being said */
+  { const [x, y, w, h] = l.cap, q = ez((a - 0.4) / 0.8); if (q > 0) { g.save(); g.globalAlpha = q; g.translate(0, 80 * (1 - q)); g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(-0.017); g.fillStyle = paper; torn(g, w, h, n + 20, 11); g.fill(); g.restore();
+    const col = { text: INK, accent: c1, bg1: lum(c1) > 150 ? INK : paper };
+    if (s) caption(g, s, t, [x + 34, y + 20, w - 68, h - 40, 70], col); else textIn(g, T("ارفع مقطعك، وكلامك يظهر هنا", "Upload your clip, your words appear here"), x + w / 2, y + h / 2, w - 60, 52, INK); g.restore(); } }
+  if (l.code) { const [cx, cy, r, at] = l.code, q = ez((a - at) / 1.2); if (q > 0) { g.save(); g.translate(cx, cy); g.rotate(((r + 51 * (1 - q)) * Math.PI) / 180); g.scale(q, q); g.fillStyle = paper; g.fillRect(-160, -70, 320, 140); g.fillStyle = INK; for (let x = -146, i = 0; x < 140; i++) { const bw = [4, 4, 8, 12][Math.floor(rnd(i) * 4)]; g.fillRect(x, -58, bw, 92); x += bw + (rnd(i + 50) > 0.5 ? 5 : 8); } g.font = "22px monospace"; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.direction = "ltr"; g.fillText("SAWALEF", 0, 60); g.restore(); } }
+  l.stars.forEach(([x, y, r, ci, at], i) => { const q = ez((a - at) / 1); if (q > 0) { g.save(); g.translate(x + 6 * Math.sin(t * 3 + i), y + 6 * Math.sin(t * 2.3 + i)); g.rotate(t * (i % 2 ? -0.35 : 0.44)); star6(g, r * q * (1 + 0.06 * Math.sin(t * 4 + i)), cols[ci]); g.restore(); } });
+  if (S.logoOn && S.logo) { const k = Math.min(260 / S.logo.width, 150 / S.logo.height), lw = S.logo.width * k, lh = S.logo.height * k; g.globalAlpha = ez((a - 0.3) / 0.8); g.drawImage(S.logo, l.logo[0] - lw / 2, l.logo[1] - lh / 2, lw, lh); g.globalAlpha = 1; }
+  { const [cx, cy] = l.web, q = ez((a - 1.2) / 0.8), str = S.cta || "sawalef.site"; if (q > 0) { g.save(); g.globalAlpha = q; g.translate(cx, cy + 60 * (1 - q)); g.fillStyle = INK; g.strokeStyle = paper; g.lineWidth = 4; g.beginPath(); g.roundRect(-215, -37, 430, 74, 40); g.fill(); g.stroke(); textIn(g, str, 0, 3, 390, 42, paper); g.restore(); } }
+  g.restore();
+}
+/* ---------- UI ---------- */
+const css = document.createElement("style");
+css.textContent = `.tpltabs{display:flex;gap:8px;margin-bottom:12px}.tpltabs .btn{flex:1}.tplmode .wrap>div:last-child>.card:not(:first-of-type):not(.tplc),.tplmode .wrap>div:first-child>:not(.tplstage),.tplmode #exp{display:none!important}
+.wrap>div:first-child>.tplstage{display:none}.tplmode .wrap>div:first-child>.tplstage{display:block!important}.tplstage canvas{width:100%;max-width:405px;display:block;margin:auto;border-radius:16px;background:#000}
+.wrap>div:last-child>.tplc{display:none}.tplmode .wrap>div:last-child>.tplc{display:block}.tplrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.tplth{position:relative;width:64px;height:84px;border-radius:10px;overflow:hidden;border:1px solid var(--ln)}.tplth>*{width:100%;height:100%;object-fit:cover}.tplth button{position:absolute;top:2px;inset-inline-end:2px;width:22px;height:22px;border:0;border-radius:50%;background:#000a;color:#fff;cursor:pointer;padding:0;line-height:22px;object-fit:fill}
+.tplpal{display:flex;border:2px solid transparent;border-radius:10px;overflow:hidden;cursor:pointer;padding:0;background:none}.tplpal.on{border-color:#fff}.tplpal i{width:18px;height:30px;display:block}.tplc input[type=text]{width:100%;background:transparent;color:inherit;border:1px solid var(--ln);border-radius:10px;padding:9px 11px;font:inherit;margin-top:8px}.tplc input[type=color]{width:44px;height:34px;border:0;background:none;padding:0}
+.tplseg{display:grid;grid-template-columns:48px 1fr 92px;gap:6px;align-items:center;margin-top:6px}.tplc .tplseg input{margin:0}.tplsegs{max-height:300px;overflow:auto}`;
+document.head.appendChild(css);
+const left = $(".wrap>div:first-child"), right = $(".wrap>div:last-child");
+const tabs = document.createElement("div"); tabs.className = "tpltabs"; right.prepend(tabs);
+const stage = document.createElement("div"); stage.className = "tplstage";
+stage.innerHTML = `<canvas width="540" height="960"></canvas><div class="ctl"><button class="btn" data-a="play">▶</button><input type="range" data-a="seek" min="0" max="1000" value="0"><span class="mu" data-a="tm" dir="ltr">0:00</span></div>`;
+left.appendChild(stage);
+const cv = $("canvas", stage), cg = cv.getContext("2d");
+const card = () => { const d = document.createElement("div"); d.className = "card tplc"; right.appendChild(d); return d; };
+const cMedia = card(), cLook = card(), cText = card(), cOut = card();
+const toast = (s, err) => { const e = $("#toast"); e.textContent = s; e.className = "toast show" + (err ? " err" : ""); clearTimeout(toast.h); toast.h = setTimeout(() => (e.className = "toast"), 4200); };
+const fmt = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+function paint() { if (!S.on) return; draw(cg, S.t); $('[data-a="seek"]', stage).value = S.dur ? (S.t / S.dur) * 1000 : 0; $('[data-a="tm"]', stage).textContent = fmt(S.t) + " / " + fmt(S.dur || 0); }
+function ui() {
+  tabs.innerHTML = `<button class="btn ${S.on ? "" : "pri"}" data-m="0">🧊 ${T("ثلاثي الأبعاد تلقائي", "Automatic 3D")}</button><button class="btn ${S.on ? "pri" : ""}" data-m="1">🗂️ ${T("قالب", "Template")}</button>`;
+  $$("[data-m]").forEach((b) => (b.onclick = () => setMode(b.dataset.m === "1")));
+  cMedia.innerHTML = `<h2>${T("٢. فيديوهات وصور الشبكة", "2. Videos and photos for the grid")}</h2><div class="mu">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>`;
+  const pals = S.tpl ? PAL2 : PALETTES, pal = S.pals[S.tpl], lay = S.layouts[S.tpl];
+  const names = S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
+  cLook.innerHTML = `<h2>${T("٣. القالب والألوان", "3. Template and colours")}</h2><div class="tplrow">${[T("١ · شبكة نيون", "1 · Neon grid"), T("٢ · كولاج الشارع", "2 · Street collage")].map((n, i) => `<button class="btn ${S.tpl === i ? "pri" : ""}" data-tp="${i}">${n}</button>`).join("")}</div>
+  <div class="tplrow" style="margin-top:10px">${[0, 1, 2, 3, 4, 5].slice(0, S.tpl ? 5 : 6).map((n) => `<button class="btn ${lay === n ? "pri" : ""}" data-l="${n}">${!n ? T("تلقائي", "Auto") : S.tpl ? "ABCD"[n - 1] : n + " · " + L[n - 1].media.length + "▦"}</button>`).join("")}</div>
+  <div class="tplrow" style="margin-top:10px">${pals.map((p, i) => `<button class="tplpal ${p.join() === pal.join() ? "on" : ""}" data-p="${i}">${p.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("")}</div>
+  <div class="tplrow" style="margin-top:10px">${names.map((n, i) => `<label class="mu"><input type="color" data-c="${i}" value="${pal[i]}"> ${n}</label>`).join("")}</div>
+  <div class="tplrow" style="margin-top:10px"><label class="mu"><input type="checkbox" data-a="logoOn" ${S.logoOn ? "checked" : ""}> ${T("إظهار الشعار", "Show logo")}</label><label class="btn">${T("شعارك", "Your logo")}<input type="file" data-a="logo" accept="image/*" hidden></label></div>
+  ${S.tpl ? `<input type="text" data-a="tape1" dir="auto" placeholder="${T("نص الشريط ١", "Tape 1 text")}" value="${esc(S.tape1)}"><input type="text" data-a="tape2" dir="auto" placeholder="${T("نص الشريط ٢", "Tape 2 text")}" value="${esc(S.tape2)}">` : ""}`;
+  cText.innerHTML = `<h2>${T("٤. النص من كلامك", "4. Text from your words")}</h2><div class="mu">${T("الذكاء يكتب ما تقوله، وتضيء الكلمات مع صوتك. عدّل أي سطر.", "AI writes what you say and the words light up with your voice. Edit any line.")}</div><div class="ctl"><button class="btn pri" data-a="ai" ${S.buf && !S.busy ? "" : "disabled"}>${S.busy ? T("جارٍ الاستماع…", "Listening…") : T("✨ اكتب كلامي", "✨ Write my words")}</button></div>
+  <input type="text" data-a="title" placeholder="${T("عنوان كبير (اختياري)", "Big headline (optional)")}" value="${esc(S.title)}"><input type="text" data-a="cta" placeholder="${S.tpl ? T("عنوان موقعك: sawalef.site", "Your web address: sawalef.site") : T("نص الزر: تابعنا للمزيد", "Button text: Follow for more")}" value="${esc(S.cta)}">
+  <div class="tplsegs">${S.segs.map((s, i) => `<div class="tplseg"><span class="mu">${fmt(s.start)}</span><input type="text" dir="auto" data-s="${i}" value="${esc(s.text)}"><input type="text" dir="auto" data-k="${i}" value="${esc(s.kw)}" title="${T("الكلمة المميزة", "Highlighted word")}"></div>`).join("")}</div>`;
+  cOut.innerHTML = `<div class="ctl"><button class="btn pri" data-a="exp" ${S.buf && !S.busy ? "" : "disabled"}>${T("تصدير MP4", "Export MP4")}</button></div>`;
+  const on = (sel, ev, fn) => $$(sel).forEach((e) => (e[ev] = () => fn(e)));
+  on('[data-a="add"]', "onchange", async (e) => { for (const f of [...e.files].slice(0, 4 - S.extra.length)) { try { S.extra.push(await loadMedia(f)); } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); } } ui(); seek(S.t); });
+  on("[data-del]", "onclick", (e) => { S.extra.splice(+e.dataset.del, 1); ui(); seek(S.t); });
+  on("[data-tp]", "onclick", (e) => { S.tpl = +e.dataset.tp; ui(); seek(S.t < 3.2 ? Math.min(3.2, S.dur || 3.2) : S.t); });
+  on('[data-a="tape1"]', "oninput", (e) => { S.tape1 = e.value; paint(); });
+  on('[data-a="tape2"]', "oninput", (e) => { S.tape2 = e.value; paint(); });
+  on("[data-l]", "onclick", (e) => { S.layouts[S.tpl] = +e.dataset.l; ui(); const t = S.t; if (t < 3.2) S.t = Math.min(3.2, S.dur || 3.2); seek(S.t); });
+  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = (S.tpl ? PAL2 : PALETTES)[+e.dataset.p].slice(); ui(); paint(); });
+  on("[data-c]", "oninput", (e) => { S.pals[S.tpl][+e.dataset.c] = e.value; paint(); });
+  on('[data-a="logoOn"]', "onchange", (e) => { S.logoOn = e.checked; paint(); });
+  on('[data-a="logo"]', "onchange", async (e) => { try { S.logo = (await loadMedia(e.files[0])).el; S.logoOn = true; ui(); paint(); } catch { toast(T("تعذّر فتح الشعار", "Couldn't open the logo"), true); } });
+  on('[data-a="title"]', "oninput", (e) => { S.title = e.value; paint(); });
+  on('[data-a="cta"]', "oninput", (e) => { S.cta = e.value; paint(); });
+  on("[data-s]", "oninput", (e) => { const s = S.segs[+e.dataset.s]; s.text = e.value; s.wt = null; paint(); });
+  on("[data-k]", "oninput", (e) => { S.segs[+e.dataset.k].kw = e.value; paint(); });
+  on('[data-a="ai"]', "onclick", analyse);
+  on('[data-a="exp"]', "onclick", exportMp4);
+}
+async function setMode(v) {
+  if (v === S.on) return; stop(); window.WADH?.stop(); S.on = v; document.body.classList.toggle("tplmode", v); ui();
+  if (v) { await fonts(); seek(S.buf ? Math.max(S.t, Math.min(3.2, S.dur)) : 3.2); }
+}
+let fontsP = null;
+function fonts() { return (fontsP ||= Promise.all(["arabic", "latin"].map((sub) => new FontFace("SwLalezar", `url(https://cdn.jsdelivr.net/npm/@fontsource/lalezar@5/files/lalezar-${sub}-400-normal.woff2)`, { unicodeRange: sub === "arabic" ? "U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF" : "U+0000-05FF,U+2000-206F" }).load().then((f) => document.fonts.add(f)))).catch(() => {})); }
+{ const i = new Image(); i.onload = () => { S.logo = i; paint(); }; i.src = LOGO_URL; }
+/* ---------- the clip (the same upload box as the 3D tab) ---------- */
+let loadN = 0;
+async function takeFile(f) {
+  if (!f) return; const n = ++loadN; stop(); S.file = f; S.segs = []; S.buf = null; S.main = null; S.t = 0; ui();
+  try { const ac = new AudioContext(); const buf = await ac.decodeAudioData(await f.arrayBuffer()); ac.close(); if (n !== loadN) return; S.buf = buf; S.dur = buf.duration; }
+  catch { if (S.on) toast(T("تعذّر قراءة الصوت من هذا الملف", "Couldn't read audio from this file"), true); return; }
+  if (f.type.startsWith("video/")) { try { const m = await loadMedia(f); if (n !== loadN) return; S.main = m; } catch {} }
+  ui(); if (S.on) seek(Math.min(3.2, S.dur));
+}
+$("#file").addEventListener("change", (e) => takeFile(e.target.files[0]));
+$("#drop").addEventListener("drop", (e) => takeFile(e.dataTransfer.files[0]));
+/* ---------- play / seek ---------- */
+let actx = null, node = null, t0 = 0, raf = 0;
+const videos = () => sources().filter((m) => m.video);
+const vt = (m, t) => (m === S.main ? Math.min(t, m.dur - 0.05) : t % Math.max(0.1, m.dur - 0.05));
+function stop() { if (!S.playing) return; S.playing = false; cancelAnimationFrame(raf); node?.stop(); node = null; videos().forEach((m) => m.el.pause()); $('[data-a="play"]', stage).textContent = "▶"; }
+function play() {
+  if (!S.buf) return toast(T("ارفع مقطعاً أولاً", "Upload a clip first")); if (S.t >= S.dur - 0.1) S.t = 0;
+  actx ||= new AudioContext(); actx.resume(); node = actx.createBufferSource(); node.buffer = S.buf; node.connect(actx.destination); node.start(0, S.t); t0 = actx.currentTime - S.t; S.playing = true; $('[data-a="play"]', stage).textContent = "❚❚";
+  videos().forEach((m) => { m.el.loop = m !== S.main; m.el.currentTime = vt(m, S.t); m.el.play().catch(() => {}); });
+  const tick = () => { if (!S.playing) return; S.t = Math.min(S.dur, actx.currentTime - t0); paint(); if (S.t >= S.dur) return stop(); raf = requestAnimationFrame(tick); }; tick();
+}
+const seekVideo = (m, t) => new Promise((ok) => { const v = m.el, x = vt(m, t); if (Math.abs(v.currentTime - x) < 0.001 && v.readyState >= 2) return ok(); const done = () => { clearTimeout(h); v.removeEventListener("seeked", done); ok(); }, h = setTimeout(done, 1500); v.addEventListener("seeked", done); v.currentTime = x; });
+let seekN = 0;
+async function seek(t) { stop(); S.t = t; const n = ++seekN; paint(); await Promise.all(videos().map((m) => seekVideo(m, t))); if (n === seekN) paint(); }
+$('[data-a="play"]', stage).onclick = () => (S.playing ? stop() : play());
+$('[data-a="seek"]', stage).oninput = (e) => seek((e.target.value / 1000) * (S.dur || 0));
+/* ---------- AI: through the studio page, like the 3D tab ---------- */
+function wav16k() { const sr = 16000, n = Math.floor(Math.min(S.dur, 300) * sr), a = S.buf.getChannelData(0), r = S.buf.sampleRate / sr, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, a[Math.floor(i * r)] || 0)) * 32767, true); return b; }
+const PROMPT = () => `Transcribe this clip for on-screen captions. Write the words exactly as spoken, in the language spoken (Arabic in Arabic script; do not translate). Split into short sentences of at most 9 words, in time order. For each give start and end in seconds, text, kw (the single most important word, copied exactly from text) and wt (start time in seconds of every word of text, same count as the words). The clip is ${S.dur.toFixed(1)} seconds long.`;
+const SCHEMA = { type: "OBJECT", properties: { segments: { type: "ARRAY", items: { type: "OBJECT", properties: { start: { type: "NUMBER" }, end: { type: "NUMBER" }, text: { type: "STRING" }, kw: { type: "STRING" }, wt: { type: "ARRAY", items: { type: "NUMBER" } } }, required: ["start", "end", "text", "kw"] } } }, required: ["segments"] };
+const pend = {}; let rid = 0;
+addEventListener("message", (e) => { const d = e.data || {}; if (d.type === "fx-asr-res" && pend[d.id]) { const p = pend[d.id]; delete pend[d.id]; d.error ? p.no(new Error(d.error)) : p.ok(d.data); } if (d.type === "fx-lang") setTimeout(() => { ui(); paint(); }, 0); });
+const askAI = (wav) => new Promise((ok, no) => { if (parent === window) return no(new Error(T("افتح هذه الصفحة من داخل الاستوديو", "Open this page from inside the studio"))); const id = "tpl" + ++rid; pend[id] = { ok, no }; parent.postMessage({ type: "fx-asr", id, wav, prompt: PROMPT(), schema: SCHEMA }, "*"); setTimeout(() => { if (pend[id]) { delete pend[id]; no(new Error(T("انتهت المهلة", "Timed out"))); } }, 320000); });
+async function analyse() {
+  if (S.busy) return; S.busy = true; ui(); const n = loadN;
+  try { const res = await askAI(wav16k()); if (n !== loadN) throw new Error(T("تغيّر المقطع", "The clip changed")); const list = (res?.segments || []).filter((s) => s.text && s.end > s.start).sort((a, b) => a.start - b.start); if (!list.length) throw new Error(T("لم يُفهم الكلام في المقطع", "No speech was understood")); S.segs = list; toast(T("جاهز ✓", "Ready ✓")); }
+  catch (e) { toast(T("لم ينجح التحليل: ", "Analysis failed: ") + (e?.message || e), true); }
+  S.busy = false; ui(); seek(Math.min(S.dur, S.segs[0] ? S.segs[0].start + 1.6 : 2.2));
+}
+/* ---------- export ---------- */
+let cancel = false;
+function modal(on, step = "", q = 0) { const o = $("#rov"); o.hidden = !on; if (!on) return; $("#rttl").textContent = T("جارٍ تصدير الفيديو", "Rendering your video"); $("#rstep").textContent = step; $("#rpct").textContent = Math.round(q * 100) + "%"; $("#rfg").setAttribute("stroke-dashoffset", String(402.1 * (1 - q))); $("#rcancel").textContent = T("إلغاء", "Cancel"); }
+$("#rcancel").addEventListener("click", () => (cancel = true));
+async function exportMp4() {
+  if (!S.buf || S.busy) return; stop(); S.busy = true; cancel = false; ui(); modal(true, T("تحميل المحرك…", "Loading the encoder…"));
+  try {
+    await fonts();
+    const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, canEncodeVideo, canEncodeAudio } = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm");
+    let vc = null; for (const c of ["avc", "vp9", "av1"]) if (await canEncodeVideo(c, { width: W, height: H })) { vc = c; break; } if (!vc) throw new Error(T("المتصفح لا يدعم ترميز الفيديو", "This browser can't encode video"));
+    let ac = null; for (const c of ["aac", "opus"]) if (await canEncodeAudio(c)) { ac = c; break; } if (!ac) throw new Error(T("المتصفح لا يدعم ترميز الصوت", "This browser can't encode audio"));
+    const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+    const o = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() }); const vs = new CanvasSource(c, { codec: vc, quality: QUALITY_HIGH }), as = new AudioBufferSource({ codec: ac, quality: QUALITY_HIGH }); o.addVideoTrack(vs, { frameRate: 30 }); o.addAudioTrack(as); await o.start();
+    const N = Math.ceil(S.dur * 30);
+    for (let i = 0; i < N; i++) { if (cancel) { await o.cancel?.(); throw new Error(T("أُلغي التصدير", "Export cancelled")); } const t = i / 30; await Promise.all(videos().map((m) => seekVideo(m, t))); draw(g, t); await vs.add(t, 1 / 30); if (i % 5 === 0) { modal(true, `${i + 1} / ${N}`, (i / N) * 0.97); await new Promise((r) => setTimeout(r, 0)); } }
+    await as.add(S.buf); await o.finalize();
+    const blob = new Blob([o.target.buffer], { type: "video/mp4" }), name = (S.file?.name || "story").replace(/\.[^.]+$/, "") + "-story.mp4";
+    if (parent !== window) parent.postMessage({ type: "fx-save", data: blob, filename: name }, "*"); else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); }
+    window.__tplLast = blob; toast(T("تم التصدير ✓", "Exported ✓"));
+  } catch (e) { toast(T("تعذّر التصدير: ", "Export failed: ") + (e?.message || e), true); }
+  S.busy = false; modal(false); ui(); seek(S.t);
+}
+S.pals[1] = PAL2[0].slice(); ui();
+window.SWTPL = { S, draw, seek, setMode, pages };
+})();

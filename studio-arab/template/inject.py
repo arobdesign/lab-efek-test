@@ -1,0 +1,14 @@
+# Adds the Template tab to the "Talk to cartoon" page inside studio.html; every other byte stays the same.
+import sys,re,base64,gzip,pathlib
+src,dst=sys.argv[1],sys.argv[2]; here=pathlib.Path(__file__).parent
+s=open(src,encoding='utf-8',newline='').read()
+m=re.search(r'window\.__WDGZ="([A-Za-z0-9+/=]+)"',s); page=gzip.decompress(base64.b64decode(m.group(1))).decode()
+page=re.sub(r'<script type="module" data-swtpl>.*?</script>','',page,flags=re.S)
+logo='data:image/svg+xml;base64,'+base64.b64encode((here/'logo.svg').read_bytes()).decode()
+js=(here/'tpl.js').read_text().replace('__LOGO__',logo); assert '</script' not in js
+# wait for the 3D tab's module (it has top-level await) before touching its DOM
+js='const go=()=>window.READY?'+'start():setTimeout(go,100);\nfunction start(){'+js+'}\ngo();'
+i=page.rindex('</body>'); page=page[:i]+'<script type="module" data-swtpl>'+js+'</script>'+page[i:]
+b=base64.b64encode(gzip.compress(page.encode(),9,mtime=0)).decode()
+open(dst,'w',encoding='utf-8',newline='').write(s[:m.start(1)]+b+s[m.end(1):])
+print(len(s),'->',len(s)+len(b)-len(m.group(1)))
