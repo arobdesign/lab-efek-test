@@ -13,7 +13,7 @@ const typed = (a, [st, d, off], i, n) => ez((a - st - (off * i) / Math.max(1, n)
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 10; };
 const clamp = (v) => Math.max(0, Math.min(1, v)), out = (v) => 1 - Math.pow(1 - clamp(v), 3), back = (v) => { v = clamp(v) - 1; return 1 + 2.7 * v * v * v + 1.7 * v * v; };
 const PALETTES = [["#cdf51e", "#18182a", "#07103a", "#e3ffd9"], ["#ec4899", "#1d1038", "#3b0a5c", "#ffffff"], ["#ffc93c", "#14110a", "#3a2405", "#fff6dc"], ["#38e8ff", "#07161c", "#062f4a", "#eafcff"], ["#ff5a36", "#f6efe2", "#eadfc8", "#23180f"]];
-const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, txt: {}, capK: {}, segs: [], tpl: 0, pals: [PALETTES[0].slice(), null, null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
+const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, pan: {}, txt: {}, capK: {}, segs: [], tpl: 0, pals: [PALETTES[0].slice(), null, null, null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
 /* the five layouts, in 1080x1920 units. media: [x,y,w,h] */
 const L = [
   { logo: [390, 120], media: [[170, 350, 740, 900]], text: [70, 1290, 940, 370, 150], pill: [146, 1700, 788, 134], bursts: [[1070, 290, 150], [40, 1140, 82]], boxes: [[95, 400, 126], [892, 1150, 126]] },
@@ -36,12 +36,16 @@ const ZOOM = [[1, 0.5, 0.4], [1.3, 0.5, 0.38], [1.15, 0.3, 0.45], [1.42, 0.55, 0
 let HITS = [];
 function slot(g, key, m, x, y, w, h, z, push) {
   key = S.tpl + ":" + key;
-  if (g.canvas === cv) { const tf = g.getTransform(); HITS.push({ key, q: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([u, v]) => { const p = tf.transformPoint(new DOMPoint(u, v)); return [p.x, p.y]; }) }); }
-  const use = S.slots[key] || m; if (use) drawMedia(g, use, x, y, w, h, z, push);
+  z ||= ZOOM[0]; /* no picture loaded yet */
+  const use = S.slots[key] || m, p = S.pan[key], zz = p ? [z[0] * p.k, p.x, p.y] : z;
+  if (g.canvas === cv) { const tf = g.getTransform(); HITS.push({ key, w, h, use, z: zz, base: z[0], push, q: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([u, v]) => { const p = tf.transformPoint(new DOMPoint(u, v)); return [p.x, p.y]; }) }); }
+  if (use) drawMedia(g, use, x, y, w, h, zz, push);
 }
+/* the part of the picture that shows in a w x h box: its size in the picture's own pixels */
+function view(m, w, h, zz, push) { const e = m.el, mw = e.videoWidth || e.width, mh = e.videoHeight || e.height, k = Math.max(w / mw, h / mh) * zz * push; return { mw, mh, sw: w / k, sh: h / k }; }
 function drawMedia(g, m, x, y, w, h, z, push) {
-  const e = m.el, mw = e.videoWidth || e.width, mh = e.videoHeight || e.height, [zz, fx, fy] = z, k = Math.max(w / mw, h / mh) * zz * push, sw = w / k, sh = h / k;
-  g.drawImage(e, (mw - sw) * fx, (mh - sh) * fy, sw, sh, x, y, w, h);
+  const [zz, fx, fy] = z, { mw, mh, sw, sh } = view(m, w, h, zz, push);
+  g.drawImage(m.el, (mw - sw) * fx, (mh - sh) * fy, sw, sh, x, y, w, h);
 }
 /* ---------- pages and words ---------- */
 /* every upload runs through all the pages of its template, in order (1..5, or A..D). Longer clips go round again.
@@ -106,6 +110,7 @@ function draw(g, t) {
   if (S.tpl === 5) return joined(g, t, drawFashion);
   if (S.tpl === 6) return joined(g, t, drawFintech);
   if (S.tpl === 7) return startupPages(g, t);
+  if (S.tpl === 8) return vibrantPages(g, t);
   if (S.tpl === 2) return joined(g, t, drawNews);
   if (S.tpl === 3) return joined(g, t, drawTennis);
   if (S.tpl === 4) return joined(g, t, drawInsight);
@@ -517,6 +522,115 @@ function drawStartup(g, t, pi, a, s) {
   if (S.logoOn && S.logo) { const f = Math.min(190 / S.logo.width, 76 / S.logo.height), lw = S.logo.width * f, lh = S.logo.height * f, x = n === 1 ? 850 : 80, y = n === 1 ? 60 : n === 3 ? 1100 : 150; g.globalAlpha = kf(a, [[0.6, 0], [1.4, 1]]); if (n === 3 && g.globalAlpha > 0) { g.fillStyle = bg; g.beginPath(); g.roundRect(x - 16, y - 8, lw + 32, lh + 16, 18); g.fill(); } g.drawImage(S.logo, x, y, lw, lh); g.globalAlpha = 1; }
   g.restore();
 }
+/* ---------- template 9: "Vibrant & Bold" reels, five pages; timing follows the original files, in seconds ---------- */
+const PAL9 = [["#ebf62e", "#ffffff", "#101010", "#f6602e"], ["#ff5fb0", "#ffffff", "#17101c", "#7b5cff"], ["#3ee6c1", "#ffffff", "#0c1a1f", "#ff7a3d"], ["#ffb319", "#fff7e6", "#14110c", "#e8432e"]];
+function star(g, x, y, r, rot, col) { if (r <= 0) return; g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = col; for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 4); g.fillRect(-r * 0.17, -r, r * 0.34, r * 2); } g.restore(); }
+function heart(g, x, y, r) { g.moveTo(x, y + r * 0.95); g.bezierCurveTo(x - r * 1.5, y - r * 0.05, x - r * 0.95, y - r * 1.2, x, y - r * 0.45); g.bezierCurveTo(x + r * 0.95, y - r * 1.2, x + r * 1.5, y - r * 0.05, x, y + r * 0.95); g.closePath(); }
+/* a giant word repeated along one row, scrolling; the first copy on screen can be tapped */
+function marquee(g, str0, cy, px0, col, off, tap) {
+  const { key, str, k } = own(str0), px = px0 * k; g.save(); g.direction = rtlOf(str) ? "rtl" : "ltr"; g.textAlign = "left"; g.textBaseline = "middle"; g.font = F(px); g.fillStyle = col;
+  const w = g.measureText(str).width, step = w + px * 0.3; let first = tap;
+  for (let x = (((off % step) + step) % step) - step; x < 2000; x += step) { g.fillText(str, x, cy); if (first && x + w > 200) { reg(g, key, x, cy - px * 0.55, w, px * 1.1); first = false; } }
+  g.restore();
+}
+function vibrantPages(g, t) {
+  const P = pages(); let pi = P.findIndex((p) => t >= p.a && t < p.b); if (pi < 0) pi = P.length - 1;
+  drawVibrant(g, t, pi, (t - P[pi].a) * Math.max(1, 4.5 / Math.max(0.5, P[pi].b - P[pi].a)), segAt(t));
+}
+function drawVibrant(g, t, pi, a, s) {
+  const [acc, light, dark, flash] = S.pals[8], n = pi % 5, src = sources(), m = src[pi % src.length], z = ZOOM[src.length > 1 ? 0 : pi % 2];
+  const onAcc = lum(acc) > 140 ? "#101010" : "#ffffff";
+  const keys = []; const from = Math.max(0, S.segs.indexOf(s)); for (let i = 0; i < S.segs.length && keys.length < 2; i++) { const w = clean(S.segs[(from + i) % S.segs.length].kw); if (w && !keys.includes(w)) keys.push(w); }
+  [T("جديد", "New"), T("قصتك", "Story")].forEach((w) => { if (keys.length < 2 && !keys.includes(w)) keys.push(w); });
+  const brand = S.tape1 || S.cta || "sawalef.site", footA = S.tape2 || T("تابعنا للمزيد", "Follow for more"), footB = T("إصدار جديد", "New release"), big = S.title || keys[0];
+  g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0); g.fillStyle = dark; g.fillRect(0, 0, W, H);
+  const photo = (x, y, w, h, path) => { g.save(); g.beginPath(); if (path) path(); else g.rect(x, y, w, h); g.clip(); g.fillStyle = "#e6e6e6"; g.fillRect(x, y, w, h); slot(g, n, m, x, y, w, h, z, 1.12 - 0.12 * ez(a / 1.6) + 0.008 * Math.max(0, a - 1.6)); g.restore(); };
+  /* soft shade so light words stay readable over any footage */
+  const shade = (y0, y1, al) => { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, hexA(dark, 0)); gr.addColorStop(1, hexA(dark, al)); g.fillStyle = gr; g.fillRect(0, Math.min(y0, y1), W, Math.abs(y1 - y0)); };
+  const say = (box, text, mark, on, spare) => { if (s) caption(g, s, t, box, { text, accent: mark, bg1: on }); else textIn(g, S.title || spare || T("كلامك يظهر هنا", "Your words appear here"), box[0] + box[2] / 2, box[1] + box[3] / 2, box[2], box[4] * 0.9, text); };
+  const foot = (col, at = 0) => { const q = ez((a - at) / 0.6); if (q <= 0) return; const y = 1800 + 140 * (1 - q); textIn(g, footA, 800, y, 440, 54, col); textIn(g, footB, 260, y, 420, 54, col); };
+  const tag = (col) => textIn(g, brand, 540, 105, 620, 46, col);
+  const sides = (col) => { for (const [x, str, y] of [[56, footB, 560], [56, brand, 1360], [1024, footB, 560], [1024, footA, 1360]]) { g.save(); g.translate(x, y); g.rotate(x < 540 ? -Math.PI / 2 : Math.PI / 2); textIn(g, str, 0, 0, 440, 36, col); g.restore(); } };
+  if (n === 0) {
+    if (a < 1.6) {
+      photo(0, 0, W, H); shade(700, 0, 0.55); shade(1150, H, 0.6);
+      const bar = 190 * ez((a - 0.3) / 1.3); g.fillStyle = acc; g.fillRect(0, 0, W, bar); g.fillRect(0, H - bar, W, bar);
+      g.save(); g.translate(0, -420 * (1 - out(a / 0.9))); say([110, 260, 860, 380, 140], acc, light, dark); g.restore();
+      g.save(); g.translate(0, 520 * (1 - out(a / 0.9))); textIn(g, keys[0], 540, 1480, 900, 190, acc); g.restore();
+      star(g, 150, 960, 80, t * 1.4, light); sides(light);
+    } else {
+      g.fillStyle = acc; g.fillRect(0, 0, W, H); const u = a - 1.6;
+      for (let i = 0; i < 4; i++) marquee(g, big, 200 + i * 400, 330, dark, (i % 2 ? -1 : 1) * u * 120 + i * 210, i === 0);
+      photo(150, 420, 780, 830); star(g, 850, 1220, 95 * back((u - 0.1) / 0.7), t * 1.4, light);
+      g.fillStyle = dark; g.beginPath(); g.roundRect(50, 1420, 980, 300, 34); g.fill();
+      say([90, 1435, 900, 270, 96], light, acc, onAcc); foot(dark);
+    }
+  }
+  if (n === 1) {
+    photo(0, 0, W, H);
+    if (a < 1.6) {
+      shade(800, H, 0.65); const q = out(a / 1.1);
+      textIn(g, T("اسمع", "Listen"), 640 + 700 * (1 - q), 1070, 500, 70, light); textIn(g, keys[1], 450 - 800 * (1 - q), 1190, 800, 140, light); textIn(g, keys[0], 600 + 800 * (1 - q), 1400, 900, 250, light);
+      const f = clamp((a - 0.2) / 1.4); if (a > 0.2) star(g, 250 + 900 * f * f, 820 - 60 * Math.sin(f * 3.14), 90, t * 3, acc);
+      textIn(g, brand, 540, 1780 + 200 * (1 - ez(a / 0.8)), 620, 46, acc);
+    } else {
+      const u = a - 1.6, top = 420 + 220 * ez(u / 0.5);
+      shade(1250, H, 0.5); g.fillStyle = dark; g.fillRect(0, 0, W, top);
+      g.save(); g.translate(165, 960); g.rotate(-Math.PI / 2); g.translate(-960, -540); marquee(g, big, 540, 300, acc, u * 110, true); g.restore();
+      textIn(g, brand, 830, 90, 380, 40, light); say([330, 140, 700, Math.max(260, top - 190), 100], acc, light, dark);
+      star(g, 950, top + 30, 85 * back(u / 0.6), t * 1.6, light); star(g, 250, 1640, 80 * back((u - 0.3) / 0.6), -t * 1.6, light);
+    }
+  }
+  if (n === 2) {
+    if (a < 1.0) {
+      g.fillStyle = acc; g.fillRect(0, 0, W, H); tag(onAcc); say([110, 480, 860, 900, 220], onAcc, light, dark); foot(onAcc);
+    } else if (a < 1.8) {
+      photo(0, 0, W, H); g.fillStyle = hexA(flash, 0.62); g.fillRect(0, 0, W, H); const w = ez((a - 1.4) / 0.2) * (1 - ez((a - 1.65) / 0.15)); g.fillStyle = hexA(light, w * 0.92); g.fillRect(0, 0, W, H);
+      tag("#101010"); say([110, 480, 860, 900, 220], "#101010", light, "#101010"); foot("#101010");
+    } else {
+      const u = a - 1.8; photo(0, 0, W, H); shade(380, 0, 0.45); shade(1000, H, 0.7); tag(light);
+      const q = ez(u / 1.0); star(g, 540, 1000 - 660 * q, 95 * back(u / 0.6), t * 1.5, acc);
+      g.save(); g.translate(0, 80 * (1 - ez(u / 0.6))); say([80, 1290, 920, 400, 120], acc, light, "#101010"); g.restore(); foot(light);
+    }
+  }
+  if (n === 3) {
+    if (a < 1.0) { photo(0, 0, W, H); shade(1500, H, 0.5); star(g, 260, 620, 140 * back((a - 0.15) / 0.5), t * 2, acc); foot(light, 0.15); }
+    else if (a < 2.0) {
+      const u = a - 1.0; g.fillStyle = dark; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 4; i++) marquee(g, big, 230 + i * 420, 340, acc, (i % 2 ? -1 : 1) * u * 170 + i * 180, i === 0);
+      const r = 450 - 110 * out(u / 0.5); photo(540 - r, 960 - r, r * 2, r * 2, () => heart(g, 540, 960, r)); foot(light);
+    } else {
+      const u = a - 2.0; photo(0, 0, W, H); shade(760, 0, 0.55); shade(1100, H, 0.65);
+      typedIn(g, u, 0, 0.9, 80, 130, 920, 420, () => say([80, 160, 920, 420, 130], light, acc, onAcc));
+      typedIn(g, u, 0.2, 1.1, 80, 1380, 920, 130, () => textIn(g, keys[0], 540, 1445, 900, 160, light));
+      typedIn(g, u, 0.5, 1.4, 80, 1550, 920, 130, () => textIn(g, keys[1], 540, 1615, 900, 160, light));
+      /* the heart splits in two and closes again */
+      const gap = u > 0.5 ? 150 * Math.sin(Math.PI * clamp((u - 0.5) / 1.2)) : 0, beat = 1 + 0.07 * Math.max(0, Math.sin(t * 6));
+      for (const d of [-1, 1]) { g.save(); g.translate(540 + d * gap, 1170); g.rotate(d * gap * 0.002); g.scale(beat, beat); g.beginPath(); g.rect(d < 0 ? -220 : 0, -220, 220, 440); g.clip(); g.fillStyle = acc; g.beginPath(); heart(g, 0, 0, 115); g.fill(); g.restore(); }
+      star(g, 990, 70, 120 * back(u / 0.6), t, acc); foot(light);
+    }
+  }
+  if (n === 4) {
+    if (a < 1.2) {
+      const column = (x, dir, off) => { g.save(); g.translate(x, 960); g.rotate(dir * Math.PI / 2); g.translate(-960, -540); marquee(g, big, 540, 310, light, a * 260 + off, x < 540); g.restore(); };
+      column(150, -1, 0); column(930, 1, 400);
+      const r = back(a / 0.6); g.save(); g.translate(540, 960); g.scale(0.85 + 0.15 * r, 0.85 + 0.15 * r); g.translate(-540, -960); photo(220, 520, 640, 880); g.restore();
+      const badge = (x, y, fn) => { g.fillStyle = acc; g.beginPath(); g.arc(x, y, 92 * Math.max(0, back((a - 0.15) / 0.5)), 0, 7); g.fill(); if (a > 0.45) fn(); };
+      badge(240, 530, () => { g.fillStyle = "#101010"; g.beginPath(); heart(g, 240, 530, 46); g.fill(); }); badge(240, 1390, () => star(g, 240, 1390, 52, t * 1.5, "#101010")); star(g, 880, 930, 100 * back((a - 0.3) / 0.6), t * 1.5, acc);
+      say([90, 1520, 900, 300, 96], acc, light, "#101010");
+    } else {
+      const u = a - 1.2; photo(0, 0, W, H); shade(1100, H, 0.7);
+      g.save(); g.beginPath(); g.rect(0, 0, W, 1360); g.clip();
+      for (let i = -1; i < 4; i++) { const y = ((i * 500 - u * 150) % 2000 + 2000) % 2000 - 250; textIn(g, big, 360, y, 640, 130, acc); textIn(g, footB, 360, y + 135, 640, 100, acc); }
+      g.restore();
+      g.fillStyle = light; g.beginPath(); g.arc(925, 960, 105 * Math.max(0, back(u / 0.6)), 0, 7); g.fill(); if (u > 0.3) star(g, 925, 960, 60, t * 1.5, "#101010");
+      say([90, 1420, 900, 330, 112], light, acc, onAcc); sides(light);
+    }
+  }
+  if (S.logoOn && S.logo) { const f = Math.min(200 / S.logo.width, 90 / S.logo.height), lw = S.logo.width * f, lh = S.logo.height * f; g.drawImage(S.logo, 60, 60, lw, lh); }
+  g.restore();
+}
+
 /* ---------- UI ---------- */
 const css = document.createElement("style");
 css.textContent = `.tpltabs{display:flex;gap:8px;margin-bottom:12px}.tpltabs .btn{flex:1}.tplmode .wrap>div:last-child>.card:not(:first-of-type):not(.tplc),.tplmode .wrap>div:first-child>:not(.tplstage),.tplmode #exp{display:none!important}
@@ -554,10 +668,36 @@ $('[data-a="edminus"]', ed).onclick = () => size(1 / 1.15);
 $('[data-a="edplus"]', ed).onclick = () => size(1.15);
 $('[data-a="edreset"]', ed).onclick = () => { const i = capIx(editing); if (i >= 0) { delete S.capK[S.tpl]; setText(edWas); } else { delete S.txt[editing]; paint(); } $('[data-a="edtext"]', ed).value = edWas; };
 $('[data-a="edok"]', ed).onclick = () => { closeEd(); paint(); };
+/* drag a photo box to move the picture inside it; the bar under the preview zooms it */
+const bar = document.createElement("div"); bar.className = "tpled tplpan"; bar.hidden = true;
+bar.innerHTML = `<div class="tplrow"><span class="mu" data-a="panlbl"></span><button class="btn" data-a="zout">−</button><button class="btn" data-a="zin">+</button><button class="btn" data-a="panreset"></button><button class="btn pri" data-a="panok">✓</button></div>`;
+stage.insertBefore(bar, ed.nextSibling);
+let drag = null, dragged = false, panKey = null;
+const panOf = (h) => (S.pan[h.key] ||= { x: h.z[1], y: h.z[2], k: 1.2 });
+function openPan(key) { panKey = key; $('[data-a="panlbl"]', bar).textContent = T("اسحب لتحريك الصورة", "Drag to move the picture"); $('[data-a="panreset"]', bar).textContent = T("رجّع الأصلي", "Reset"); bar.hidden = false; }
+const zoomPan = (f) => { const p = S.pan[panKey]; if (p) { p.k = Math.min(3, Math.max(1, p.k * f)); paint(); } };
+$('[data-a="zout"]', bar).onclick = () => zoomPan(1 / 1.12);
+$('[data-a="zin"]', bar).onclick = () => zoomPan(1.12);
+$('[data-a="panreset"]', bar).onclick = () => { delete S.pan[panKey]; bar.hidden = true; paint(); };
+$('[data-a="panok"]', bar).onclick = () => { bar.hidden = true; };
+cv.style.touchAction = "none";
+cv.addEventListener("pointerdown", (e) => { dragged = false; if (S.busy || e.button > 0) return; const h = hit(e, HITS); drag = h && h.use ? { h, x: e.clientX, y: e.clientY, on: false } : null; if (drag) cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  if (!drag.on) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return; drag.on = dragged = true; stop(); closeEd(); panOf(drag.h); openPan(drag.h.key); drag.x = e.clientX; drag.y = e.clientY; }
+  const r = cv.getBoundingClientRect(), dx = ((e.clientX - drag.x) * cv.width) / r.width, dy = ((e.clientY - drag.y) * cv.height) / r.height; drag.x = e.clientX; drag.y = e.clientY;
+  /* the movement measured along the box's own sides, so tilted boxes follow the finger too */
+  const { h } = drag, p = panOf(h), [q0, q1, , q3] = h.q, ux = q1[0] - q0[0], uy = q1[1] - q0[1], vx = q3[0] - q0[0], vy = q3[1] - q0[1], det = ux * vy - uy * vx; if (!det) return;
+  const along = (dx * vy - dy * vx) / det, down = (ux * dy - uy * dx) / det, { mw, mh, sw, sh } = view(h.use, h.w, h.h, h.base * p.k, h.push);
+  if (mw - sw > 1) p.x = clamp(p.x - (along * sw) / (mw - sw));
+  if (mh - sh > 1) p.y = clamp(p.y - (down * sh) / (mh - sh));
+  paint();
+});
+for (const ev of ["pointerup", "pointercancel"]) cv.addEventListener(ev, () => (drag = null));
 /* a tap goes to the text under it first, then to the photo box */
-cv.addEventListener("click", (e) => { if (S.busy) return; const tx = hit(e, TXT); if (tx) { stop(); return openEd(tx.key); } const h = hit(e, HITS); if (!h) return; stop(); closeEd(); picked = h.key; pick.value = ""; pick.click(); });
+cv.addEventListener("click", (e) => { if (S.busy) return; if (dragged) { dragged = false; return; } const tx = hit(e, TXT); if (tx) { stop(); return openEd(tx.key); } const h = hit(e, HITS); if (!h) return; stop(); closeEd(); picked = h.key; pick.value = ""; pick.click(); });
 cv.addEventListener("pointermove", (e) => { cv.style.cursor = hit(e, TXT) ? "text" : hit(e, HITS) ? "pointer" : ""; });
-pick.addEventListener("change", async () => { const f = pick.files[0], key = picked; if (!f || !key) return; try { S.slots[key] = await loadMedia(f); } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); return; } ui(); seek(S.t); });
+pick.addEventListener("change", async () => { const f = pick.files[0], key = picked; if (!f || !key) return; try { S.slots[key] = await loadMedia(f); delete S.pan[key]; bar.hidden = true; } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); return; } ui(); seek(S.t); });
 const card = () => { const d = document.createElement("div"); d.className = "card tplc"; right.appendChild(d); return d; };
 const cMedia = card(), cLook = card(), cText = card(), cOut = card();
 const toast = (s, err) => { const e = $("#toast"); e.textContent = s; e.className = "toast show" + (err ? " err" : ""); clearTimeout(toast.h); toast.h = setTimeout(() => (e.className = "toast"), 4200); };
@@ -567,26 +707,26 @@ function paint() { if (!S.on) return; HITS = []; TXT = []; draw(cg, S.t); { cons
 function ui() {
   tabs.innerHTML = `<button class="btn ${S.on ? "" : "pri"}" data-m="0">🧊 ${T("ثلاثي الأبعاد تلقائي", "Automatic 3D")}</button><button class="btn ${S.on ? "pri" : ""}" data-m="1">🗂️ ${T("قالب", "Template")}</button>`;
   $$("[data-m]").forEach((b) => (b.onclick = () => setMode(b.dataset.m === "1")));
-  cMedia.innerHTML = `<h2>${T("٢. فيديوهات وصور الشبكة", "2. Videos and photos for the grid")}</h2><div class="mu">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="mu" style="margin-top:6px">${T("👆 اضغط أي خانة في الفيديو لتغيير صورتها، أو أي نص لتعديله وتكبيره.", "👆 Tap a box in the video to change its picture, or any text to edit and resize it.")}</div>${Object.keys(S.slots).length ? `<button class="btn" data-a="unslot" style="margin-top:8px">${T("رجّع الخانات الأصلية", "Reset the boxes")}</button>` : ""}<div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>`;
-  const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8][S.tpl], pal = S.pals[S.tpl];
-  const names = S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
-  cLook.innerHTML = `<h2>${T("٣. القالب والألوان", "3. Template and colours")}</h2><div class="tplrow">${[T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup")].map((n, i) => `<button class="btn ${S.tpl === i ? "pri" : ""}" data-tp="${i}">${n}</button>`).join("")}</div>
+  cMedia.innerHTML = `<h2>${T("٢. فيديوهات وصور الشبكة", "2. Videos and photos for the grid")}</h2><div class="mu">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="mu" style="margin-top:6px">${T("👆 اضغط أي خانة في الفيديو لتغيير صورتها، واسحبها لتحريك الصورة داخلها، أو اضغط أي نص لتعديله وتكبيره.", "👆 Tap a box in the video to change its picture, drag it to move the picture inside, or tap any text to edit and resize it.")}</div>${Object.keys(S.slots).length || Object.keys(S.pan).length ? `<button class="btn" data-a="unslot" style="margin-top:8px">${T("رجّع الخانات الأصلية", "Reset the boxes")}</button>` : ""}<div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>`;
+  const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9][S.tpl], pal = S.pals[S.tpl];
+  const names = S.tpl === 8 ? [T("اللون الأساسي", "Main"), T("الفاتح", "Light"), T("الداكن", "Dark"), T("الوميض", "Flash")] : S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
+  cLook.innerHTML = `<h2>${T("٣. القالب والألوان", "3. Template and colours")}</h2><div class="tplrow">${[T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup"), T("٩ · جريء وحيوي", "9 · Vibrant and bold")].map((n, i) => `<button class="btn ${S.tpl === i ? "pri" : ""}" data-tp="${i}">${n}</button>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px">${pals.map((p, i) => `<button class="tplpal ${p.join() === pal.join() ? "on" : ""}" data-p="${i}">${p.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px">${names.map((n, i) => `<label class="mu"><input type="color" data-c="${i}" value="${pal[i]}"> ${n}</label>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px"><label class="mu"><input type="checkbox" data-a="logoOn" ${S.logoOn ? "checked" : ""}> ${T("إظهار الشعار", "Show logo")}</label><label class="btn">${T("شعارك", "Your logo")}<input type="file" data-a="logo" accept="image/*" hidden></label></div>
-  ${S.tpl ? `<input type="text" data-a="tape1" dir="auto" placeholder="${S.tpl === 7 ? T("اسم علامتك", "Your brand name") : S.tpl === 6 ? T("اسم علامتك (إذا أخفيت الشعار)", "Your brand name (when the logo is off)") : S.tpl === 4 ? T("اسم القسم: رؤية السوق", "Section name: Market insight") : S.tpl === 3 ? T("الوسم الصغير: رياضتك وفريقك", "Small label: Your team sport") : S.tpl === 2 ? T("عنوان الشريط: خبر عاجل", "Bar title: BREAKING NEWS") : S.tpl === 5 ? T("نص الزر (اختياري)", "Button text (optional)") : T("نص الشريط ١", "Tape 1 text")}" value="${esc(S.tape1)}"><input type="text" data-a="tape2" dir="auto" placeholder="${S.tpl === 7 ? T("نص الزر: تابعنا", "Button text: Follow us") : S.tpl === 6 ? T("نص الزر: تابعنا للمزيد", "Button text: Follow for more") : S.tpl === 4 ? T("سطر البطاقة (اختياري)", "Card line (optional)") : S.tpl === 3 ? T("سطر إضافي (اختياري)", "Extra line (optional)") : S.tpl === 2 ? T("الشريط السفلي: تابعنا للمزيد", "Ticker: Follow for more") : S.tpl === 5 ? T("سطر يظهر قبل الكلام (اختياري)", "Line shown before speech (optional)") : T("نص الشريط ٢", "Tape 2 text")}" value="${esc(S.tape2)}">` : ""}`;
+  ${S.tpl ? `<input type="text" data-a="tape1" dir="auto" placeholder="${S.tpl === 8 || S.tpl === 7 ? T("اسم علامتك", "Your brand name") : S.tpl === 6 ? T("اسم علامتك (إذا أخفيت الشعار)", "Your brand name (when the logo is off)") : S.tpl === 4 ? T("اسم القسم: رؤية السوق", "Section name: Market insight") : S.tpl === 3 ? T("الوسم الصغير: رياضتك وفريقك", "Small label: Your team sport") : S.tpl === 2 ? T("عنوان الشريط: خبر عاجل", "Bar title: BREAKING NEWS") : S.tpl === 5 ? T("نص الزر (اختياري)", "Button text (optional)") : T("نص الشريط ١", "Tape 1 text")}" value="${esc(S.tape1)}"><input type="text" data-a="tape2" dir="auto" placeholder="${S.tpl === 8 ? T("السطر السفلي: تابعنا للمزيد", "Footer: Follow for more") : S.tpl === 7 ? T("نص الزر: تابعنا", "Button text: Follow us") : S.tpl === 6 ? T("نص الزر: تابعنا للمزيد", "Button text: Follow for more") : S.tpl === 4 ? T("سطر البطاقة (اختياري)", "Card line (optional)") : S.tpl === 3 ? T("سطر إضافي (اختياري)", "Extra line (optional)") : S.tpl === 2 ? T("الشريط السفلي: تابعنا للمزيد", "Ticker: Follow for more") : S.tpl === 5 ? T("سطر يظهر قبل الكلام (اختياري)", "Line shown before speech (optional)") : T("نص الشريط ٢", "Tape 2 text")}" value="${esc(S.tape2)}">` : ""}`;
   cText.innerHTML = `<h2>${T("٤. النص من كلامك", "4. Text from your words")}</h2><div class="mu">${T("الذكاء يكتب ما تقوله، وتضيء الكلمات مع صوتك. عدّل أي سطر.", "AI writes what you say and the words light up with your voice. Edit any line.")}</div><div class="ctl"><button class="btn pri" data-a="ai" ${S.buf && !S.busy ? "" : "disabled"}>${S.busy ? T("جارٍ الاستماع…", "Listening…") : T("✨ اكتب كلامي", "✨ Write my words")}</button></div>
   <input type="text" data-a="title" placeholder="${T("عنوان كبير (اختياري)", "Big headline (optional)")}" value="${esc(S.title)}"><input type="text" data-a="cta" placeholder="${S.tpl ? T("عنوان موقعك: sawalef.site", "Your web address: sawalef.site") : T("نص الزر: تابعنا للمزيد", "Button text: Follow for more")}" value="${esc(S.cta)}">
   <div class="tplsegs">${S.segs.map((s, i) => `<div class="tplseg"><span class="mu">${fmt(s.start)}</span><input type="text" dir="auto" data-s="${i}" value="${esc(s.text)}"><input type="text" dir="auto" data-k="${i}" value="${esc(s.kw)}" title="${T("الكلمة المميزة", "Highlighted word")}"></div>`).join("")}</div>`;
   cOut.innerHTML = `<div class="ctl"><button class="btn pri" data-a="exp" ${S.buf && !S.busy ? "" : "disabled"}>${T("تصدير MP4", "Export MP4")}</button></div>`;
   const on = (sel, ev, fn) => $$(sel).forEach((e) => (e[ev] = () => fn(e)));
   on('[data-a="add"]', "onchange", async (e) => { for (const f of [...e.files].slice(0, 4 - S.extra.length)) { try { S.extra.push(await loadMedia(f)); } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); } } ui(); seek(S.t); });
-  on('[data-a="unslot"]', "onclick", () => { S.slots = {}; ui(); seek(S.t); });
+  on('[data-a="unslot"]', "onclick", () => { S.slots = {}; S.pan = {}; bar.hidden = true; ui(); seek(S.t); });
   on("[data-del]", "onclick", (e) => { S.extra.splice(+e.dataset.del, 1); ui(); seek(S.t); });
-  on("[data-tp]", "onclick", (e) => { closeEd(); S.tpl = +e.dataset.tp; ui(); seek(S.t < 3.2 ? Math.min(3.2, S.dur || 3.2) : S.t); });
+  on("[data-tp]", "onclick", (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; ui(); seek(S.t < 3.2 ? Math.min(3.2, S.dur || 3.2) : S.t); });
   on('[data-a="tape1"]', "oninput", (e) => { S.tape1 = e.value; paint(); });
   on('[data-a="tape2"]', "oninput", (e) => { S.tape2 = e.value; paint(); });
-  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
+  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
   on("[data-c]", "oninput", (e) => { S.pals[S.tpl][+e.dataset.c] = e.value; paint(); });
   on('[data-a="logoOn"]', "onchange", (e) => { S.logoOn = e.checked; paint(); });
   on('[data-a="logo"]', "onchange", async (e) => { try { S.logo = (await loadMedia(e.files[0])).el; S.logoOn = true; ui(); paint(); } catch { toast(T("تعذّر فتح الشعار", "Couldn't open the logo"), true); } });
@@ -668,6 +808,6 @@ async function exportMp4() {
   } catch (e) { toast(T("تعذّر التصدير: ", "Export failed: ") + (e?.message || e), true); }
   S.busy = false; modal(false); ui(); seek(S.t);
 }
-S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); ui();
+S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); ui();
 window.SWTPL = { S, draw, seek, setMode, pages, hits: () => HITS, texts: () => TXT };
 })();
