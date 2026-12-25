@@ -1368,7 +1368,7 @@ function ui() {
 }
 async function setMode(v) {
   if (v === S.on) return; stop(); window.WADH?.stop(); S.on = v; document.body.classList.toggle("tplmode", v); ui(); header();
-  if (v) { header(); await fonts(); Promise.all([gonnerFonts(), podFonts(), montFonts()]).then(() => { thumbSig = ""; ui(); paint(); }); thumbSig = ""; ui(); seek(S.buf ? Math.max(S.t, Math.min(4.3, S.dur)) : 4.3); }
+  if (v) { header(); autoAsr(); await fonts(); Promise.all([gonnerFonts(), podFonts(), montFonts()]).then(() => { thumbSig = ""; ui(); paint(); }); thumbSig = ""; ui(); seek(S.buf ? Math.max(S.t, Math.min(4.3, S.dur)) : 4.3); }
 }
 let fontsP = null;
 function fonts() { return (fontsP ||= Promise.all(["arabic", "latin"].map((sub) => new FontFace("SwLalezar", `url(https://cdn.jsdelivr.net/npm/@fontsource/lalezar@5/files/lalezar-${sub}-400-normal.woff2)`, { unicodeRange: sub === "arabic" ? "U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF" : "U+0000-05FF,U+2000-206F" }).load().then((f) => document.fonts.add(f)))).catch(() => {})); }
@@ -1381,6 +1381,7 @@ async function takeFile(f) {
   catch { if (S.on) toast(T("تعذّر قراءة الصوت من هذا الملف", "Couldn't read audio from this file"), true); return; }
   if (f.type.startsWith("video/")) { try { const m = await loadMedia(f); if (n !== loadN) return; S.main = m; } catch {} }
   ui(); if (S.on) seek(Math.min(4.3, S.dur));
+  autoAsr();
 }
 $("#file").addEventListener("change", (e) => takeFile(e.target.files[0]));
 $("#drop").addEventListener("drop", (e) => takeFile(e.dataTransfer.files[0]));
@@ -1414,6 +1415,13 @@ async function analyse() {
   try { const res = await askAI(wav16k()); if (n !== loadN) throw new Error(T("تغيّر المقطع", "The clip changed")); const list = (res?.segments || []).filter((s) => s.text && s.end > s.start).sort((a, b) => a.start - b.start); if (!list.length) throw new Error(T("لم يُفهم الكلام في المقطع", "No speech was understood")); S.segs = list; toast(T("جاهز ✓", "Ready ✓")); }
   catch (e) { toast(T("لم ينجح التحليل: ", "Analysis failed: ") + (e?.message || e), true); }
   S.busy = false; ui(); seek(Math.min(S.dur, S.segs[0] ? S.segs[0].start + 1.6 : 2.2));
+  if (n !== loadN) autoAsr(); /* a newer clip arrived while this one was being read */
+}
+/* the words go into the template by themselves: as soon as there is a clip on the templates page it is transcribed, once per clip */
+let askedFor = 0;
+function autoAsr() {
+  if (!S.on || !S.buf || S.busy || S.segs.length || askedFor === loadN || parent === window) return;
+  askedFor = loadN; toast(T("نقرأ كلامك… سيظهر النص في القالب تلقائياً", "Reading your speech… the words will appear in the template")); analyse();
 }
 /* ---------- export ---------- */
 let cancel = false;
