@@ -86,8 +86,8 @@ function hexA(h, a) { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16
 /* ---------- one frame ---------- */
 function draw(g, t) {
   if (S.tpl === 1) return drawStreet(g, t);
-  if (S.tpl === 2) return drawNews(g, t);
-  if (S.tpl === 3) return drawTennis(g, t);
+  if (S.tpl === 2) return joined(g, t, drawNews);
+  if (S.tpl === 3) return joined(g, t, drawTennis);
   const col = { accent: S.pals[0][0], bg1: S.pals[0][1], bg2: S.pals[0][2], text: S.pals[0][3] };
   const P = pages(); let pi = P.findIndex((p) => t >= p.a && t < p.b); if (pi < 0) pi = P.length - 1;
   const p = P[pi], a = (t - p.a) * pace(p), l = L[pi % L.length];
@@ -174,10 +174,23 @@ const NW = [
 function mapDots(g, t, col) { g.fillStyle = hexA(col, 0.16); const dx = (t * 9) % 36; for (let y = 60; y < H; y += 36) for (let x = -36; x < W + 36; x += 36) { const v = Math.sin(x * 0.011) + Math.sin(y * 0.017 + 1.7) + Math.sin((x + y) * 0.0063); if (v > 0.55) g.fillRect(x + dx, y, 9, 9); } }
 /* text that rises out of a mask, like the percent-offset reveal */
 function rise(g, a, at, x, y, h, fn) { const q = ez((a - at) / 1.1); if (q <= 0) return; g.save(); g.beginPath(); g.rect(x - W, y - h, W * 2, h * 2); g.clip(); g.translate(0, (1 - q) * h * 1.6); fn(); g.restore(); }
-function drawNews(g, t) {
-  const [main, dark, back2, ink] = S.pals[2];
+/* pages of templates 3 and 4 run as one video: the finished page slides away over the next one, which is already part-built */
+const LEAD = 1.2, CUT = 0.6;
+let prevCv = null;
+function joined(g, t, page) {
   const P = pages(); let pi = P.findIndex((p) => t >= p.a && t < p.b); if (pi < 0) pi = P.length - 1;
-  const a = (t - P[pi].a) * pace(P[pi]), n = pi % 5, l = NW[n], s = segAt(t), src = sources();
+  const local = t - P[pi].a;
+  page(g, t, pi, local * pace(P[pi]) + (pi ? LEAD : 0), segAt(t));
+  if (!pi || local >= CUT) return;
+  const cw = g.canvas.width, ch = g.canvas.height; prevCv ||= document.createElement("canvas"); if (prevCv.width !== cw || prevCv.height !== ch) { prevCv.width = cw; prevCv.height = ch; }
+  const q = pi - 1, end = P[pi].a - 1 / 30;
+  page(prevCv.getContext("2d"), t, q, (end - P[q].a) * pace(P[q]) + (q ? LEAD : 0), segAt(end));
+  const x = ez(local / CUT) * cw * 1.09;
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(prevCv, x, 0); g.fillStyle = S.pals[S.tpl][0]; g.fillRect(x - cw * 0.09, 0, cw * 0.09, ch); g.restore();
+}
+function drawNews(g, t, pi, a, s) {
+  const [main, dark, back2, ink] = S.pals[2];
+  const n = pi % 5, l = NW[n], src = sources();
   g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
   g.fillStyle = back2; g.fillRect(0, 0, W, H); mapDots(g, t, ink);
   const q = ez((a - l.grow) / 1.4), box = l.photo[0].map((v, i) => v + (l.photo[1][i] - v) * q), [x, y, w, h] = box, open = ez(a / 1.3);
@@ -214,17 +227,16 @@ const TN = [
 ];
 /* a tennis ball: felt disc with two seams */
 function ball(g, x, y, r, col, seam, rot) { if (r <= 1) return; g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = col; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.clip(); g.strokeStyle = seam; g.lineWidth = r * 0.09; for (const d of [-1, 1]) { g.beginPath(); g.arc(d * r * 1.35, 0, r * 1.02, 0, 7); g.stroke(); } g.restore(); }
-function drawTennis(g, t) {
+function drawTennis(g, t, pi, a, s) {
   const [main, second, back2, ink] = S.pals[3];
-  const P = pages(); let pi = P.findIndex((p) => t >= p.a && t < p.b); if (pi < 0) pi = P.length - 1;
-  const a = (t - P[pi].a) * pace(P[pi]), n = pi % 5, l = TN[n], s = segAt(t), src = sources();
+  const n = pi % 5, l = TN[n], src = sources();
   const onMain = lum(main) > 150 ? back2 : "#ffffff";
   g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
   g.fillStyle = back2; g.fillRect(0, 0, W, H);
   /* court lines drawn faintly behind everything */
   { const k = ez(a / 1.6); g.strokeStyle = hexA(ink, 0.1); g.lineWidth = 8; g.strokeRect(90, 960 - 850 * k, 900, 1700 * k); g.beginPath(); g.moveTo(90, 560); g.lineTo(90 + 900 * k, 560); g.moveTo(90, 1360); g.lineTo(90 + 900 * k, 1360); g.moveTo(540, 560); g.lineTo(540, 560 + 800 * k); g.stroke(); }
   /* photo: a colour block opens first, then the picture settles (130% > 90% > 100%) */
-  { const [x, y, w, h] = l.img, q = ez((a - l.at) / 0.93), z = a - l.at < 1.37 ? 1.3 - 0.4 * ez((a - l.at) / 1.37) : 0.9 + 0.12 * ez((a - l.at - 1.37) / 5);
+  { const at = pi ? Math.min(l.at, 0.3) : l.at, [x, y, w, h] = l.img, q = ez((a - at) / 0.93), z = a - at < 1.37 ? 1.3 - 0.4 * ez((a - at) / 1.37) : 0.9 + 0.12 * ez((a - at - 1.37) / 5);
     if (q > 0) {
       if (!l.full) { g.fillStyle = main; g.beginPath(); g.roundRect(x + (x > 0 ? -30 : 30), y - 30, w, h * q, 46); g.fill(); }
       g.save(); g.beginPath(); if (l.full) g.rect(0, 0, W, H * q); else g.roundRect(x, y + h * (1 - q), w, h * q, 46); g.clip(); g.fillStyle = second; g.fillRect(x, y, w, h); if (src.length) drawMedia(g, src[pi % src.length], x, y, w, h, ZOOM[src.length > 1 ? 0 : pi % 2], Math.max(1, z)); g.restore();
