@@ -58,7 +58,7 @@ function drawMedia(g, m, x, y, w, h, z, push) {
 /* every upload runs through all the pages of its template, in order (1..5, or A..D). Longer clips go round again.
    Page changes move to the start of the nearest sentence, so a sentence is not cut in half. */
 function pages() {
-  const d = S.dur || 30, k = S.tpl === 1 || S.tpl === 5 ? 4 : S.tpl === 4 || S.tpl === 9 ? 6 : L.length, n = S.tpl === 13 ? (d < 20 ? Math.max(3, Math.round(d / 3)) : Math.min(40, Math.max(10, Math.round(d / 80) * 10))) : S.tpl === 11 || S.tpl === 12 ? Math.max(3, Math.min(45, Math.round(d / 4))) : Math.max(k, Math.round(d / 6 / k) * k), len = d / n, cut = [0];
+  const d = S.dur || 30, k = S.tpl === 1 || S.tpl === 5 ? 4 : S.tpl === 4 || S.tpl === 9 ? 6 : L.length, n = S.tpl === 13 ? (d < 44 ? Math.max(3, Math.round(d / 2.5)) : Math.max(22, Math.min(44, Math.round(d / 4)))) : S.tpl === 11 || S.tpl === 12 ? Math.max(3, Math.min(45, Math.round(d / 4))) : Math.max(k, Math.round(d / 6 / k) * k), len = d / n, cut = [0];
   for (let i = 1; i < n; i++) { const want = i * len; let at = want, best = len * 0.3; for (const s of S.segs) if (Math.abs(s.start - want) < best) { best = Math.abs(s.start - want); at = s.start; } cut.push(at); }
   cut.push(d); return cut.slice(1).map((b, i) => ({ a: cut[i], b }));
 }
@@ -886,8 +886,8 @@ function drawMulti(g, t, pi, T_, s) {
   g.restore();
 }
 
-/* ---------- template 14: "logo tunnel", ten camera moves through a corridor papered with the person's logo, their clip floating inside.
-   Geometry and camera moves follow the ten "Logo Animated Display" originals; the wave mark is ours and nothing from the pack is used. ---------- */
+/* ---------- template 14: "logo tunnel", twenty-two camera moves through a corridor papered with the person's logo, their clip floating inside.
+   Geometry and camera moves follow the 22 "Logo Animated Display" originals; the wave mark is ours and nothing from the pack is used. ---------- */
 const PAL14 = [["#050505", "#ffffff", "#e9ff1f"], ["#12082b", "#ffffff", "#ff4fa3"], ["#f4efe4", "#16161c", "#ff5a36"], ["#04222b", "#eafcff", "#38e8ff"]];
 /* keys are [seconds, value] in the original's 8 seconds; y: camera height, z: camera depth, f: focal length, then angles in degrees */
 const CAM14 = [
@@ -901,11 +901,26 @@ const CAM14 = [
   { z: [[0, -1778], [2.14, -354], [4.27, -1778]], f: [[0, 889], [2.14, 240], [4.27, 889]], loop: 4.27 },
   { pitch: [[0, 0], [2.14, 14], [6.41, -14], [8, 0]], yaw: [[0, 0], [2.14, 40], [6.41, -40], [8, 0]] },
   { z: [[0, -1778], [2.14, -3300], [4.27, -1778]], f: [[0, 889], [2.14, 1650], [4.27, 889]], loop: 4.27 },
+  { yaw: [[0, 0], [8, 360]], roll: [[0, 0], [8, 360]] },
+  { shake: 0 },
+  { shake: 1 },
+  { x: [[0, 540], [2.14, 823], [4.27, 540], [6.41, 263], [8, 540]], z: [[0, -1778], [2.14, -414], [4.27, -1778], [6.41, -414], [8, -1778]] },
+  { y: [[0, 960], [2.14, 1396], [4.27, 960], [6.41, 532], [8, 960]], z: [[0, -1778], [2.14, -462], [4.27, -1778], [6.41, -462], [8, -1778]] },
+  { z: [[0, -1778], [2.14, -4444], [4.27, -1778], [6.41, -4444], [8, -1778]] },
+  { x: [[0, 540], [2.14, 753], [6.41, 313], [8, 540]], y: [[0, 960], [2.14, 1354], [6.41, 1354], [8, 960]], z: [[0, -1778], [2.14, -889], [6.41, -889], [8, -1778]] },
+  { x: [[0, 540], [2.14, 753], [6.41, 312], [8, 540]], y: [[0, 960], [2.14, 533], [6.41, 533], [8, 960]], z: [[0, -1778], [2.14, -889], [6.41, -889], [8, -1778]] },
+  { x: [[0, 540], [2.14, 753], [6.41, 317], [8, 540]], z: [[0, -1778], [2.14, -889], [6.41, -889], [8, -1778]] },
+  { y: [[0, 960], [2.14, 649], [6.41, 1244], [8, 960]], z: [[0, -1778], [2.14, -889], [6.41, -889], [8, -1778]] },
+  { x: [[0, 540], [2.14, 717], [6.41, 341], [8, 540]], y: [[0, 960], [2.14, 667], [6.41, 1244], [8, 960]], z: [[0, -1778], [2.14, -889], [6.41, -889], [8, -1778]] },
+  { x: [[0, 329], [8, 753]], y: [[0, 1378]] },
 ];
+/* these also hang a second picture behind the camera, for when it turns round */
+const BACK14 = [4, 5, 6, 10];
+const jitter14 = (t) => { const v = Math.sin(Math.floor(t * 30) * 127.1) * 43758.5453; return (v - Math.floor(v)) * 200 - 100; };
 function key14(k, t, d) { if (!k) return d; if (t <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (t < k[i][0]) return k[i - 1][1] + (k[i][1] - k[i - 1][1]) * ez((t - k[i - 1][0]) / (k[i][0] - k[i - 1][0])); return k[k.length - 1][1]; }
 /* camera basis in After Effects space (x right, y down, z away) */
 function cam14(n, t) {
-  const c = CAM14[n], u = c.loop ? t % c.loop : t % 8, C = [540, key14(c.y, u, 960), key14(c.z, u, -1778)], f = key14(c.f, u, 889);
+  const c = CAM14[n], u = c.loop ? t % c.loop : t % 8, C = [key14(c.x, u, 540) + (c.shake === 0 ? jitter14(t) : 0), key14(c.y, u, 960) + (c.shake === 1 ? jitter14(t) : 0), key14(c.z, u, -1778)], f = key14(c.f, u, 889);
   const add = (a, b, p, q) => [a[0] * p + b[0] * q, a[1] * p + b[1] * q, a[2] * p + b[2] * q];
   let fw = [540 - C[0], 960 - C[1], -C[2]]; const len = Math.hypot(...fw); fw = fw.map((v) => v / len);
   let R = [1, 0, 0], D = [0, fw[2], -fw[1]];
@@ -919,7 +934,7 @@ const HX = 313, HY = 491, PW = 216, PH = 384, ZBACK = -3560;
 const VS14 = `#version 300 es
 void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 const FS14 = `#version 300 es
-precision highp float; uniform sampler2D logo, pane; uniform vec3 C, R, D, F, bg; uniform float focal; uniform vec2 res; out vec4 o;
+precision highp float; uniform sampler2D logo, pane; uniform vec3 C, R, D, F, bg; uniform float focal; uniform int panes; uniform vec2 res; out vec4 o;
 void main(){
   vec2 px = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y) * (1080.0 / res.x) - vec2(540.0, 960.0);
   vec3 d = normalize(F * focal + R * px.x + D * px.y), q = C - vec3(540.0, 960.0, 0.0);
@@ -931,7 +946,7 @@ void main(){
   vec4 a = texture(logo, us), b = texture(logo, uc);
   bool side = tx < ty; float t = min(tx, ty); vec4 w = side ? a : b;
   vec3 col = mix(bg, w.rgb, w.a * clamp(1.25 - t / 7000.0, 0.0, 1.0));
-  for (int i = 0; i < 2; i++) {
+  for (int i = 0; i < panes; i++) {
     float z = i == 0 ? 0.0 : ${ZBACK}.0, tp = (z - q.z) / (abs(d.z) < 1e-5 ? 1e-5 : d.z);
     if (tp > 1.0 && tp < t) { vec3 h = q + d * tp; vec2 uv = vec2(h.x / ${PW * 2}.0 * (i == 0 ? 1.0 : -1.0) + 0.5, h.y / ${PH * 2}.0 + 0.5);
       if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) { col = textureLod(pane, uv, 0.0).rgb; t = tp; } }
@@ -971,7 +986,7 @@ function logoPages(g, t) {
   drawLogo(g, t, pi, (t - P[pi].a) * Math.max(1, 4.27 / Math.max(0.5, P[pi].b - P[pi].a)), t - P[pi].a, P[pi].b - t, segAt(t));
 }
 function drawLogo(g, t, pi, T_, since, left, s) {
-  const [BG, INK, ACC] = S.pals[13], n = pi % 10, G = gl14(), src = sources(), m = src[pi % src.length];
+  const [BG, INK, ACC] = S.pals[13], count = pages().length, n = count < CAM14.length ? Math.floor((pi * CAM14.length) / count) : pi % CAM14.length, G = gl14(), src = sources(), m = src[pi % src.length];
   g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0); g.fillStyle = BG; g.fillRect(0, 0, W, H);
   if (!G) { g.restore(); return; }
   const { gl, panel, U } = G, pg = panel.getContext("2d"); pg.fillStyle = "#15151a"; pg.fillRect(0, 0, 432, 768);
@@ -980,7 +995,7 @@ function drawLogo(g, t, pi, T_, since, left, s) {
   const sig = [INK, ACC, S.logoOn, S.logo?.src, S.tape1, FAM].join("|");
   if (sig !== G.sig) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.logo); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tile14(INK, ACC)); gl.generateMipmap(gl.TEXTURE_2D); G.sig = sig; }
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.pane); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, panel);
-  gl.viewport(0, 0, G.c.width, G.c.height); gl.uniform3fv(U("C"), cam.C); gl.uniform3fv(U("R"), cam.R); gl.uniform3fv(U("D"), cam.D); gl.uniform3fv(U("F"), cam.fw); gl.uniform1f(U("focal"), cam.f); gl.uniform2f(U("res"), G.c.width, G.c.height);
+  gl.viewport(0, 0, G.c.width, G.c.height); gl.uniform3fv(U("C"), cam.C); gl.uniform3fv(U("R"), cam.R); gl.uniform3fv(U("D"), cam.D); gl.uniform3fv(U("F"), cam.fw); gl.uniform1f(U("focal"), cam.f); gl.uniform1i(U("panes"), BACK14.includes(n) ? 2 : 1); gl.uniform2f(U("res"), G.c.width, G.c.height);
   const n_ = parseInt(BG.slice(1), 16); gl.uniform3f(U("bg"), (n_ >> 16) / 255, ((n_ >> 8) & 255) / 255, (n_ & 255) / 255); gl.drawArrays(gl.TRIANGLES, 0, 3);
   g.drawImage(G.c, 0, 0, W, H);
   /* a tap on the floating picture swaps or moves it, like the boxes of the other templates */
@@ -988,7 +1003,7 @@ function drawLogo(g, t, pi, T_, since, left, s) {
     const q = [[-PW, -PH], [PW, -PH], [PW, PH], [-PW, PH]].map(([x, y]) => { const v = [540 + x - cam.C[0], 960 + y - cam.C[1], -cam.C[2]], dot = (a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2], z = dot(cam.fw); return z > 50 ? [((540 + (cam.f * dot(cam.R)) / z) * g.canvas.width) / W, ((960 + (cam.f * dot(cam.D)) / z) * g.canvas.height) / H] : null; });
     if (q.every(Boolean)) { const full = S.tpl + ":" + key, p = S.pan[full], z = ZOOM[pi % ZOOM.length]; HITS.push({ key: full, w: 432, h: 768, use: S.slots[full] || m, z: p ? [z[0] * p.k, p.x, p.y] : z, base: z[0], push: 1, q }); }
   }
-  /* a soft fade between the ten moves */
+  /* a soft fade between the moves */
   const dim = Math.max(pi ? 1 - since / 0.25 : 0, t < S.dur - 0.3 ? 1 - left / 0.25 : 0); if (dim > 0) { g.globalAlpha = clamp(dim); g.fillStyle = BG; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
   if (s) { g.fillStyle = "rgba(10,10,14,.93)"; g.beginPath(); g.roundRect(50, 1490, 980, 300, 36); g.fill(); caption(g, s, t, [90, 1510, 900, 260, 84], { accent: ACC, bg1: lum(ACC) > 140 ? "#141414" : "#ffffff", text: "#ffffff" }); }
   g.restore();
