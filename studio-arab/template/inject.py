@@ -6,6 +6,8 @@ m=re.search(r'window\.__WDGZ="([A-Za-z0-9+/=]+)"',s); page=gzip.decompress(base6
 page=re.sub(r'<script type="module" data-swtpl>.*?</script>','',page,flags=re.S)
 logo='data:image/svg+xml;base64,'+base64.b64encode((here/'logo.svg').read_bytes()).decode()
 js=(here/'tpl.js').read_text().replace('__LOGO__',logo); assert '</script' not in js
+# tpl.js runs inside one function, where a second declaration of a name silently replaces the first (it broke the neon template once)
+names=re.findall(r'^(?:function|const|let) (\w+)',js,re.M); dup={n for n in names if names.count(n)>1}; assert not dup, 'declared twice in tpl.js: %s'%dup
 # wait for the 3D tab's module (it has top-level await) before touching its DOM
 js='const go=()=>window.READY?'+'start():setTimeout(go,100);\nfunction start(){'+js+'}\ngo();'
 i=page.rindex('</body>'); page=page[:i]+'<script type="module" data-swtpl>'+js+'</script>'+page[i:]
