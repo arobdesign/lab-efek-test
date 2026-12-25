@@ -13,7 +13,7 @@ const typed = (a, [st, d, off], i, n) => ez((a - st - (off * i) / Math.max(1, n)
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 10; };
 const clamp = (v) => Math.max(0, Math.min(1, v)), out = (v) => 1 - Math.pow(1 - clamp(v), 3), back = (v) => { v = clamp(v) - 1; return 1 + 2.7 * v * v * v + 1.7 * v * v; };
 const PALETTES = [["#cdf51e", "#18182a", "#07103a", "#e3ffd9"], ["#ec4899", "#1d1038", "#3b0a5c", "#ffffff"], ["#ffc93c", "#14110a", "#3a2405", "#fff6dc"], ["#38e8ff", "#07161c", "#062f4a", "#eafcff"], ["#ff5a36", "#f6efe2", "#eadfc8", "#23180f"]];
-const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, pan: {}, txt: {}, capK: {}, segs: [], tpl: 0, panel: "pick", pals: [PALETTES[0].slice(), null, null, null, null, null, null, null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
+const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, pan: {}, txt: {}, capK: {}, segs: [], tpl: 0, panel: "pick", pals: [PALETTES[0].slice(), null, null, null, null, null, null, null, null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
 /* the five layouts, in 1080x1920 units. media: [x,y,w,h] */
 const L = [
   { logo: [390, 120], media: [[170, 350, 740, 900]], text: [70, 1290, 940, 370, 150], pill: [146, 1700, 788, 134], bursts: [[1070, 290, 150], [40, 1140, 82]], boxes: [[95, 400, 126], [892, 1150, 126]] },
@@ -58,7 +58,7 @@ function drawMedia(g, m, x, y, w, h, z, push) {
 /* every upload runs through all the pages of its template, in order (1..5, or A..D). Longer clips go round again.
    Page changes move to the start of the nearest sentence, so a sentence is not cut in half. */
 function pages() {
-  const d = S.dur || 30, k = S.tpl === 1 || S.tpl === 5 ? 4 : S.tpl === 4 || S.tpl === 9 ? 6 : L.length, n = S.tpl === 11 || S.tpl === 12 ? Math.max(3, Math.min(45, Math.round(d / 4))) : Math.max(k, Math.round(d / 6 / k) * k), len = d / n, cut = [0];
+  const d = S.dur || 30, k = S.tpl === 1 || S.tpl === 5 ? 4 : S.tpl === 4 || S.tpl === 9 ? 6 : L.length, n = S.tpl === 13 ? (d < 20 ? Math.max(3, Math.round(d / 3)) : Math.min(40, Math.max(10, Math.round(d / 80) * 10))) : S.tpl === 11 || S.tpl === 12 ? Math.max(3, Math.min(45, Math.round(d / 4))) : Math.max(k, Math.round(d / 6 / k) * k), len = d / n, cut = [0];
   for (let i = 1; i < n; i++) { const want = i * len; let at = want, best = len * 0.3; for (const s of S.segs) if (Math.abs(s.start - want) < best) { best = Math.abs(s.start - want); at = s.start; } cut.push(at); }
   cut.push(d); return cut.slice(1).map((b, i) => ({ a: cut[i], b }));
 }
@@ -123,6 +123,7 @@ function draw(g, t) {
   if (S.tpl === 10) return podPages(g, t);
   if (S.tpl === 11) return multiPages(g, t);
   if (S.tpl === 12) return digitalPages(g, t);
+  if (S.tpl === 13) return logoPages(g, t);
   if (S.tpl === 2) return joined(g, t, drawNews);
   if (S.tpl === 3) return joined(g, t, drawTennis);
   if (S.tpl === 4) return joined(g, t, drawInsight);
@@ -885,6 +886,113 @@ function drawMulti(g, t, pi, T_, s) {
   g.restore();
 }
 
+/* ---------- template 14: "logo tunnel", ten camera moves through a corridor papered with the person's logo, their clip floating inside.
+   Geometry and camera moves follow the ten "Logo Animated Display" originals; the wave mark is ours and nothing from the pack is used. ---------- */
+const PAL14 = [["#050505", "#ffffff", "#e9ff1f"], ["#12082b", "#ffffff", "#ff4fa3"], ["#f4efe4", "#16161c", "#ff5a36"], ["#04222b", "#eafcff", "#38e8ff"]];
+/* keys are [seconds, value] in the original's 8 seconds; y: camera height, z: camera depth, f: focal length, then angles in degrees */
+const CAM14 = [
+  { y: [[0, 960], [2.14, 1423], [6.41, 532], [8, 960]] },
+  { z: [[0, -1778], [4.27, -385], [8, -1778]], roll: [[0, 0], [4.27, 360], [8, 0]] },
+  { yaw: [[0, 0], [2.14, 38], [4.27, 0], [6.41, -38], [8, 0]] },
+  { z: [[0, -1778], [2.14, -385], [4.27, -1778]], loop: 4.27 },
+  { pitch: [[0, 0], [8, 360]] },
+  { yaw: [[0, 0], [8, 360]] },
+  { pitch: [[0, 0], [8, 360]], yaw: [[0, 0], [8, 360]] },
+  { z: [[0, -1778], [2.14, -354], [4.27, -1778]], f: [[0, 889], [2.14, 240], [4.27, 889]], loop: 4.27 },
+  { pitch: [[0, 0], [2.14, 14], [6.41, -14], [8, 0]], yaw: [[0, 0], [2.14, 40], [6.41, -40], [8, 0]] },
+  { z: [[0, -1778], [2.14, -3300], [4.27, -1778]], f: [[0, 889], [2.14, 1650], [4.27, 889]], loop: 4.27 },
+];
+function key14(k, t, d) { if (!k) return d; if (t <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (t < k[i][0]) return k[i - 1][1] + (k[i][1] - k[i - 1][1]) * ez((t - k[i - 1][0]) / (k[i][0] - k[i - 1][0])); return k[k.length - 1][1]; }
+/* camera basis in After Effects space (x right, y down, z away) */
+function cam14(n, t) {
+  const c = CAM14[n], u = c.loop ? t % c.loop : t % 8, C = [540, key14(c.y, u, 960), key14(c.z, u, -1778)], f = key14(c.f, u, 889);
+  const add = (a, b, p, q) => [a[0] * p + b[0] * q, a[1] * p + b[1] * q, a[2] * p + b[2] * q];
+  let fw = [540 - C[0], 960 - C[1], -C[2]]; const len = Math.hypot(...fw); fw = fw.map((v) => v / len);
+  let R = [1, 0, 0], D = [0, fw[2], -fw[1]];
+  const turn = (a, b, deg) => { const r = (deg * Math.PI) / 180; return [add(a, b, Math.cos(r), Math.sin(r)), add(a, b, -Math.sin(r), Math.cos(r))]; };
+  [R, D] = turn(R, D, key14(c.roll, u, 0));
+  [D, fw] = turn(D, fw, key14(c.pitch, u, 0));
+  [fw, R] = turn(fw, R, key14(c.yaw, u, 0));
+  return { C, f, R, D, fw };
+}
+const HX = 313, HY = 491, PW = 216, PH = 384, ZBACK = -3560;
+const VS14 = `#version 300 es
+void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+const FS14 = `#version 300 es
+precision highp float; uniform sampler2D logo, pane; uniform vec3 C, R, D, F, bg; uniform float focal; uniform vec2 res; out vec4 o;
+void main(){
+  vec2 px = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y) * (1080.0 / res.x) - vec2(540.0, 960.0);
+  vec3 d = normalize(F * focal + R * px.x + D * px.y), q = C - vec3(540.0, 960.0, 0.0);
+  float tx = (sign(d.x) * ${HX}.0 - q.x) / (abs(d.x) < 1e-5 ? 1e-5 : d.x), ty = (sign(d.y) * ${HY}.0 - q.y) / (abs(d.y) < 1e-5 ? 1e-5 : d.y);
+  vec3 s = q + d * tx, c = q + d * ty;
+  /* side walls read along their height, floor and ceiling across their width; each tile repeats into the distance */
+  vec2 us = vec2((s.x > 0.0 ? s.y + ${HY}.0 : ${HY}.0 - s.y) / ${2 * HY}.0, s.z / 196.0);
+  vec2 uc = vec2((c.x + ${HX}.0) / ${2 * HX}.0, (c.y > 0.0 ? -c.z : c.z) / 125.0);
+  vec4 a = texture(logo, us), b = texture(logo, uc);
+  bool side = tx < ty; float t = min(tx, ty); vec4 w = side ? a : b;
+  vec3 col = mix(bg, w.rgb, w.a * clamp(1.25 - t / 7000.0, 0.0, 1.0));
+  for (int i = 0; i < 2; i++) {
+    float z = i == 0 ? 0.0 : ${ZBACK}.0, tp = (z - q.z) / (abs(d.z) < 1e-5 ? 1e-5 : d.z);
+    if (tp > 1.0 && tp < t) { vec3 h = q + d * tp; vec2 uv = vec2(h.x / ${PW * 2}.0 * (i == 0 ? 1.0 : -1.0) + 0.5, h.y / ${PH * 2}.0 + 0.5);
+      if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) { col = textureLod(pane, uv, 0.0).rgb; t = tp; } }
+  }
+  o = vec4(col, 1.0);
+}`;
+let G14 = null;
+function gl14() {
+  if (G14) return G14;
+  const c = document.createElement("canvas"); c.width = 720; c.height = 1280; const gl = c.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true }); if (!gl) return null;
+  const pr = gl.createProgram(); for (const [type, src] of [[gl.VERTEX_SHADER, VS14], [gl.FRAGMENT_SHADER, FS14]]) { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); gl.attachShader(pr, sh); }
+  gl.linkProgram(pr); gl.useProgram(pr);
+  const tex = (unit, repeat) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); const w = repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, repeat ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); const x = gl.getExtension("EXT_texture_filter_anisotropic"); if (repeat && x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 8); return t; };
+  const logo = tex(0, true), pane = tex(1, false), U = (n) => gl.getUniformLocation(pr, n); gl.uniform1i(U("logo"), 0); gl.uniform1i(U("pane"), 1);
+  const panel = document.createElement("canvas"); panel.width = 432; panel.height = 768;
+  return (G14 = { c, gl, logo, pane, U, panel, sig: "" });
+}
+/* true when a picture has see-through parts, so it can be painted in the palette's logo colour */
+const seeThrough = new WeakMap();
+function cutOut(img) {
+  if (!seeThrough.has(img)) { const c = document.createElement("canvas"); c.width = c.height = 48; const g = c.getContext("2d"); g.drawImage(img, 0, 0, 48, 48); const d = g.getImageData(0, 0, 48, 48).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] < 40) n++; seeThrough.set(img, n > 110); }
+  return seeThrough.get(img);
+}
+/* one wall tile, 5:1: the wave mark and the logo (or the brand name) */
+function tile14(ink, accent) {
+  const c = document.createElement("canvas"); c.width = 1024; c.height = 204; const g = c.getContext("2d"), brand = S.tape1.trim(), own_ = S.logo && S.logo.src !== LOGO_URL;
+  g.strokeStyle = accent; g.lineWidth = 27; g.lineCap = g.lineJoin = "round"; g.beginPath(); [[30, 118], [58, 74], [86, 150], [118, 36], [150, 168], [180, 84], [206, 118]].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+  if (S.logoOn && S.logo && (own_ || !brand)) {
+    const k = Math.min(720 / S.logo.width, 176 / S.logo.height), w = S.logo.width * k, h = S.logo.height * k, l = document.createElement("canvas"); l.width = Math.ceil(w); l.height = Math.ceil(h); const x = l.getContext("2d"); x.drawImage(S.logo, 0, 0, w, h);
+    if (cutOut(S.logo)) { x.globalCompositeOperation = "source-in"; x.fillStyle = ink; x.fillRect(0, 0, l.width, l.height); }
+    g.drawImage(l, 260 + (720 - w) / 2, 102 - h / 2);
+  } else { const name = brand || "سوالف"; g.fillStyle = ink; g.textAlign = "center"; g.textBaseline = "middle"; g.direction = rtlOf(name) ? "rtl" : "ltr"; let px = 170; do { g.font = F(px); px -= 6; } while (g.measureText(name).width > 730 && px > 50); g.fillText(name, 620, 106); }
+  return c;
+}
+function logoPages(g, t) {
+  const P = pages(); let pi = P.findIndex((p) => t >= p.a && t < p.b); if (pi < 0) pi = P.length - 1;
+  drawLogo(g, t, pi, (t - P[pi].a) * Math.max(1, 4.27 / Math.max(0.5, P[pi].b - P[pi].a)), t - P[pi].a, P[pi].b - t, segAt(t));
+}
+function drawLogo(g, t, pi, T_, since, left, s) {
+  const [BG, INK, ACC] = S.pals[13], n = pi % 10, G = gl14(), src = sources(), m = src[pi % src.length];
+  g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0); g.fillStyle = BG; g.fillRect(0, 0, W, H);
+  if (!G) { g.restore(); return; }
+  const { gl, panel, U } = G, pg = panel.getContext("2d"); pg.fillStyle = "#15151a"; pg.fillRect(0, 0, 432, 768);
+  const key = "p" + (pi % src.length); slot(pg, key, m, 0, 0, 432, 768, ZOOM[pi % ZOOM.length], 1 + 0.06 * clamp(since / 6));
+  const cam = cam14(n, T_);
+  const sig = [INK, ACC, S.logoOn, S.logo?.src, S.tape1, FAM].join("|");
+  if (sig !== G.sig) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.logo); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tile14(INK, ACC)); gl.generateMipmap(gl.TEXTURE_2D); G.sig = sig; }
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.pane); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, panel);
+  gl.viewport(0, 0, G.c.width, G.c.height); gl.uniform3fv(U("C"), cam.C); gl.uniform3fv(U("R"), cam.R); gl.uniform3fv(U("D"), cam.D); gl.uniform3fv(U("F"), cam.fw); gl.uniform1f(U("focal"), cam.f); gl.uniform2f(U("res"), G.c.width, G.c.height);
+  const n_ = parseInt(BG.slice(1), 16); gl.uniform3f(U("bg"), (n_ >> 16) / 255, ((n_ >> 8) & 255) / 255, (n_ & 255) / 255); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  g.drawImage(G.c, 0, 0, W, H);
+  /* a tap on the floating picture swaps or moves it, like the boxes of the other templates */
+  if (g.canvas === cv) {
+    const q = [[-PW, -PH], [PW, -PH], [PW, PH], [-PW, PH]].map(([x, y]) => { const v = [540 + x - cam.C[0], 960 + y - cam.C[1], -cam.C[2]], dot = (a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2], z = dot(cam.fw); return z > 50 ? [((540 + (cam.f * dot(cam.R)) / z) * g.canvas.width) / W, ((960 + (cam.f * dot(cam.D)) / z) * g.canvas.height) / H] : null; });
+    if (q.every(Boolean)) { const full = S.tpl + ":" + key, p = S.pan[full], z = ZOOM[pi % ZOOM.length]; HITS.push({ key: full, w: 432, h: 768, use: S.slots[full] || m, z: p ? [z[0] * p.k, p.x, p.y] : z, base: z[0], push: 1, q }); }
+  }
+  /* a soft fade between the ten moves */
+  const dim = Math.max(pi ? 1 - since / 0.25 : 0, t < S.dur - 0.3 ? 1 - left / 0.25 : 0); if (dim > 0) { g.globalAlpha = clamp(dim); g.fillStyle = BG; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+  if (s) { g.fillStyle = "rgba(10,10,14,.93)"; g.beginPath(); g.roundRect(50, 1490, 980, 300, 36); g.fill(); caption(g, s, t, [90, 1510, 900, 260, 84], { accent: ACC, bg1: lum(ACC) > 140 ? "#141414" : "#ffffff", text: "#ffffff" }); }
+  g.restore();
+}
 /* ---------- template 13: "digital stories", fifteen pages in the style of a social-media kit; every page is laid out in bands that never overlap; icons are drawn here and all words are ours ---------- */
 const PAL13 = [["#ed5c01", "#4848ff", "#efefef"], ["#0f9d76", "#14315c", "#f3f0e7"], ["#e2336b", "#3b2a98", "#fff3ea"], ["#f2b705", "#1f1f1f", "#fbfaf5"]];
 function digitalPages(g, t) {
@@ -1056,8 +1164,8 @@ const toast = (s, err) => { const e = $("#toast"); e.textContent = s; e.classNam
 const fmt = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function paint() { if (!S.on) return; HITS = []; TXT = []; draw(cg, S.t); { const e = editing && TXT.filter((h) => h.key === editing).pop(); if (e) { cg.save(); cg.setTransform(1, 0, 0, 1, 0, 0); cg.strokeStyle = "#38bdf8"; cg.lineWidth = 3; cg.setLineDash([10, 6]); cg.beginPath(); e.q.forEach(([x, y], i) => (i ? cg.lineTo(x, y) : cg.moveTo(x, y))); cg.closePath(); cg.stroke(); cg.restore(); } } $('[data-a="seek"]', stage).value = S.dur ? (S.t / S.dur) * 1000 : 0; $('[data-a="tm"]', stage).textContent = fmt(S.t) + " / " + fmt(S.dur || 0); }
-const tplNames = () => [T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup"), T("٩ · جريء وحيوي", "9 · Vibrant and bold"), T("١٠ · أزياء ريلز", "10 · Fashion reels"), T("١١ · بودكاست", "11 · Podcast"), T("١٢ · إطارات متعددة", "12 · Multi frame"), T("١٣ · قصص رقمية", "13 · Digital stories")];
-const groups = () => [[T("سوشيال وأزياء", "Social and fashion"), [11, 10, 9, 8, 5, 1, 0]], [T("أعمال وتسويق", "Business and marketing"), [12, 4, 6, 7]], [T("أخبار ورياضة", "News and sports"), [2, 3]]];
+const tplNames = () => [T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup"), T("٩ · جريء وحيوي", "9 · Vibrant and bold"), T("١٠ · أزياء ريلز", "10 · Fashion reels"), T("١١ · بودكاست", "11 · Podcast"), T("١٢ · إطارات متعددة", "12 · Multi frame"), T("١٣ · قصص رقمية", "13 · Digital stories"), T("١٤ · نفق الشعار", "14 · Logo tunnel")];
+const groups = () => [[T("سوشيال وأزياء", "Social and fashion"), [11, 10, 9, 8, 5, 1, 0]], [T("أعمال وتسويق", "Business and marketing"), [13, 12, 4, 6, 7]], [T("أخبار ورياضة", "News and sports"), [2, 3]]];
 const PANELS = () => [["pick", "🗂️", T("١ · القالب", "1 · Template")], ["media", "⬆️", T("٢ · المقطع", "2 · Your clip")], ["look", "🎨", T("٣ · التصميم", "3 · Design")], ["text", "💬", T("٤ · النص", "4 · Text")]];
 const nextB = (to, label) => `<button class="btn pri tplnext" data-panel="${to}">${label} ${T("←", "→")}</button>`;
 /* a small still of every template, drawn with the person's own picture once there is one */
@@ -1085,8 +1193,8 @@ function ui() {
   const tn = tplNames();
   cPick.innerHTML = `<h2>${T("اختر القالب", "Pick a template")}</h2>${groups().map(([g, ids]) => `<div class="tplcat">${g}</div><div class="tplgrid">${ids.map((i) => `<button class="tplcard ${S.tpl === i ? "on" : ""}" data-tp="${i}"><img data-th="${i}" alt=""><span>${tn[i]}</span></button>`).join("")}</div>`).join("")}${nextB("media", T("التالي: ارفع مقطعك", "Next: your clip"))}`;
   cMedia.innerHTML = `<h2>${T("ارفع مقطعك", "Upload your clip")}</h2><button class="tpldrop" data-a="clip"><b>${S.file ? esc(S.file.name) : T("اختر فيديو أو صوتاً", "Choose a video or audio file")}</b><span>${S.file ? T("اضغط لتغييره", "Tap to change it") : T("كلامك يتحوّل إلى نص ويملأ القالب", "Your words become the text in the template")}</span></button><div class="mu" style="margin-top:10px">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="mu" style="margin-top:6px">${T("👆 اضغط أي خانة في الفيديو لتغيير صورتها، واسحبها لتحريك الصورة داخلها، أو اضغط أي نص لتعديله وتكبيره.", "👆 Tap a box in the video to change its picture, drag it to move the picture inside, or tap any text to edit and resize it.")}</div>${Object.keys(S.slots).length || Object.keys(S.pan).length ? `<button class="btn" data-a="unslot" style="margin-top:8px">${T("رجّع الخانات الأصلية", "Reset the boxes")}</button>` : ""}<div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>${nextB("look", T("التالي: التصميم", "Next: design"))}`;
-  const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11, PAL12, PAL13][S.tpl], pal = S.pals[S.tpl];
-  const names = S.tpl === 12 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الفاتح", "Light")] : S.tpl === 11 ? [T("التمييز", "Highlight"), T("الخلفية", "Background"), T("الإطارات", "Frames")] : S.tpl === 10 ? [T("الخلفية", "Background"), T("الأساسي", "Main"), T("التمييز", "Highlight"), T("البطاقات", "Cards"), T("النص", "Text")] : S.tpl === 9 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 8 ? [T("اللون الأساسي", "Main"), T("الفاتح", "Light"), T("الداكن", "Dark"), T("الوميض", "Flash")] : S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
+  const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11, PAL12, PAL13, PAL14][S.tpl], pal = S.pals[S.tpl];
+  const names = S.tpl === 13 ? [T("الخلفية", "Background"), T("الشعار", "Logo"), T("الموجة", "Wave")] : S.tpl === 12 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الفاتح", "Light")] : S.tpl === 11 ? [T("التمييز", "Highlight"), T("الخلفية", "Background"), T("الإطارات", "Frames")] : S.tpl === 10 ? [T("الخلفية", "Background"), T("الأساسي", "Main"), T("التمييز", "Highlight"), T("البطاقات", "Cards"), T("النص", "Text")] : S.tpl === 9 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 8 ? [T("اللون الأساسي", "Main"), T("الفاتح", "Light"), T("الداكن", "Dark"), T("الوميض", "Flash")] : S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
   cLook.innerHTML = `<h2>${T("الألوان والعلامة", "Colours and brand")} · ${tn[S.tpl]}</h2>
   <div class="tplrow">${pals.map((p, i) => `<button class="tplpal ${p.join() === pal.join() ? "on" : ""}" data-p="${i}">${p.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px">${names.map((n, i) => `<label class="mu"><input type="color" data-c="${i}" value="${pal[i]}"> ${n}</label>`).join("")}</div>
@@ -1105,7 +1213,7 @@ function ui() {
   on("[data-tp]", "onclick", async (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; ui(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10) await podFonts(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.92 * (p.b - p.a)); });
   on('[data-a="tape1"]', "oninput", (e) => { S.tape1 = e.value; paint(); });
   on('[data-a="tape2"]', "oninput", (e) => { S.tape2 = e.value; paint(); });
-  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11, PAL12, PAL13][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
+  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11, PAL12, PAL13, PAL14][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
   on("[data-c]", "oninput", (e) => { S.pals[S.tpl][+e.dataset.c] = e.value; paint(); });
   on('[data-a="logoOn"]', "onchange", (e) => { S.logoOn = e.checked; paint(); });
   on('[data-a="logo"]', "onchange", async (e) => { try { S.logo = (await loadMedia(e.files[0])).el; S.logoOn = true; ui(); paint(); } catch { toast(T("تعذّر فتح الشعار", "Couldn't open the logo"), true); } });
@@ -1187,7 +1295,7 @@ async function exportMp4() {
   } catch (e) { toast(T("تعذّر التصدير: ", "Export failed: ") + (e?.message || e), true); }
   S.busy = false; modal(false); ui(); seek(S.t);
 }
-S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); S.pals[9] = PAL10[0].slice(); S.pals[10] = PAL11[0].slice(); S.pals[11] = PAL12[0].slice(); S.pals[12] = PAL13[0].slice(); ui();
+S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); S.pals[9] = PAL10[0].slice(); S.pals[10] = PAL11[0].slice(); S.pals[11] = PAL12[0].slice(); S.pals[12] = PAL13[0].slice(); S.pals[13] = PAL14[0].slice(); ui();
 if (parent !== window) parent.postMessage({ type: "tpl-ready" }, "*");
 window.SWTPL = { S, draw, seek, setMode, pages, hits: () => HITS, texts: () => TXT };
 })();
