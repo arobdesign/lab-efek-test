@@ -916,11 +916,12 @@ const CAM14 = [
 ];
 /* these also hang a second picture behind the camera, for when it turns round */
 const BACK14 = [4, 5, 6, 10];
-const jitter14 = (t) => { const v = Math.sin(Math.floor(t * 30) * 127.1) * 43758.5453; return (v - Math.floor(v)) * 200 - 100; };
+/* the two "wiggle" originals jump to a new random spot every frame, which reads as a stuttering video: here they sway smoothly instead */
+const sway14 = (t) => 100 * Math.sin(t * 1.5);
 function key14(k, t, d) { if (!k) return d; if (t <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (t < k[i][0]) return k[i - 1][1] + (k[i][1] - k[i - 1][1]) * ez((t - k[i - 1][0]) / (k[i][0] - k[i - 1][0])); return k[k.length - 1][1]; }
 /* camera basis in After Effects space (x right, y down, z away) */
 function cam14(n, t) {
-  const c = CAM14[n], u = c.loop ? t % c.loop : t % 8, C = [key14(c.x, u, 540) + (c.shake === 0 ? jitter14(t) : 0), key14(c.y, u, 960) + (c.shake === 1 ? jitter14(t) : 0), key14(c.z, u, -1778)], f = key14(c.f, u, 889);
+  const c = CAM14[n], u = c.loop ? t % c.loop : t % 8, C = [key14(c.x, u, 540) + (c.shake === 0 ? sway14(t) : 0), key14(c.y, u, 960) + (c.shake === 1 ? sway14(t) : 0), key14(c.z, u, -1778)], f = key14(c.f, u, 889);
   const add = (a, b, p, q) => [a[0] * p + b[0] * q, a[1] * p + b[1] * q, a[2] * p + b[2] * q];
   let fw = [540 - C[0], 960 - C[1], -C[2]]; const len = Math.hypot(...fw); fw = fw.map((v) => v / len);
   let R = [1, 0, 0], D = [0, fw[2], -fw[1]];
@@ -1004,7 +1005,7 @@ function drawLogo(g, t, pi, T_, since, left, s) {
     if (q.every(Boolean)) { const full = S.tpl + ":" + key, p = S.pan[full], z = ZOOM[pi % ZOOM.length]; HITS.push({ key: full, w: 432, h: 768, use: S.slots[full] || m, z: p ? [z[0] * p.k, p.x, p.y] : z, base: z[0], push: 1, q }); }
   }
   /* a soft fade between the moves */
-  const dim = Math.max(pi ? 1 - since / 0.25 : 0, t < S.dur - 0.3 ? 1 - left / 0.25 : 0); if (dim > 0) { g.globalAlpha = clamp(dim); g.fillStyle = BG; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+  const dim = Math.max(pi ? 1 - since / 0.15 : 0, t < S.dur - 0.3 ? 1 - left / 0.15 : 0); if (dim > 0) { g.globalAlpha = clamp(dim) * 0.7; g.fillStyle = BG; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
   if (s) { g.fillStyle = "rgba(10,10,14,.93)"; g.beginPath(); g.roundRect(50, 1490, 980, 300, 36); g.fill(); caption(g, s, t, [90, 1510, 900, 260, 84], { accent: ACC, bg1: lum(ACC) > 140 ? "#141414" : "#ffffff", text: "#ffffff" }); }
   g.restore();
 }
