@@ -13,7 +13,7 @@ const typed = (a, [st, d, off], i, n) => ez((a - st - (off * i) / Math.max(1, n)
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 10; };
 const clamp = (v) => Math.max(0, Math.min(1, v)), out = (v) => 1 - Math.pow(1 - clamp(v), 3), back = (v) => { v = clamp(v) - 1; return 1 + 2.7 * v * v * v + 1.7 * v * v; };
 const PALETTES = [["#cdf51e", "#18182a", "#07103a", "#e3ffd9"], ["#ec4899", "#1d1038", "#3b0a5c", "#ffffff"], ["#ffc93c", "#14110a", "#3a2405", "#fff6dc"], ["#38e8ff", "#07161c", "#062f4a", "#eafcff"], ["#ff5a36", "#f6efe2", "#eadfc8", "#23180f"]];
-const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, segs: [], tpl: 0, pals: [PALETTES[0].slice(), null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
+const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, segs: [], tpl: 0, pals: [PALETTES[0].slice(), null, null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
 /* the five layouts, in 1080x1920 units. media: [x,y,w,h] */
 const L = [
   { logo: [390, 120], media: [[170, 350, 740, 900]], text: [70, 1290, 940, 370, 150], pill: [146, 1700, 788, 134], bursts: [[1070, 290, 150], [40, 1140, 82]], boxes: [[95, 400, 126], [892, 1150, 126]] },
@@ -95,6 +95,7 @@ function draw(g, t) {
   if (S.tpl === 1) return drawStreet(g, t);
   if (S.tpl === 5) return joined(g, t, drawFashion);
   if (S.tpl === 6) return joined(g, t, drawFintech);
+  if (S.tpl === 7) return joined(g, t, drawStartup);
   if (S.tpl === 2) return joined(g, t, drawNews);
   if (S.tpl === 3) return joined(g, t, drawTennis);
   if (S.tpl === 4) return joined(g, t, drawInsight);
@@ -427,6 +428,61 @@ function drawFintech(g, t, pi, a, s) {
     textIn(g, S.cta || "sawalef.site", 850, 138, 300, 36, ink); g.globalAlpha = 1; }
   g.restore();
 }
+/* ---------- template 8: business startup, five pages (follows the look of the original's five pages; all shapes are drawn here, its figures and texts are not used) ---------- */
+/* [background, headline, button, wave] */
+const PAL8 = [["#3f42a8", "#eaa6f0", "#dbe468", "#eaa6f0"], ["#0f6b55", "#ffd166", "#ffd166", "#f4a261"], ["#1d2233", "#7ee8fa", "#eeff70", "#4f8cff"], ["#8c1c46", "#ffc2d9", "#ffe66d", "#ff8fab"], ["#14324a", "#ffb347", "#b8f2a0", "#ff6f59"]];
+const HOLE = "#100f12";
+/* a closed shape from points; [cx,cy,x,y] entries are curves */
+function shape(g, pts) { g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) { const p = pts[i]; p.length === 4 ? g.quadraticCurveTo(p[0], p[1], p[2], p[3]) : g.lineTo(p[0], p[1]); } g.closePath(); }
+function drawStartup(g, t, pi, a, s) {
+  const [bg, head, btn, wave] = S.pals[7], n = pi % 5, src = sources(), m = src[pi % src.length], z = ZOOM[src.length > 1 ? 0 : pi % 2];
+  const onBtn = lum(btn) > 140 ? "#16161c" : "#ffffff", sway = Math.sin(t * 1.6) * 18, fade = (at) => ez((a - at) / 0.8), pop = (at) => back((a - at) / 0.8);
+  const words = []; const from = Math.max(0, S.segs.indexOf(s)); for (let i = 0; i < S.segs.length && words.length < 2; i++) { const w = clean(S.segs[(from + i) % S.segs.length].kw); if (w && !words.includes(w)) words.push(w); }
+  [T("الفكرة", "Idea"), T("الخطوة", "Step")].forEach((w) => { if (words.length < 2 && !words.includes(w)) words.push(w); });
+  const label = S.tape2 || T("تابعنا", "Follow us"), line = S.title || T("كل مشروع يبدأ بخطوة", "Every project starts with one step"), brand = S.tape1 || S.cta || "sawalef.site";
+  g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  { g.fillStyle = hexA("#000000", 0.07); g.beginPath(); g.ellipse(930 + sway * 3, 300, 330, 190, 0.5, 0, 7); g.ellipse(80 - sway * 3, 1450, 360, 210, -0.4, 0, 7); g.fill(); }
+  const fill = (col, pts) => { g.fillStyle = col; g.beginPath(); shape(g, pts); g.fill(); };
+  /* the picture sits in this page's wavy window, which opens up */
+  const photo = (box, path, at) => { const [x, y, w, h] = box, q = ez((a - at) / 1.0); if (q <= 0) return; g.save(); g.beginPath(); path(); g.clip(); g.fillStyle = HOLE; g.fillRect(x, y, w, h); g.translate(0, (1 - q) * h * 0.25); g.globalAlpha = q; slot(g, n, m, x, y, w, h, z, 1.12 - 0.12 * ez(a / 6)); g.restore(); };
+  const headline = (x, y, w, h, size, ink) => rise(g, a, 0.45, 540, y + h / 2, h / 2 + 20, () => { if (s) caption(g, s, t, [x, y, w, h, size], { text: ink, accent: btn, bg1: onBtn }); else textIn(g, S.title || T("عنوانك يظهر هنا", "Your headline appears here"), x + w / 2, y + h / 2, w, size, ink); });
+  const button = (x, y, w, h, at) => { const k = pop(at); if (k <= 0) return; g.save(); g.translate(x + w / 2, y + h / 2); g.scale(k, k); g.fillStyle = btn; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, 24); g.fill(); textIn(g, label, 0, 4, w - 40, 46, onBtn); g.restore(); };
+  const rule = (x, y, w, col, at) => { g.fillStyle = col; g.fillRect(x + w * (1 - fade(at)), y, w * fade(at), 6); };
+  const small = (str, x, y, w, size, col, at) => { g.globalAlpha = fade(at); textIn(g, str, x, y, w, size, col); g.globalAlpha = 1; };
+  if (n === 0) {
+    small(brand, 850, 185, 300, 36, "#ffffff", 0.2); headline(80, 260, 920, 420, 112, head); small(line, 540, 745, 900, 44, "#ffffff", 1.2); rule(470, 868, 520, "#ffffff", 1.4); button(90, 825, 340, 90, 1.6);
+    const d = (1 - fade(0.1)) * 700;
+    photo([0, 990, 1080, 930], () => shape(g, [[0, 1070 + d], [90, 1120 + d, 160, 1005 + d], [130, 1180 + d, 300, 1145 + d], [520, 1110 + d, 690, 1060 + d], [880, 990 + d, 1080, 1030 + d], [1080, 1920], [0, 1920]]), 0.2);
+    fill(wave, [[560, 1920 + d], [760, 1900 + d, 790, 1760 + d], [800, 1640 + d, 850, 1720 + d], [890, 1800 + d, 930, 1650 + d], [970, 1480 + d, 1080, 1500 + d], [1080, 1920 + d]]);
+    g.fillStyle = wave; g.beginPath(); g.ellipse(985, 1470 + d + sway, 30, 44, 0.5, 0, 7); g.fill(); }
+  if (n === 1) {
+    g.strokeStyle = wave; g.lineWidth = 110; g.lineCap = "round"; { const q = fade(0.1); g.beginPath(); g.moveTo(-80, 420); g.quadraticCurveTo(230, 250, -80 + 480 * q, 420 - 520 * q); g.stroke(); }
+    photo([80, 195, 920, 790], () => shape(g, [[80, 240], [80, 195, 125, 195], [955, 195], [1000, 195, 1000, 240], [1000, 700], [1000, 750, 950, 750], [740, 750], [690, 750, 690, 800], [690, 935], [690, 985, 640, 985], [125, 985], [80, 985, 80, 940]]), 0.15);
+    { const k = pop(1.4); if (k > 0) { g.save(); g.translate(842, 790); g.scale(k, k); g.fillStyle = btn; g.beginPath(); g.roundRect(-140, -36, 280, 72, 18); g.fill(); textIn(g, words[1], 0, 3, 250, 40, onBtn); g.restore(); } }
+    { const k = pop(1.65); if (k > 0) { g.save(); g.translate(842, 915); g.scale(k, k); g.fillStyle = "#ffffff"; g.beginPath(); g.roundRect(-148, -76, 296, 152, 30); g.fill(); textIn(g, words[0], 0, 6, 260, 64, "#16161c"); g.restore(); } }
+    headline(90, 1050, 900, 400, 88, "#ffffff");
+    const d = (1 - fade(0.6)) * 500; fill(wave, [[0, 1500 + d], [760, 1500 + d], [800, 1480 + d, 790, 1600 + d], [880, 1470 + d, 1080, 1520 + d], [1080, 1920 + d], [0, 1920 + d]]);
+    small(brand, 760, 1655, 540, 58, "#16161c", 1.3); small(line, 760, 1735, 540, 36, "#16161c", 1.45); rule(880, 1795, 120, "#16161c", 1.6); }
+  if (n === 2) {
+    small(brand, 850, 185, 300, 36, "#ffffff", 0.2); headline(80, 260, 920, 360, 108, head); small(line, 540, 665, 900, 44, "#ffffff", 1.2);
+    photo([0, 710, 1080, 710], () => shape(g, [[0, 1000], [120, 860, 380, 870], [640, 880, 800, 760], [930, 690, 1080, 730], [1080, 1230], [860, 1180, 660, 1300], [430, 1430, 240, 1340], [140, 1300, 150, 1420], [60, 1360, 0, 1390]]), 0.25);
+    small(T("من كلامك", "In your words"), 540, 1560, 900, 40, hexA("#ffffff", 0.85), 1.5); rule(470, 1702, 520, "#ffffff", 1.6); button(90, 1660, 340, 90, 1.8); }
+  if (n === 3) {
+    photo([0, 0, 1080, 1100], () => shape(g, [[0, 0], [1080, 0], [1080, 1010], [900, 1110, 700, 990], [560, 900, 430, 840], [300, 790, 250, 950], [190, 1060, 0, 1060]]), 0);
+    { const q = fade(0.7); if (q > 0) { g.strokeStyle = wave; g.lineWidth = 92; g.lineCap = "round"; g.beginPath(); g.moveTo(490, 1010); g.bezierCurveTo(520, 920, 700, 930, 490 + 700 * q, 1010 + 80 * q + sway); g.stroke(); } }
+    small(brand, 830, 1135, 340, 36, "#ffffff", 0.9); headline(90, 1180, 900, 400, 92, "#ffffff");
+    const d = (1 - fade(0.8)) * 500; fill(wave, [[640, 1920 + d], [760, 1880 + d, 800, 1780 + d], [850, 1660 + d, 910, 1740 + d], [960, 1800 + d, 990, 1660 + d], [1010, 1570 + d, 1080, 1590 + d], [1080, 1920 + d]]);
+    { const k = pop(1.7); if (k > 0) { g.save(); g.translate(430, 1692); g.scale(k, k); g.fillStyle = btn; g.beginPath(); g.roundRect(-345, -60, 690, 120, 34); g.fill(); textIn(g, line, 0, 4, 640, 50, onBtn); g.restore(); } } }
+  if (n === 4) {
+    small(brand, 850, 185, 300, 36, "#ffffff", 0.2); headline(80, 260, 920, 380, 100, head); small(line, 540, 690, 900, 44, "#ffffff", 1.2);
+    const d = (1 - fade(0.5)) * 500; fill(wave, [[0, 1495 + d], [780, 1495 + d], [850, 1500 + d, 840, 1600 + d], [900, 1450 + d, 1080, 1480 + d], [1080, 1920 + d], [0, 1920 + d]]);
+    photo([110, 805, 595, 795], () => g.roundRect(110, 805, 595, 795, 70), 0.25);
+    { const k = pop(1.4); if (k > 0) { g.save(); g.translate(757, 1100); g.scale(k, k); g.fillStyle = btn; g.beginPath(); g.roundRect(-198, -172, 396, 344, 54); g.fill(); textIn(g, words[0], 0, -30, 340, 96, onBtn); textIn(g, words[1], 0, 80, 340, 44, onBtn); g.restore(); } }
+    rule(480, 1702, 500, "#16161c", 1.6); button(90, 1660, 340, 90, 1.8); }
+  if (S.logoOn && S.logo) { const f = Math.min(190 / S.logo.width, 76 / S.logo.height), lw = S.logo.width * f, lh = S.logo.height * f, x = n === 1 ? 850 : 80, y = n === 1 ? 60 : n === 3 ? 1100 : 150; g.globalAlpha = fade(0.3); if (n === 3) { g.fillStyle = bg; g.beginPath(); g.roundRect(x - 16, y - 8, lw + 32, lh + 16, 18); g.fill(); } g.drawImage(S.logo, x, y, lw, lh); g.globalAlpha = 1; }
+  g.restore();
+}
 /* ---------- UI ---------- */
 const css = document.createElement("style");
 css.textContent = `.tpltabs{display:flex;gap:8px;margin-bottom:12px}.tpltabs .btn{flex:1}.tplmode .wrap>div:last-child>.card:not(:first-of-type):not(.tplc),.tplmode .wrap>div:first-child>:not(.tplstage),.tplmode #exp{display:none!important}
@@ -458,13 +514,13 @@ function ui() {
   tabs.innerHTML = `<button class="btn ${S.on ? "" : "pri"}" data-m="0">🧊 ${T("ثلاثي الأبعاد تلقائي", "Automatic 3D")}</button><button class="btn ${S.on ? "pri" : ""}" data-m="1">🗂️ ${T("قالب", "Template")}</button>`;
   $$("[data-m]").forEach((b) => (b.onclick = () => setMode(b.dataset.m === "1")));
   cMedia.innerHTML = `<h2>${T("٢. فيديوهات وصور الشبكة", "2. Videos and photos for the grid")}</h2><div class="mu">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="mu" style="margin-top:6px">${T("👆 اضغط أي خانة في الفيديو لتغيير صورتها وحدها.", "👆 Tap any box in the video to change just that one.")}</div>${Object.keys(S.slots).length ? `<button class="btn" data-a="unslot" style="margin-top:8px">${T("رجّع الخانات الأصلية", "Reset the boxes")}</button>` : ""}<div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>`;
-  const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7][S.tpl], pal = S.pals[S.tpl];
-  const names = S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
-  cLook.innerHTML = `<h2>${T("٣. القالب والألوان", "3. Template and colours")}</h2><div class="tplrow">${[T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business")].map((n, i) => `<button class="btn ${S.tpl === i ? "pri" : ""}" data-tp="${i}">${n}</button>`).join("")}</div>
+  const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8][S.tpl], pal = S.pals[S.tpl];
+  const names = S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
+  cLook.innerHTML = `<h2>${T("٣. القالب والألوان", "3. Template and colours")}</h2><div class="tplrow">${[T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup")].map((n, i) => `<button class="btn ${S.tpl === i ? "pri" : ""}" data-tp="${i}">${n}</button>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px">${pals.map((p, i) => `<button class="tplpal ${p.join() === pal.join() ? "on" : ""}" data-p="${i}">${p.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px">${names.map((n, i) => `<label class="mu"><input type="color" data-c="${i}" value="${pal[i]}"> ${n}</label>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px"><label class="mu"><input type="checkbox" data-a="logoOn" ${S.logoOn ? "checked" : ""}> ${T("إظهار الشعار", "Show logo")}</label><label class="btn">${T("شعارك", "Your logo")}<input type="file" data-a="logo" accept="image/*" hidden></label></div>
-  ${S.tpl ? `<input type="text" data-a="tape1" dir="auto" placeholder="${S.tpl === 6 ? T("اسم علامتك (إذا أخفيت الشعار)", "Your brand name (when the logo is off)") : S.tpl === 4 ? T("اسم القسم: رؤية السوق", "Section name: Market insight") : S.tpl === 3 ? T("الوسم الصغير: رياضتك وفريقك", "Small label: Your team sport") : S.tpl === 2 ? T("عنوان الشريط: خبر عاجل", "Bar title: BREAKING NEWS") : S.tpl === 5 ? T("نص الزر (اختياري)", "Button text (optional)") : T("نص الشريط ١", "Tape 1 text")}" value="${esc(S.tape1)}"><input type="text" data-a="tape2" dir="auto" placeholder="${S.tpl === 6 ? T("نص الزر: تابعنا للمزيد", "Button text: Follow for more") : S.tpl === 4 ? T("سطر البطاقة (اختياري)", "Card line (optional)") : S.tpl === 3 ? T("سطر إضافي (اختياري)", "Extra line (optional)") : S.tpl === 2 ? T("الشريط السفلي: تابعنا للمزيد", "Ticker: Follow for more") : S.tpl === 5 ? T("سطر يظهر قبل الكلام (اختياري)", "Line shown before speech (optional)") : T("نص الشريط ٢", "Tape 2 text")}" value="${esc(S.tape2)}">` : ""}`;
+  ${S.tpl ? `<input type="text" data-a="tape1" dir="auto" placeholder="${S.tpl === 7 ? T("اسم علامتك", "Your brand name") : S.tpl === 6 ? T("اسم علامتك (إذا أخفيت الشعار)", "Your brand name (when the logo is off)") : S.tpl === 4 ? T("اسم القسم: رؤية السوق", "Section name: Market insight") : S.tpl === 3 ? T("الوسم الصغير: رياضتك وفريقك", "Small label: Your team sport") : S.tpl === 2 ? T("عنوان الشريط: خبر عاجل", "Bar title: BREAKING NEWS") : S.tpl === 5 ? T("نص الزر (اختياري)", "Button text (optional)") : T("نص الشريط ١", "Tape 1 text")}" value="${esc(S.tape1)}"><input type="text" data-a="tape2" dir="auto" placeholder="${S.tpl === 7 ? T("نص الزر: تابعنا", "Button text: Follow us") : S.tpl === 6 ? T("نص الزر: تابعنا للمزيد", "Button text: Follow for more") : S.tpl === 4 ? T("سطر البطاقة (اختياري)", "Card line (optional)") : S.tpl === 3 ? T("سطر إضافي (اختياري)", "Extra line (optional)") : S.tpl === 2 ? T("الشريط السفلي: تابعنا للمزيد", "Ticker: Follow for more") : S.tpl === 5 ? T("سطر يظهر قبل الكلام (اختياري)", "Line shown before speech (optional)") : T("نص الشريط ٢", "Tape 2 text")}" value="${esc(S.tape2)}">` : ""}`;
   cText.innerHTML = `<h2>${T("٤. النص من كلامك", "4. Text from your words")}</h2><div class="mu">${T("الذكاء يكتب ما تقوله، وتضيء الكلمات مع صوتك. عدّل أي سطر.", "AI writes what you say and the words light up with your voice. Edit any line.")}</div><div class="ctl"><button class="btn pri" data-a="ai" ${S.buf && !S.busy ? "" : "disabled"}>${S.busy ? T("جارٍ الاستماع…", "Listening…") : T("✨ اكتب كلامي", "✨ Write my words")}</button></div>
   <input type="text" data-a="title" placeholder="${T("عنوان كبير (اختياري)", "Big headline (optional)")}" value="${esc(S.title)}"><input type="text" data-a="cta" placeholder="${S.tpl ? T("عنوان موقعك: sawalef.site", "Your web address: sawalef.site") : T("نص الزر: تابعنا للمزيد", "Button text: Follow for more")}" value="${esc(S.cta)}">
   <div class="tplsegs">${S.segs.map((s, i) => `<div class="tplseg"><span class="mu">${fmt(s.start)}</span><input type="text" dir="auto" data-s="${i}" value="${esc(s.text)}"><input type="text" dir="auto" data-k="${i}" value="${esc(s.kw)}" title="${T("الكلمة المميزة", "Highlighted word")}"></div>`).join("")}</div>`;
@@ -476,7 +532,7 @@ function ui() {
   on("[data-tp]", "onclick", (e) => { S.tpl = +e.dataset.tp; ui(); seek(S.t < 3.2 ? Math.min(3.2, S.dur || 3.2) : S.t); });
   on('[data-a="tape1"]', "oninput", (e) => { S.tape1 = e.value; paint(); });
   on('[data-a="tape2"]', "oninput", (e) => { S.tape2 = e.value; paint(); });
-  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
+  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
   on("[data-c]", "oninput", (e) => { S.pals[S.tpl][+e.dataset.c] = e.value; paint(); });
   on('[data-a="logoOn"]', "onchange", (e) => { S.logoOn = e.checked; paint(); });
   on('[data-a="logo"]', "onchange", async (e) => { try { S.logo = (await loadMedia(e.files[0])).el; S.logoOn = true; ui(); paint(); } catch { toast(T("تعذّر فتح الشعار", "Couldn't open the logo"), true); } });
@@ -558,6 +614,6 @@ async function exportMp4() {
   } catch (e) { toast(T("تعذّر التصدير: ", "Export failed: ") + (e?.message || e), true); }
   S.busy = false; modal(false); ui(); seek(S.t);
 }
-S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); ui();
+S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); ui();
 window.SWTPL = { S, draw, seek, setMode, pages, hits: () => HITS };
 })();
