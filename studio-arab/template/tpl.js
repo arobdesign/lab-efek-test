@@ -13,7 +13,7 @@ const typed = (a, [st, d, off], i, n) => ez((a - st - (off * i) / Math.max(1, n)
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 10; };
 const clamp = (v) => Math.max(0, Math.min(1, v)), out = (v) => 1 - Math.pow(1 - clamp(v), 3), back = (v) => { v = clamp(v) - 1; return 1 + 2.7 * v * v * v + 1.7 * v * v; };
 const PALETTES = [["#cdf51e", "#18182a", "#07103a", "#e3ffd9"], ["#ec4899", "#1d1038", "#3b0a5c", "#ffffff"], ["#ffc93c", "#14110a", "#3a2405", "#fff6dc"], ["#38e8ff", "#07161c", "#062f4a", "#eafcff"], ["#ff5a36", "#f6efe2", "#eadfc8", "#23180f"]];
-const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, segs: [], tpl: 0, pals: [PALETTES[0].slice(), null, null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
+const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, txt: {}, capK: {}, segs: [], tpl: 0, pals: [PALETTES[0].slice(), null, null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
 /* the five layouts, in 1080x1920 units. media: [x,y,w,h] */
 const L = [
   { logo: [390, 120], media: [[170, 350, 740, 900]], text: [70, 1290, 940, 370, 150], pill: [146, 1700, 788, 134], bursts: [[1070, 290, 150], [40, 1140, 82]], boxes: [[95, 400, 126], [892, 1150, 126]] },
@@ -67,9 +67,19 @@ function fit(g, list, maxW, maxH, px) {
     if (ok && lines.length * px * 1.22 <= maxH) return { px, sp, lines }; }
   g.font = F(36); return { px: 36, sp: 10, lines: [list.map((s, i) => ({ i, s, w: g.measureText(s).width }))] };
 }
+/* every text on the preview can be tapped: TXT remembers where each one was drawn */
+let TXT = [];
+function reg(g, key, x, y, w, h) {
+  if (g.canvas !== cv || g.globalAlpha < 0.15) return; const tf = g.getTransform(); if (Math.hypot(tf.a, tf.b) * w < 8) return;
+  TXT.push({ key, q: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([u, v]) => { const p = tf.transformPoint(new DOMPoint(u, v)); return [p.x, p.y]; }) });
+}
+/* the person's version of a fixed text: their words and their size */
+function own(str) { const key = S.tpl + "|" + str, o = S.txt[key]; return { key, str: o?.text ?? str, k: o?.k ?? 1 }; }
 /* the sentence being said: words light up as they are spoken, the key word gets a marker box */
 function caption(g, s, t, box, col) {
-  const [x, y, w, h, max] = box, ws = words(s), rtl = rtlOf(s.text), st = wordStarts(s), kw = norm(s.kw), { px, sp, lines } = fit(g, ws, w, h, max), lh = px * 1.22;
+  const k = S.capK[S.tpl] ?? 1, [x, y0, w, h0, max] = box, h = h0 * Math.max(1, k * k), y = y0 - (h - h0) / 2;
+  const ws = words(s), rtl = rtlOf(s.text), st = wordStarts(s), kw = norm(s.kw), { px, sp, lines } = fit(g, ws, w, h, max * k), lh = px * 1.22;
+  { const tw = Math.max(1, ...lines.map((l) => l.reduce((a, o) => a + o.w, 0) + sp * (l.length - 1))); reg(g, S.tpl + "|cap|" + S.segs.indexOf(s), x + (w - tw) / 2, y + (h - lines.length * lh) / 2, tw, lines.length * lh); }
   let now = -1; st.forEach((v, i) => { if (t >= v - 0.05) now = i; });
   g.textBaseline = "middle"; g.textAlign = "left"; g.direction = rtl ? "rtl" : "ltr"; g.font = F(px);
   let cy = y + (h - lines.length * lh) / 2 + lh / 2;
@@ -86,7 +96,7 @@ function caption(g, s, t, box, col) {
     cy += lh;
   }
 }
-function textIn(g, str, cx, cy, maxW, px, color) { g.save(); g.direction = rtlOf(str) ? "rtl" : "ltr"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = F(px); const w = g.measureText(str).width; if (w > maxW) g.font = F((px * maxW) / w); g.fillStyle = color; g.fillText(str, cx, cy); g.restore(); }
+function textIn(g, str0, cx, cy, maxW, px0, color) { const { key, str, k } = own(str0), px = px0 * k, lim = Math.min(1040, maxW * Math.max(1, k)); g.save(); g.direction = rtlOf(str) ? "rtl" : "ltr"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = F(px); let w = g.measureText(str).width, size = px; if (w > lim) { size = (px * lim) / w; g.font = F(size); w = lim; } g.fillStyle = color; g.fillText(str, cx, cy); if (str) reg(g, key, cx - w / 2, cy - size * 0.65, w, size * 1.3); g.restore(); }
 function burst(g, x, y, r, rot, col) { g.fillStyle = col; const n = r < 40 ? 14 : 16; for (let i = 0; i < n; i++) { const a = rot + (i * Math.PI * 2) / n, w = ((Math.PI * 2) / n) * 0.27, rr = r * (i % 2 ? 0.84 : 1); g.beginPath(); for (const [d, q] of [[r * 0.14, -0.5], [rr, -0.45], [rr, 0.45], [r * 0.14, 0.5]]) g.lineTo(x + d * Math.cos(a + w * q), y + d * Math.sin(a + w * q)); g.fill(); } }
 function arrowBox(g, x, y, s, loop, col, sc) { const k = s / 126; g.save(); g.translate(x + s / 2, y + s / 2); g.scale(k * sc, k * sc); g.translate(-63, -63); g.strokeStyle = col; g.lineWidth = 11; g.strokeRect(6, 6, 114, 114); g.beginPath(); g.rect(12, 12, 102, 102); g.clip(); const u = loop < 0.6 ? ez(loop / 0.6) : 1, out2 = loop > 0.8 ? ez((loop - 0.8) / 0.2) : 0, m = -90 * (1 - u) + 100 * out2; g.translate(m, -m); g.beginPath(); g.moveTo(34, 92); g.lineTo(88, 38); g.moveTo(48, 34); g.lineTo(92, 34); g.lineTo(92, 78); g.stroke(); g.restore(); }
 function hexA(h, a) { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
@@ -153,13 +163,13 @@ function drawStreet(g, t) {
     g.save(); torn(g, w - 52, h - 52, n + 10, 10); g.clip(); g.fillStyle = "#101018"; g.fillRect(-w / 2, -h / 2, w, h); slot(g, n, src[pi % src.length], -w / 2 + 26, -h / 2 + 26, w - 52, h - 52, ZOOM[src.length > 1 ? 0 : pi % 2], 1.08 - 0.08 * ez(a / 6)); g.restore();
     g.rotate(-0.07); g.fillStyle = "rgba(233,217,168,.8)"; g.fillRect(-90, -h / 2 - 22, 180, 52); g.restore(); }
   const s = segAt(t);
-  l.tapes.forEach(([cy, rot, ci, ti, th, dir, at]) => { const q = ez((a - Math.min(at, 1)) / 1.2); if (q <= 0) return; const word = (ti ? S.tape2 : S.tape1) || (ti ? T("سوالف ستوديو", "Sawalef Studio") : T("حوّل كلامك لكرتون", "Talk to cartoon"));
-    g.save(); g.translate(540 + dir * 1700 * (1 - q), cy); g.rotate((rot * Math.PI) / 180); g.shadowColor = "#0007"; g.shadowBlur = 20; g.fillStyle = cols[ci]; g.fillRect(-850, -th / 2, 1700, th); g.shadowColor = "transparent"; g.beginPath(); g.rect(-850, -th / 2, 1700, th); g.clip();
-    g.font = F(th * 0.62); g.textAlign = "left"; g.textBaseline = "middle"; g.direction = rtlOf(word) ? "rtl" : "ltr"; const unit = word + "  ✦  ", uw = g.measureText(unit).width; g.fillStyle = ci === 3 || lum(cols[ci]) > 150 ? INK : paper; for (let x = -850 - uw + ((((dir * t * 70) % uw) + uw) % uw); x < 850; x += uw) g.fillText(unit, x, 4); g.restore(); });
+  l.tapes.forEach(([cy, rot, ci, ti, th, dir, at]) => { const q = ez((a - Math.min(at, 1)) / 1.2); if (q <= 0) return; const mine = own((ti ? S.tape2 : S.tape1) || (ti ? T("سوالف ستوديو", "Sawalef Studio") : T("حوّل كلامك لكرتون", "Talk to cartoon"))), word = mine.str;
+    g.save(); g.translate(540 + dir * 1700 * (1 - q), cy); g.rotate((rot * Math.PI) / 180); g.shadowColor = "#0007"; g.shadowBlur = 20; g.fillStyle = cols[ci]; g.fillRect(-850, -th / 2, 1700, th); g.shadowColor = "transparent"; reg(g, mine.key, -850, -th / 2, 1700, th); g.beginPath(); g.rect(-850, -th / 2, 1700, th); g.clip();
+    g.font = F(th * 0.62 * mine.k); g.textAlign = "left"; g.textBaseline = "middle"; g.direction = rtlOf(word) ? "rtl" : "ltr"; const unit = word + "  ✦  ", uw = g.measureText(unit).width; g.fillStyle = ci === 3 || lum(cols[ci]) > 150 ? INK : paper; for (let x = -850 - uw + ((((dir * t * 70) % uw) + uw) % uw); x < 850; x += uw) g.fillText(unit, x, 4); g.restore(); });
   /* headline: the key word of the sentence, arriving with a glitch */
-  { const [cy, size] = l.head, big = S.title || (s && (s.kw || "").replace(/[.,!?؟،؛:«»"()]/g, "")) || T("سوالفك صارت كرتون", "Your story, drawn"), at = s ? Math.max(P[pi].a, s.start) : P[pi].a, b = t - at, p = out(b / 0.6), j = (b >= 0 && b < 0.6 ? 1 - p : 0) + (t % 3 < 0.14 ? 0.35 : 0);
+  { const [cy, size0] = l.head, mine = own(S.title || (s && (s.kw || "").replace(/[.,!?؟،؛:«»"()]/g, "")) || T("سوالفك صارت كرتون", "Your story, drawn")), big = mine.str, size = size0 * mine.k, at = s ? Math.max(P[pi].a, s.start) : P[pi].a, b = t - at, p = out(b / 0.6), j = (b >= 0 && b < 0.6 ? 1 - p : 0) + (t % 3 < 0.14 ? 0.35 : 0);
     g.save(); g.globalAlpha = clamp(a / 0.4); g.translate(540 + Math.sin(t * 91) * 60 * j, cy + 40 * (1 - p)); g.transform(1, 0, Math.tan((Math.sin(t * 57) * 14 * j * Math.PI) / 180), 1, 0, 0);
-    g.direction = rtlOf(big) ? "rtl" : "ltr"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = F(size); const w = g.measureText(big).width; if (w > 960) g.font = F((size * 960) / w);
+    g.direction = rtlOf(big) ? "rtl" : "ltr"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = F(size); const w = g.measureText(big).width; if (w > 960) g.font = F((size * 960) / w); reg(g, mine.key, -Math.min(w, 960) / 2, -size / 2, Math.min(w, 960), size);
     for (const [dx, dy, c] of [[0, 7, INK], [7, 0, c1], [-7, 0, c2], [0, 0, paper]]) { g.fillStyle = c; g.fillText(big, dx, dy); } g.restore(); }
   /* torn paper strip with the sentence being said */
   { const [x, y, w, h] = l.cap, q = ez((a - 0.4) / 0.8); if (q > 0) { g.save(); g.globalAlpha = q; g.translate(0, 80 * (1 - q)); g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(-0.017); g.fillStyle = paper; torn(g, w, h, n + 20, 11); g.fill(); g.restore();
@@ -184,7 +194,7 @@ const NW = [
 ];
 function mapDots(g, t, col) { g.fillStyle = hexA(col, 0.16); const dx = (t * 9) % 36; for (let y = 60; y < H; y += 36) for (let x = -36; x < W + 36; x += 36) { const v = Math.sin(x * 0.011) + Math.sin(y * 0.017 + 1.7) + Math.sin((x + y) * 0.0063); if (v > 0.55) g.fillRect(x + dx, y, 9, 9); } }
 /* text that rises out of a mask, like the percent-offset reveal */
-function rise(g, a, at, x, y, h, fn) { const q = ez((a - at) / 1.1); if (q <= 0) return; g.save(); g.beginPath(); g.rect(x - W, y - h, W * 2, h * 2); g.clip(); g.translate(0, (1 - q) * h * 1.6); fn(); g.restore(); }
+function rise(g, a, at, x, y, h, fn) { const q = ez((a - at) / 1.1); if (q <= 0) return; const m = Math.max(1, (S.capK[S.tpl] ?? 1) ** 3); g.save(); g.beginPath(); g.rect(x - W, y - h * m, W * 2, h * 2 * m); g.clip(); g.translate(0, (1 - q) * h * 1.6); fn(); g.restore(); }
 /* pages of templates 3 and 4 run as one video: the finished page slides away over the next one, which is already part-built */
 const LEAD = 1.2, CUT = 0.6;
 let prevCv = null;
@@ -221,7 +231,7 @@ function drawNews(g, t, pi, a, s) {
   /* category chip and "follow" button */
   { const chip = S.title || (s && (s.kw || "").replace(/[.,!?؟،؛:«»"()]/g, "")), k = back((a - 1.27) / 0.97); if (chip && k > 0) { const cy = l.more, pulse = a > 2.3 ? 1 - 0.05 * Math.abs(Math.sin((a - 2.3) * 2.4)) : 1; g.save(); g.translate(n === 1 ? 790 : 300, Math.min(cy, 1840)); g.scale(k * pulse, k * pulse); g.fillStyle = main; g.beginPath(); g.roundRect(-220, -52, 440, 104, 12); g.fill(); textIn(g, chip, 0, 5, 390, 58, "#fff"); g.restore(); } }
   /* ticker along the bottom */
-  { const word = S.tape2 || T("تابعنا للمزيد", "Follow for more"), k = ez((a - 0.8) / 0.9); if (k > 0 && n !== 2) { const cy = Math.min(1875, l.foot + 85); g.save(); g.translate(0, (1 - k) * 200); g.fillStyle = dark; g.fillRect(0, cy - 40, W, 80); g.fillStyle = main; g.fillRect(0, cy - 44, W, 6); g.beginPath(); g.rect(0, cy - 40, W, 80); g.clip(); g.font = F(46); g.textAlign = "left"; g.textBaseline = "middle"; g.direction = rtlOf(word) ? "rtl" : "ltr"; g.fillStyle = ink; const unit = word + "   •   ", uw = g.measureText(unit).width; for (let tx = -uw + ((t * 90) % uw); tx < W; tx += uw) g.fillText(unit, tx, cy + 4); g.restore(); } }
+  { const mine = own(S.tape2 || T("تابعنا للمزيد", "Follow for more")), word = mine.str, k = ez((a - 0.8) / 0.9); if (k > 0 && n !== 2) { const cy = Math.min(1875, l.foot + 85); g.save(); g.translate(0, (1 - k) * 200); g.fillStyle = dark; g.fillRect(0, cy - 40, W, 80); g.fillStyle = main; g.fillRect(0, cy - 44, W, 6); reg(g, mine.key, 0, cy - 40, W, 80); g.beginPath(); g.rect(0, cy - 40, W, 80); g.clip(); g.font = F(46 * mine.k); g.textAlign = "left"; g.textBaseline = "middle"; g.direction = rtlOf(word) ? "rtl" : "ltr"; g.fillStyle = ink; const unit = word + "   •   ", uw = g.measureText(unit).width; for (let tx = -uw + ((t * 90) % uw); tx < W; tx += uw) g.fillText(unit, tx, cy + 4); g.restore(); } }
   if (S.logoOn && S.logo) { const k = Math.min(200 / S.logo.width, 100 / S.logo.height), lw = S.logo.width * k, lh = S.logo.height * k; g.globalAlpha = ez((a - 0.3) / 0.8); g.drawImage(S.logo, 540 - lw / 2, 90 - lh / 2, lw, lh); g.globalAlpha = 1; }
   g.restore();
 }
@@ -346,9 +356,9 @@ function ribbon(g, t, y, cols, k) { if (k <= 0) return; g.save(); g.translate(0,
 function wire(g, x, y, w, h, q) { if (q <= 0) return; g.save(); g.globalAlpha = 0.45 * q; g.strokeStyle = "#fff"; g.lineWidth = 3; g.beginPath(); for (let i = 0; i <= w; i += 46) { g.moveTo(x + i, y); g.quadraticCurveTo(x + i + 14, y + h / 2, x + i, y + h); } for (let j = 0; j <= h; j += 46) { g.moveTo(x, y + j); g.quadraticCurveTo(x + w / 2, y + j - 14, x + w, y + j); } g.stroke(); g.restore(); }
 function dots(g, x, y, nx, ny, col, q) { if (q <= 0) return; g.fillStyle = col; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { g.beginPath(); g.arc(x + i * 56, y + j * 56, 11 * q, 0, 7); g.fill(); } }
 /* heavy white title with a coloured drop, popping in word by word, at most two lines */
-function title2(g, text, y, a, at, col) { const words = String(text).split(/\s+/).slice(0, 4); const lines = words.length > 1 ? [words.slice(0, Math.ceil(words.length / 2)), words.slice(Math.ceil(words.length / 2))] : [words]; let n = 0;
-  lines.forEach((ln, i) => { const str = ln.join(" "); g.save(); g.direction = rtlOf(str) ? "rtl" : "ltr"; g.textAlign = "center"; g.textBaseline = "middle"; let size = lines.length > 1 ? 132 : 180; g.font = F(size); const w = g.measureText(str).width; if (w > 940) g.font = F((size * 940) / w);
-    const k = back((a - at - i * 0.3) / 0.6); if (k > 0) { g.translate(540, y + i * 155); g.scale(k, k); g.fillStyle = col; g.fillText(str, 7, 9); g.lineWidth = 7; g.strokeStyle = LINE; g.strokeText(str, 0, 0); g.fillStyle = "#fff"; g.fillText(str, 0, 0); } g.restore(); n++; }); }
+function title2(g, text0, y, a, at, col) { const mine = own(text0), words = String(mine.str).split(/\s+/).slice(0, 4); const lines = words.length > 1 ? [words.slice(0, Math.ceil(words.length / 2)), words.slice(Math.ceil(words.length / 2))] : [words]; let n = 0;
+  lines.forEach((ln, i) => { const str = ln.join(" "); g.save(); g.direction = rtlOf(str) ? "rtl" : "ltr"; g.textAlign = "center"; g.textBaseline = "middle"; let size = (lines.length > 1 ? 132 : 180) * mine.k; g.font = F(size); const w = g.measureText(str).width; if (w > 940) g.font = F((size * 940) / w);
+    const k = back((a - at - i * 0.3) / 0.6); if (k > 0) { g.translate(540, y + i * 155); g.scale(k, k); { const tw = Math.min(940, g.measureText(str).width); reg(g, mine.key, -tw / 2, -size / 2, tw, size); } g.fillStyle = col; g.fillText(str, 7, 9); g.lineWidth = 7; g.strokeStyle = LINE; g.strokeText(str, 0, 0); g.fillStyle = "#fff"; g.fillText(str, 0, 0); } g.restore(); n++; }); }
 function drawFashion(g, t, pi, a, s) {
   const [c1, c2, c3, ink] = S.pals[5], tri = [c1, c2, c3], n = pi % 4, l = FS[n], src = sources();
   g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
@@ -486,7 +496,7 @@ function drawStartup(g, t, pi, a, s) {
 /* ---------- UI ---------- */
 const css = document.createElement("style");
 css.textContent = `.tpltabs{display:flex;gap:8px;margin-bottom:12px}.tpltabs .btn{flex:1}.tplmode .wrap>div:last-child>.card:not(:first-of-type):not(.tplc),.tplmode .wrap>div:first-child>:not(.tplstage),.tplmode #exp{display:none!important}
-.wrap>div:first-child>.tplstage{display:none}.tplmode .wrap>div:first-child>.tplstage{display:block!important}.tplstage canvas{width:100%;max-width:405px;display:block;margin:auto;border-radius:16px;background:#000}
+.wrap>div:first-child>.tplstage{display:none}.tplmode .wrap>div:first-child>.tplstage{display:block!important}.tplstage canvas{width:100%;max-width:405px;display:block;margin:auto;border-radius:16px;background:#000}.tpled{display:grid;gap:8px;max-width:405px;margin:8px auto 0}.tpled[hidden]{display:none}.tpled input{width:100%;box-sizing:border-box}
 .wrap>div:last-child>.tplc{display:none}.tplmode .wrap>div:last-child>.tplc{display:block}.tplrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.tplth{position:relative;width:64px;height:84px;border-radius:10px;overflow:hidden;border:1px solid var(--ln)}.tplth>*{width:100%;height:100%;object-fit:cover}.tplth button{position:absolute;top:2px;inset-inline-end:2px;width:22px;height:22px;border:0;border-radius:50%;background:#000a;color:#fff;cursor:pointer;padding:0;line-height:22px;object-fit:fill}
 .tplpal{display:flex;border:2px solid transparent;border-radius:10px;overflow:hidden;cursor:pointer;padding:0;background:none}.tplpal.on{border-color:#fff}.tplpal i{width:18px;height:30px;display:block}.tplc input[type=text]{width:100%;background:transparent;color:inherit;border:1px solid var(--ln);border-radius:10px;padding:9px 11px;font:inherit;margin-top:8px}.tplc input[type=color]{width:44px;height:34px;border:0;background:none;padding:0}
 .tplseg{display:grid;grid-template-columns:48px 1fr 92px;gap:6px;align-items:center;margin-top:6px}.tplc .tplseg input{margin:0}.tplsegs{max-height:300px;overflow:auto}`;
@@ -500,20 +510,40 @@ const cv = $("canvas", stage), cg = cv.getContext("2d");
 const pick = document.createElement("input"); pick.type = "file"; pick.accept = "image/*,video/*"; pick.hidden = true; pick.dataset.a = "slot"; stage.appendChild(pick);
 let picked = null;
 /* the topmost box under the pointer */
-function hit(e) { const r = cv.getBoundingClientRect(), x = ((e.clientX - r.left) * cv.width) / r.width, y = ((e.clientY - r.top) * cv.height) / r.height; return [...HITS].reverse().find(({ q }) => q.every(([ax, ay], i) => { const [bx, by] = q[(i + 1) % 4]; return (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= 0; })); }
-cv.addEventListener("click", (e) => { const h = hit(e); if (!h || S.busy) return; stop(); picked = h.key; pick.value = ""; pick.click(); });
-cv.addEventListener("pointermove", (e) => { cv.style.cursor = hit(e) ? "pointer" : ""; });
+function hit(e, list) { const r = cv.getBoundingClientRect(), x = ((e.clientX - r.left) * cv.width) / r.width, y = ((e.clientY - r.top) * cv.height) / r.height; return [...list].reverse().find(({ q }) => q.every(([ax, ay], i) => { const [bx, by] = q[(i + 1) % 4]; return (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= 0; })); }
+const ed = document.createElement("div"); ed.className = "tpled"; ed.hidden = true;
+ed.innerHTML = `<input type="text" dir="auto" data-a="edtext"><div class="tplrow"><button class="btn" data-a="edminus">A−</button><button class="btn" data-a="edplus">A+</button><button class="btn" data-a="edreset"></button><button class="btn pri" data-a="edok">✓</button></div>`;
+stage.insertBefore(ed, cv.nextSibling);
+let editing = null, edWas = "";
+const capIx = (key) => (key.split("|")[1] === "cap" ? +key.split("|")[2] : -1);
+function openEd(key) {
+  editing = key; const i = capIx(key), inp = $('[data-a="edtext"]', ed);
+  edWas = i >= 0 ? S.segs[i].text : key.slice(key.indexOf("|") + 1);
+  inp.value = i >= 0 ? S.segs[i].text : S.txt[key]?.text ?? edWas;
+  $('[data-a="edreset"]', ed).textContent = T("رجّع الأصلي", "Reset"); ed.hidden = false; paint();
+}
+function closeEd() { editing = null; ed.hidden = true; }
+function setText(v) { const i = capIx(editing); if (i >= 0) { S.segs[i].text = v; const row = $(`[data-s="${i}"]`); if (row) row.value = v; } else (S.txt[editing] ||= {}).text = v; paint(); }
+function size(f) { const clip = (v) => Math.min(2.2, Math.max(0.5, v)), tp = +editing.split("|")[0]; if (capIx(editing) >= 0) S.capK[tp] = clip((S.capK[tp] ?? 1) * f); else { const o = (S.txt[editing] ||= {}); o.k = clip((o.k ?? 1) * f); } paint(); }
+$('[data-a="edtext"]', ed).oninput = (e) => setText(e.target.value);
+$('[data-a="edminus"]', ed).onclick = () => size(1 / 1.15);
+$('[data-a="edplus"]', ed).onclick = () => size(1.15);
+$('[data-a="edreset"]', ed).onclick = () => { const i = capIx(editing); if (i >= 0) { delete S.capK[S.tpl]; setText(edWas); } else { delete S.txt[editing]; paint(); } $('[data-a="edtext"]', ed).value = edWas; };
+$('[data-a="edok"]', ed).onclick = () => { closeEd(); paint(); };
+/* a tap goes to the text under it first, then to the photo box */
+cv.addEventListener("click", (e) => { if (S.busy) return; const tx = hit(e, TXT); if (tx) { stop(); return openEd(tx.key); } const h = hit(e, HITS); if (!h) return; stop(); closeEd(); picked = h.key; pick.value = ""; pick.click(); });
+cv.addEventListener("pointermove", (e) => { cv.style.cursor = hit(e, TXT) ? "text" : hit(e, HITS) ? "pointer" : ""; });
 pick.addEventListener("change", async () => { const f = pick.files[0], key = picked; if (!f || !key) return; try { S.slots[key] = await loadMedia(f); } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); return; } ui(); seek(S.t); });
 const card = () => { const d = document.createElement("div"); d.className = "card tplc"; right.appendChild(d); return d; };
 const cMedia = card(), cLook = card(), cText = card(), cOut = card();
 const toast = (s, err) => { const e = $("#toast"); e.textContent = s; e.className = "toast show" + (err ? " err" : ""); clearTimeout(toast.h); toast.h = setTimeout(() => (e.className = "toast"), 4200); };
 const fmt = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-function paint() { if (!S.on) return; HITS = []; draw(cg, S.t); $('[data-a="seek"]', stage).value = S.dur ? (S.t / S.dur) * 1000 : 0; $('[data-a="tm"]', stage).textContent = fmt(S.t) + " / " + fmt(S.dur || 0); }
+function paint() { if (!S.on) return; HITS = []; TXT = []; draw(cg, S.t); { const e = editing && TXT.filter((h) => h.key === editing).pop(); if (e) { cg.save(); cg.setTransform(1, 0, 0, 1, 0, 0); cg.strokeStyle = "#38bdf8"; cg.lineWidth = 3; cg.setLineDash([10, 6]); cg.beginPath(); e.q.forEach(([x, y], i) => (i ? cg.lineTo(x, y) : cg.moveTo(x, y))); cg.closePath(); cg.stroke(); cg.restore(); } } $('[data-a="seek"]', stage).value = S.dur ? (S.t / S.dur) * 1000 : 0; $('[data-a="tm"]', stage).textContent = fmt(S.t) + " / " + fmt(S.dur || 0); }
 function ui() {
   tabs.innerHTML = `<button class="btn ${S.on ? "" : "pri"}" data-m="0">🧊 ${T("ثلاثي الأبعاد تلقائي", "Automatic 3D")}</button><button class="btn ${S.on ? "pri" : ""}" data-m="1">🗂️ ${T("قالب", "Template")}</button>`;
   $$("[data-m]").forEach((b) => (b.onclick = () => setMode(b.dataset.m === "1")));
-  cMedia.innerHTML = `<h2>${T("٢. فيديوهات وصور الشبكة", "2. Videos and photos for the grid")}</h2><div class="mu">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="mu" style="margin-top:6px">${T("👆 اضغط أي خانة في الفيديو لتغيير صورتها وحدها.", "👆 Tap any box in the video to change just that one.")}</div>${Object.keys(S.slots).length ? `<button class="btn" data-a="unslot" style="margin-top:8px">${T("رجّع الخانات الأصلية", "Reset the boxes")}</button>` : ""}<div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>`;
+  cMedia.innerHTML = `<h2>${T("٢. فيديوهات وصور الشبكة", "2. Videos and photos for the grid")}</h2><div class="mu">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="mu" style="margin-top:6px">${T("👆 اضغط أي خانة في الفيديو لتغيير صورتها، أو أي نص لتعديله وتكبيره.", "👆 Tap a box in the video to change its picture, or any text to edit and resize it.")}</div>${Object.keys(S.slots).length ? `<button class="btn" data-a="unslot" style="margin-top:8px">${T("رجّع الخانات الأصلية", "Reset the boxes")}</button>` : ""}<div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>`;
   const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8][S.tpl], pal = S.pals[S.tpl];
   const names = S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
   cLook.innerHTML = `<h2>${T("٣. القالب والألوان", "3. Template and colours")}</h2><div class="tplrow">${[T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup")].map((n, i) => `<button class="btn ${S.tpl === i ? "pri" : ""}" data-tp="${i}">${n}</button>`).join("")}</div>
@@ -529,7 +559,7 @@ function ui() {
   on('[data-a="add"]', "onchange", async (e) => { for (const f of [...e.files].slice(0, 4 - S.extra.length)) { try { S.extra.push(await loadMedia(f)); } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); } } ui(); seek(S.t); });
   on('[data-a="unslot"]', "onclick", () => { S.slots = {}; ui(); seek(S.t); });
   on("[data-del]", "onclick", (e) => { S.extra.splice(+e.dataset.del, 1); ui(); seek(S.t); });
-  on("[data-tp]", "onclick", (e) => { S.tpl = +e.dataset.tp; ui(); seek(S.t < 3.2 ? Math.min(3.2, S.dur || 3.2) : S.t); });
+  on("[data-tp]", "onclick", (e) => { closeEd(); S.tpl = +e.dataset.tp; ui(); seek(S.t < 3.2 ? Math.min(3.2, S.dur || 3.2) : S.t); });
   on('[data-a="tape1"]', "oninput", (e) => { S.tape1 = e.value; paint(); });
   on('[data-a="tape2"]', "oninput", (e) => { S.tape2 = e.value; paint(); });
   on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
@@ -553,7 +583,7 @@ function fonts() { return (fontsP ||= Promise.all(["arabic", "latin"].map((sub) 
 /* ---------- the clip (the same upload box as the 3D tab) ---------- */
 let loadN = 0;
 async function takeFile(f) {
-  if (!f) return; const n = ++loadN; stop(); S.file = f; S.segs = []; S.buf = null; S.main = null; S.slots = {}; S.t = 0; ui();
+  if (!f) return; const n = ++loadN; stop(); S.file = f; S.segs = []; S.buf = null; S.main = null; S.slots = {}; S.txt = {}; S.capK = {}; closeEd(); S.t = 0; ui();
   try { const ac = new AudioContext(); const buf = await ac.decodeAudioData(await f.arrayBuffer()); ac.close(); if (n !== loadN) return; S.buf = buf; S.dur = buf.duration; }
   catch { if (S.on) toast(T("تعذّر قراءة الصوت من هذا الملف", "Couldn't read audio from this file"), true); return; }
   if (f.type.startsWith("video/")) { try { const m = await loadMedia(f); if (n !== loadN) return; S.main = m; } catch {} }
@@ -615,5 +645,5 @@ async function exportMp4() {
   S.busy = false; modal(false); ui(); seek(S.t);
 }
 S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); ui();
-window.SWTPL = { S, draw, seek, setMode, pages, hits: () => HITS };
+window.SWTPL = { S, draw, seek, setMode, pages, hits: () => HITS, texts: () => TXT };
 })();
