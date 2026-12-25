@@ -13,7 +13,7 @@ const typed = (a, [st, d, off], i, n) => ez((a - st - (off * i) / Math.max(1, n)
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 10; };
 const clamp = (v) => Math.max(0, Math.min(1, v)), out = (v) => 1 - Math.pow(1 - clamp(v), 3), back = (v) => { v = clamp(v) - 1; return 1 + 2.7 * v * v * v + 1.7 * v * v; };
 const PALETTES = [["#cdf51e", "#18182a", "#07103a", "#e3ffd9"], ["#ec4899", "#1d1038", "#3b0a5c", "#ffffff"], ["#ffc93c", "#14110a", "#3a2405", "#fff6dc"], ["#38e8ff", "#07161c", "#062f4a", "#eafcff"], ["#ff5a36", "#f6efe2", "#eadfc8", "#23180f"]];
-const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, pan: {}, txt: {}, capK: {}, segs: [], tpl: 0, panel: "pick", pals: [PALETTES[0].slice(), null, null, null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
+const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, pan: {}, txt: {}, capK: {}, segs: [], tpl: 0, panel: "pick", pals: [PALETTES[0].slice(), null, null, null, null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
 /* the five layouts, in 1080x1920 units. media: [x,y,w,h] */
 const L = [
   { logo: [390, 120], media: [[170, 350, 740, 900]], text: [70, 1290, 940, 370, 150], pill: [146, 1700, 788, 134], bursts: [[1070, 290, 150], [40, 1140, 82]], boxes: [[95, 400, 126], [892, 1150, 126]] },
@@ -58,7 +58,7 @@ function drawMedia(g, m, x, y, w, h, z, push) {
 /* every upload runs through all the pages of its template, in order (1..5, or A..D). Longer clips go round again.
    Page changes move to the start of the nearest sentence, so a sentence is not cut in half. */
 function pages() {
-  const d = S.dur || 30, k = S.tpl === 1 || S.tpl === 5 ? 4 : S.tpl === 4 ? 6 : L.length, n = Math.max(k, Math.round(d / 6 / k) * k), len = d / n, cut = [0];
+  const d = S.dur || 30, k = S.tpl === 1 || S.tpl === 5 ? 4 : S.tpl === 4 || S.tpl === 9 ? 6 : L.length, n = Math.max(k, Math.round(d / 6 / k) * k), len = d / n, cut = [0];
   for (let i = 1; i < n; i++) { const want = i * len; let at = want, best = len * 0.3; for (const s of S.segs) if (Math.abs(s.start - want) < best) { best = Math.abs(s.start - want); at = s.start; } cut.push(at); }
   cut.push(d); return cut.slice(1).map((b, i) => ({ a: cut[i], b }));
 }
@@ -71,7 +71,8 @@ function wordStarts(s) {
   const ws = words(s); if (Array.isArray(s.wt) && s.wt.length === ws.length && s.wt.every((v, i) => v >= s.start - 0.3 && v <= s.end && (!i || v >= s.wt[i - 1]))) return s.wt;
   const len = ws.reduce((a, w) => a + w.length + 1, 0); let c = 0; return ws.map((w) => { const t = s.start + (c / len) * (s.end - s.start) * 0.92; c += w.length + 1; return t; });
 }
-const F = (px) => `${Math.round(px)}px "SwLalezar","IBM Plex Sans Arabic",sans-serif`;
+let FAM = `"SwLalezar","IBM Plex Sans Arabic",sans-serif`;
+const F = (px) => `${Math.round(px)}px ${FAM}`;
 function fit(g, list, maxW, maxH, px) {
   for (; px > 36; px -= 4) { g.font = F(px); const sp = px * 0.28, lines = [[]]; let w = 0, ok = true;
     for (let i = 0; i < list.length; i++) { const ww = g.measureText(list[i]).width; if (ww > maxW) ok = false; if (w && w + sp + ww > maxW) { lines.push([]); w = 0; } lines[lines.length - 1].push({ i, s: list[i], w: ww }); w += (w ? sp : 0) + ww; }
@@ -118,6 +119,7 @@ function draw(g, t) {
   if (S.tpl === 6) return joined(g, t, drawFintech);
   if (S.tpl === 7) return startupPages(g, t);
   if (S.tpl === 8) return vibrantPages(g, t);
+  if (S.tpl === 9) return gonnerPages(g, t);
   if (S.tpl === 2) return joined(g, t, drawNews);
   if (S.tpl === 3) return joined(g, t, drawTennis);
   if (S.tpl === 4) return joined(g, t, drawInsight);
@@ -638,6 +640,98 @@ function drawVibrant(g, t, pi, a, s) {
   g.restore();
 }
 
+/* ---------- template 10: "fashion reels", six pages; places and timing follow the original files, in seconds ---------- */
+const PAL10 = [["#aae512", "#5530c1", "#0b0b0d", "#ffffff"], ["#ff5a1f", "#1f3fd1", "#0d0b0a", "#ffffff"], ["#ff7ac3", "#7a1f5c", "#140a11", "#ffffff"], ["#ffd23f", "#0f6b5a", "#0a0f0e", "#ffffff"]];
+/* Anton and Darker Grotesque have no Arabic letters, so Arabic falls to the heavy and regular Arabic faces behind them */
+const ANTON = `"SwAnton","SwLalezar","IBM Plex Sans Arabic",sans-serif`, GROTESQUE = `"SwGrotesque","IBM Plex Sans Arabic",sans-serif`;
+let gonnerP = null;
+function gonnerFonts() { return (gonnerP ||= Promise.all([["SwAnton", "anton", 400], ["SwGrotesque", "darker-grotesque", 700]].map(([fam, pkg, w]) => new FontFace(fam, `url(https://cdn.jsdelivr.net/npm/@fontsource/${pkg}@5/files/${pkg}-latin-${w}-normal.woff2)`, { unicodeRange: "U+0000-00FF,U+2000-206F" }).load().then((f) => document.fonts.add(f)))).catch(() => { gonnerP = null; })); }
+function gonnerPages(g, t) {
+  const P = pages(); let pi = P.findIndex((p) => t >= p.a && t < p.b); if (pi < 0) pi = P.length - 1;
+  const keep = FAM; FAM = ANTON;
+  try { drawGonner(g, t, pi, (t - P[pi].a) * Math.max(1, 5 / Math.max(0.5, P[pi].b - P[pi].a)), segAt(t)); } finally { FAM = keep; }
+}
+function drawGonner(g, t, pi, a, s) {
+  const [acc, deep, dark, light] = S.pals[9], n = pi % 6, src = sources();
+  const onAcc = lum(acc) > 140 ? "#101010" : "#ffffff";
+  const key = clean(s?.kw) || T("جديد", "NEW"), big = S.title || key, brand = S.tape1 || S.cta || "sawalef.site", line = S.tape2 || T("تشكيلة تشبه ذوقك", "Made for your style");
+  g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
+  /* black stage; the grid swings into place */
+  g.fillStyle = dark; g.fillRect(0, 0, W, H);
+  { const k = kf(a, [[0, 0], [1.43, 1]]); g.save(); g.translate(540, 960); g.rotate(((1 - k) * 30 * Math.PI) / 180); const sc = 1.9 - 0.9 * k; g.scale(sc, sc); g.strokeStyle = hexA(light, 0.2 - 0.12 * k); g.lineWidth = 2; g.beginPath(); for (let x = -1200; x <= 1200; x += 120) { g.moveTo(x, -1500); g.lineTo(x, 1500); } for (let y = -1440; y <= 1440; y += 120) { g.moveTo(-1200, y); g.lineTo(1200, y); } g.stroke(); g.restore(); }
+  /* a photo box: centre, size, turn and size-up, as the original moves it; the picture breathes 100 > 120 > 100 % */
+  const photo = (i, cx, cy, w, h, deg, k, breathe) => {
+    if (k <= 0 || w < 4 || h < 4) return; const m = src[(pi + i) % src.length];
+    g.save(); g.translate(cx, cy); g.rotate((deg * Math.PI) / 180); g.scale(k, k); g.beginPath(); g.rect(-w / 2, -h / 2, w, h); g.clip(); g.fillStyle = "#e6e6e6"; g.fillRect(-w / 2, -h / 2, w, h);
+    slot(g, n + ":" + i, m, -w / 2, -h / 2, w, h, ZOOM[src.length > 1 ? 0 : (pi + i) % 2], breathe ? kf(a - breathe, [[0, 1], [1.7, 1.2], [2.3, 1.2], [3.6, 1]]) : 1.04); g.restore();
+  };
+  /* lime corner brackets blink in and out */
+  const corner = (x, y, deg, from, to) => { if (a < from || a > to || (a - from < 0.8 && Math.floor((a - from) / 0.2) % 2)) return; g.save(); g.translate(x, y); g.rotate((deg * Math.PI) / 180); g.strokeStyle = acc; g.lineWidth = 20; g.beginPath(); g.moveTo(0, 70); g.lineTo(0, 0); g.lineTo(70, 0); g.stroke(); g.restore(); };
+  const chip = (x, y, col, from) => { const k = kf(a - from, [[0, 0], [0.97, 1]]); if (k <= 0) return; g.save(); g.translate(x, y); g.rotate(kf(a - from, [[0, Math.PI], [2.6, 0], [2.8, 0], [5.8, 6.28]])); g.fillStyle = col; g.fillRect(-22 * k, -22 * k, 44 * k, 44 * k); g.restore(); };
+  const globe = (x, y, from) => { const k = kf(a - from, [[0, 0], [1.84, 1]]); if (k <= 0) return; const r = 100 * k; g.save(); g.translate(x, y); g.strokeStyle = acc; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(0, 0, Math.abs(Math.sin(t * 0.9 + (i * Math.PI) / 3)) * r, r, 0, 0, 7); g.stroke(); } for (const q of [-0.5, 0, 0.5]) { g.beginPath(); g.moveTo(-r * Math.cos(Math.asin(q)), r * q); g.lineTo(r * Math.cos(Math.asin(q)), r * q); g.stroke(); } g.restore(); };
+  const barcode = (x, y, deg, from) => { const u = a - from; if (u < 0 || (u < 0.7 && Math.floor(u / 0.1) % 2)) return; g.save(); g.translate(x, y); g.rotate((kf(u, [[1.2, 0], [2.4, deg]]) * Math.PI) / 180); g.fillStyle = light; g.fillRect(-153, -77, 306, 154); g.fillStyle = "#101010"; for (let bx = -138, i = 0; bx < 134; i++) { const bw = 3 + ((i * 7) % 4) * 3; g.fillRect(bx, -62, bw, 108); bx += bw + 6; } g.font = `${24}px ${GROTESQUE}`; g.textAlign = "center"; g.fillText("0 1 2 3 4 5 6 7 8", 0, 68); g.restore(); };
+  /* small type, typed on from the reading side */
+  const tag = (str, x, y, w, size, col, from, body) => { const q = clamp((a - from) / 1.1); if (q <= 0) return; const keep = FAM; if (body) FAM = GROTESQUE; if (rtlOf(str)) typedIn(g, a, from, from + 1.1, x - w / 2, y - size / 2, w, size * 1.3, () => textIn(g, str, x, y, w, size, col)); else { g.save(); g.beginPath(); g.rect(x - w / 2, y - size, w * q, size * 2); g.clip(); textIn(g, str, x, y, w, size, col); g.restore(); } FAM = keep; };
+  const oval = (x, y, from) => { const k = kf(a - from, [[0, 0], [0.4, 0.7], [2.2, 1]]); if (k <= 0) return; g.strokeStyle = light; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, 138 * k, 42 * k, 0, 0, 7); g.stroke(); };
+  /* the spoken sentence, flickering in like the original headlines */
+  const say = (cx, cy, w, h, size, from) => { const u = a - from; if (u < 0 || (u < 0.45 && Math.floor(u / 0.09) % 2)) return; g.save(); g.shadowColor = "rgba(0,0,0,.65)"; g.shadowBlur = 18; const box = [cx - w / 2, cy - h / 2, w, h, size]; if (s) caption(g, s, t, box, { text: light, accent: acc, bg1: onAcc }); else textIn(g, S.title || T("كلامك يظهر هنا", "Your words appear here"), cx, cy, w, size * 0.85, light); g.restore(); };
+  /* a giant word, one under another, sliding */
+  const stack = (cx, cy, rows, size, col, deg, move) => { g.save(); g.translate(cx, cy); g.rotate((deg * Math.PI) / 180); for (let i = 0; i < rows; i++) { const y = (i - (rows - 1) / 2) * size * 1.18, x = move * (i % 2 ? -1 : 1); g.globalAlpha = i === rows - 1 ? 1 : 0.28 + 0.14 * i; textIn(g, big, x, y, 1000, size, col); } g.restore(); };
+  /* black tape with the running line, spinning into its corner */
+  const tape = (cx, cy, from) => { const u = a - from; if (u <= 0) return; const w = kf(u, [[2.2, 152], [3.5, 1271]]), k = kf(u, [[0, 0], [0.97, 1]]); g.save(); g.translate(cx, cy); g.rotate((kf(u, [[0, -180], [1.6, 90], [1.7, 90], [3.5, -45]]) * Math.PI) / 180); g.scale(k, k); g.fillStyle = acc; g.fillRect(-w / 2, -76, w, 152); g.beginPath(); g.rect(-w / 2, -76, w, 152); g.clip(); marquee(g, T("لا تفوّت الجديد  •", "GET THE LOOK NOW  •"), 0, 82, onAcc, -u * 190, true); g.restore(); };
+  if (n === 0) {
+    stack(kf(a, [[0.2, 632], [2.07, 384]]), kf(a, [[2.24, 1445], [4.44, 502]]), 4, 200, light, kf(a, [[2.34, 0], [4.4, -5.5]]), kf(a, [[0.2, 90], [4.4, 0]]));
+    photo(0, 420, kf(a, [[0.23, 1383], [1.97, 746], [2.23, 746], [4.37, 1145]]), 588, kf(a, [[1.43, 588], [3.1, 808]]), kf(a, [[0, -139], [1.8, 0]]), kf(a, [[0.23, 0], [1.8, 1]]), 1.33);
+    photo(1, 782, kf(a, [[2.23, 1440], [4.37, 818]]), 360, kf(a, [[2.46, 360], [4.17, 656]]), kf(a, [[1.2, 90], [2.4, 0]]), kf(a, [[1.43, 0], [3, 1]]), 1.96);
+    globe(915, 491, 2.34); barcode(256, 795, -8, 4.1);
+    say(678, kf(a, [[0.27, 888], [1.97, 427], [2.23, 427], [4.37, 1438]]), 640, 330, 150, 0.3);
+    tag(line, 400, 1726, 600, 46, light, 3.27, true); corner(1010, 1530, 90, 1.6, 3.2); corner(90, 260, 0, 3.6, 9); chip(126, kf(a, [[2.2, 355], [4.4, 1550]]), deep, 1.47);
+  }
+  if (n === 1) {
+    { const q = clamp((a - 1.5) / 1.1); if (q > 0 && !(q < 0.5 && Math.floor(a / 0.09) % 2)) textIn(g, big, 540, 270, 1000, 250, acc); }
+    photo(0, 540, kf(a, [[0, 741], [2, 1107], [2.97, 1107], [4.6, 721]]), kf(a, [[1.5, 673], [3.24, 938]]), 673, kf(a, [[0, -139], [1.3, 0]]), kf(a, [[0, 0], [1.57, 1]]), 1.43);
+    tag(T("ستايل", "STYLE"), kf(a, [[4.3, 540], [4.9, 169]]), 95, 260, 52, light, 3.37); tag("NO.01", 540, 95, 240, 52, light, 3.7); oval(540, 95, 3.9); tag("2026", 914, 95, 200, 52, light, 4.1);
+    say(430, kf(a, [[2.97, 527], [4.64, 1368]]), 700, 370, 128, 0.7);
+    tag(brand, 260, kf(a, [[2.97, 1527], [4.64, 1640]]), 360, 48, light, 2); tag(T("قريباً", "UPCOMING"), 610, kf(a, [[2.97, 1527], [4.64, 1640]]), 300, 48, acc, 2.4);
+    tape(kf(a, [[1.47, 106], [3.34, 787]]), 1765, 0.7);
+    corner(91, 1035, -90, 2.4, 3.8); corner(984, 396, 90, 4, 9); chip(1000, 1500, acc, 1.2);
+  }
+  if (n === 2) {
+    photo(0, 810, kf(a, [[0.6, 460], [1.8, 1040], [1.87, 1040], [3.57, 592]]) , 540, 934 * kf(a, [[0.6, 0], [2, 1]]), 0, 1, 2.47);
+    photo(1, 276, kf(a, [[0.6, 1918], [1.73, 1366], [1.87, 1366], [3.57, 552]]), 437, 856 * kf(a, [[0.6, 0], [2, 1]]), 0, 1, 2.47);
+    say(451, kf(a, [[1.87, 337], [3.61, 1306]]), 790, 310, 156, 0.4);
+    tag(brand, 245, 1048, 390, 42, light, 2.64, true); tag(line, kf(a, [[1.81, 587], [3.98, 330]]), 1582, 560, 45, light, 2.14, true);
+    tag(T("ستايل", "STYLE"), kf(a, [[4.2, 540], [5, 111]]), 1760, 200, 52, light, 3.4); tag("NO.01", 545, 1760, 240, 52, light, 4.2); oval(545, 1760, 4.3); tag("2026", 975, 1760, 180, 52, light, 4.5);
+    globe(905, 1140, 2.4); corner(91, 127, 0, 2.7, 4.3); corner(1038, 158, 90, 4.6, 9); chip(74, kf(a, [[3, 561], [4.9, 1683]]), deep, 0.6);
+  }
+  if (n === 3) {
+    { const al = 1 - clamp((a - 4.07) / 0.3); if (al > 0.01) { g.save(); g.globalAlpha = al; stack(kf(a, [[0, 1056], [1.63, 540]]), kf(a, [[1.7, 1307], [3.77, 624]]), 5, 228, light, 0, kf(a, [[0.4, 160], [3.7, 0]])); g.restore(); } }
+    photo(0, kf(a, [[0.5, 540], [1.9, 413]]), kf(a, [[2.09, 960], [3.34, 681]]), 436, kf(a, [[1.1, 436], [2.8, 598]]), kf(a, [[0, -139], [1.3, 0]]), kf(a, [[0, 0], [1.57, 1]]), 1.07);
+    photo(1, 542, kf(a, [[1.2, 1926], [3.57, 1608]]), 868, 623 * kf(a, [[1.77, 0], [3.64, 1]]), 0, 1, 2.84);
+    say(400, 1170, 690, 230, 104, 2.37); tag("2026 / JUNE", 880, 1130, 300, 50, acc, 3.44);
+    barcode(800, 789, -8, 0.6); globe(912, kf(a, [[2.73, 1363], [4.57, 1625]]), 1.7); corner(120, 250, 0, 2.6, 4.4); corner(960, 420, 90, 4.3, 9); chip(kf(a, [[0.5, 928], [2, 126]]), 330, acc, 0.57);
+  }
+  if (n === 4) {
+    photo(0, kf(a, [[0.7, 867], [2.17, 540]]), 415, 886 * kf(a, [[0.7, 0], [2.2, 1]]), 533, 0, 1, 2.2);
+    photo(1, kf(a, [[0.7, 329], [2.12, 751]]), kf(a, [[2.17, 1028], [3.43, 1643]]), 464, 553, kf(a, [[0, -139], [1.3, 0]]), kf(a, [[0.33, 0], [1.9, 1]]), 0.66);
+    say(440, kf(a, [[0.33, 536], [2.07, 1472], [2.17, 1472], [3.43, 926]]), 690, 340, 160, 0.33);
+    tag(brand, 270, 1215, 260, 40, light, 3.3, true); tag(line, 278, 1498, 420, 45, light, 2.73, true);
+    { const k = kf(a - 2.6, [[0, 0], [0.97, 1]]); if (k > 0) { g.save(); g.translate(62, 1215); g.scale(k, k); g.fillStyle = deep; g.fillRect(-62, -50, 124, 100); g.strokeStyle = "#ffffff"; g.lineWidth = 8; const x = -18 + 22 * ((a * 0.8) % 1); g.beginPath(); g.moveTo(x - 22, 0); g.lineTo(x + 22, 0); g.moveTo(x + 4, -18); g.lineTo(x + 22, 0); g.lineTo(x + 4, 18); g.stroke(); g.restore(); } }
+    tag("NO.01", 880, kf(a % 2.7, [[0, 1172], [1.35, 1202], [2.7, 1172]]), 200, 52, light, 2.3); oval(880, kf(a % 2.7, [[0, 1172], [1.35, 1202], [2.7, 1172]]), 2.47); tag("2026", 147, kf(a, [[0.7, 1335], [2.3, 1785]]), 200, 52, light, 0.7);
+    barcode(880, 188, 0, 3.64); corner(100, 760, -90, 3.4, 9); chip(kf(a, [[1.4, 979], [2.8, 80]]), 752, deep, 0.3);
+  }
+  if (n === 5) {
+    photo(0, kf(a, [[0.37, 304], [2.24, 663]]), kf(a, [[2.31, 1355], [3.74, 824]]), 661, kf(a, [[2.34, 661], [3.97, 938]]), kf(a, [[0, -139], [1.3, 0]]), kf(a, [[0.37, 0], [1.94, 1]]), 1.67);
+    say(385, kf(a, [[2.31, 719], [3.74, 1220]]), 600, 430, 200, 0.4);
+    tag(brand, kf(a, [[3.8, 656], [5.4, 362]]), 1514, 520, 40, light, 2.8); tag(line, 350, 1680, 540, 45, light, 3.67, true);
+    tag(T("العنوان في البايو", "Find us in the bio"), 830, 250, 300, 40, light, 2.64, true); tag("2026 / JUNE", 840, 1667, 300, 50, acc, 4.64);
+    tape(kf(a, [[0.63, 900], [3, 206]]), 215, 0);
+    corner(1000, 1360, 90, 3, 9); chip(993, kf(a, [[1.5, 1026], [3.7, 1512]]), acc, 0.6);
+  }
+  if (S.logoOn && S.logo) { const f = Math.min(200 / S.logo.width, 90 / S.logo.height), lw = S.logo.width * f, lh = S.logo.height * f, pos = [[60, 60], [60, 1780], [440, 40], [840, 60], [60, 60], [820, 1790]][n]; g.drawImage(S.logo, pos[0], pos[1], lw, lh); }
+  g.restore();
+}
+
 /* ---------- UI ---------- */
 const css = document.createElement("style");
 css.textContent = `.tpltabs,.tplexp,.wrap>div:first-child>.tplstage,.wrap>div:last-child>.tplc{display:none}
@@ -720,8 +814,8 @@ const toast = (s, err) => { const e = $("#toast"); e.textContent = s; e.classNam
 const fmt = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function paint() { if (!S.on) return; HITS = []; TXT = []; draw(cg, S.t); { const e = editing && TXT.filter((h) => h.key === editing).pop(); if (e) { cg.save(); cg.setTransform(1, 0, 0, 1, 0, 0); cg.strokeStyle = "#38bdf8"; cg.lineWidth = 3; cg.setLineDash([10, 6]); cg.beginPath(); e.q.forEach(([x, y], i) => (i ? cg.lineTo(x, y) : cg.moveTo(x, y))); cg.closePath(); cg.stroke(); cg.restore(); } } $('[data-a="seek"]', stage).value = S.dur ? (S.t / S.dur) * 1000 : 0; $('[data-a="tm"]', stage).textContent = fmt(S.t) + " / " + fmt(S.dur || 0); }
-const tplNames = () => [T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup"), T("٩ · جريء وحيوي", "9 · Vibrant and bold")];
-const groups = () => [[T("سوشيال وأزياء", "Social and fashion"), [8, 5, 1, 0]], [T("أعمال وتسويق", "Business and marketing"), [4, 6, 7]], [T("أخبار ورياضة", "News and sports"), [2, 3]]];
+const tplNames = () => [T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup"), T("٩ · جريء وحيوي", "9 · Vibrant and bold"), T("١٠ · أزياء ريلز", "10 · Fashion reels")];
+const groups = () => [[T("سوشيال وأزياء", "Social and fashion"), [9, 8, 5, 1, 0]], [T("أعمال وتسويق", "Business and marketing"), [4, 6, 7]], [T("أخبار ورياضة", "News and sports"), [2, 3]]];
 const PANELS = () => [["pick", "🗂️", T("١ · القالب", "1 · Template")], ["media", "⬆️", T("٢ · المقطع", "2 · Your clip")], ["look", "🎨", T("٣ · التصميم", "3 · Design")], ["text", "💬", T("٤ · النص", "4 · Text")]];
 const nextB = (to, label) => `<button class="btn pri tplnext" data-panel="${to}">${label} ${T("←", "→")}</button>`;
 /* a small still of every template, drawn with the person's own picture once there is one */
@@ -731,7 +825,7 @@ function drawThumbs() {
   if (sig !== thumbSig) {
     const keep = { tpl: S.tpl, dur: S.dur, segs: S.segs }, c = document.createElement("canvas"); c.width = 216; c.height = 384; const g = c.getContext("2d");
     S.dur = 12; S.segs = [];
-    try { thumbs = tplNames().map((_, i) => { S.tpl = i; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 216, 384); try { draw(g, 4.3); } catch (e) { console.warn("thumbnail", i, e); } return c.toDataURL("image/jpeg", 0.8); }); }
+    try { thumbs = tplNames().map((_, i) => { S.tpl = i; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 216, 384); try { draw(g, i === 9 ? 1.9 : 4.3); } catch (e) { console.warn("thumbnail", i, e); } return c.toDataURL("image/jpeg", 0.8); }); }
     finally { Object.assign(S, keep); }
     thumbSig = sig;
   }
@@ -749,13 +843,13 @@ function ui() {
   const tn = tplNames();
   cPick.innerHTML = `<h2>${T("اختر القالب", "Pick a template")}</h2>${groups().map(([g, ids]) => `<div class="tplcat">${g}</div><div class="tplgrid">${ids.map((i) => `<button class="tplcard ${S.tpl === i ? "on" : ""}" data-tp="${i}"><img data-th="${i}" alt=""><span>${tn[i]}</span></button>`).join("")}</div>`).join("")}${nextB("media", T("التالي: ارفع مقطعك", "Next: your clip"))}`;
   cMedia.innerHTML = `<h2>${T("ارفع مقطعك", "Upload your clip")}</h2><button class="tpldrop" data-a="clip"><b>${S.file ? esc(S.file.name) : T("اختر فيديو أو صوتاً", "Choose a video or audio file")}</b><span>${S.file ? T("اضغط لتغييره", "Tap to change it") : T("كلامك يتحوّل إلى نص ويملأ القالب", "Your words become the text in the template")}</span></button><div class="mu" style="margin-top:10px">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="mu" style="margin-top:6px">${T("👆 اضغط أي خانة في الفيديو لتغيير صورتها، واسحبها لتحريك الصورة داخلها، أو اضغط أي نص لتعديله وتكبيره.", "👆 Tap a box in the video to change its picture, drag it to move the picture inside, or tap any text to edit and resize it.")}</div>${Object.keys(S.slots).length || Object.keys(S.pan).length ? `<button class="btn" data-a="unslot" style="margin-top:8px">${T("رجّع الخانات الأصلية", "Reset the boxes")}</button>` : ""}<div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>${nextB("look", T("التالي: التصميم", "Next: design"))}`;
-  const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9][S.tpl], pal = S.pals[S.tpl];
-  const names = S.tpl === 8 ? [T("اللون الأساسي", "Main"), T("الفاتح", "Light"), T("الداكن", "Dark"), T("الوميض", "Flash")] : S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
+  const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10][S.tpl], pal = S.pals[S.tpl];
+  const names = S.tpl === 9 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 8 ? [T("اللون الأساسي", "Main"), T("الفاتح", "Light"), T("الداكن", "Dark"), T("الوميض", "Flash")] : S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
   cLook.innerHTML = `<h2>${T("الألوان والعلامة", "Colours and brand")} · ${tn[S.tpl]}</h2>
   <div class="tplrow">${pals.map((p, i) => `<button class="tplpal ${p.join() === pal.join() ? "on" : ""}" data-p="${i}">${p.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px">${names.map((n, i) => `<label class="mu"><input type="color" data-c="${i}" value="${pal[i]}"> ${n}</label>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px"><label class="mu"><input type="checkbox" data-a="logoOn" ${S.logoOn ? "checked" : ""}> ${T("إظهار الشعار", "Show logo")}</label><label class="btn">${T("شعارك", "Your logo")}<input type="file" data-a="logo" accept="image/*" hidden></label></div>
-  ${S.tpl ? `<input type="text" data-a="tape1" dir="auto" placeholder="${S.tpl === 8 || S.tpl === 7 ? T("اسم علامتك", "Your brand name") : S.tpl === 6 ? T("اسم علامتك (إذا أخفيت الشعار)", "Your brand name (when the logo is off)") : S.tpl === 4 ? T("اسم القسم: رؤية السوق", "Section name: Market insight") : S.tpl === 3 ? T("الوسم الصغير: رياضتك وفريقك", "Small label: Your team sport") : S.tpl === 2 ? T("عنوان الشريط: خبر عاجل", "Bar title: BREAKING NEWS") : S.tpl === 5 ? T("نص الزر (اختياري)", "Button text (optional)") : T("نص الشريط ١", "Tape 1 text")}" value="${esc(S.tape1)}"><input type="text" data-a="tape2" dir="auto" placeholder="${S.tpl === 8 ? T("السطر السفلي: تابعنا للمزيد", "Footer: Follow for more") : S.tpl === 7 ? T("نص الزر: تابعنا", "Button text: Follow us") : S.tpl === 6 ? T("نص الزر: تابعنا للمزيد", "Button text: Follow for more") : S.tpl === 4 ? T("سطر البطاقة (اختياري)", "Card line (optional)") : S.tpl === 3 ? T("سطر إضافي (اختياري)", "Extra line (optional)") : S.tpl === 2 ? T("الشريط السفلي: تابعنا للمزيد", "Ticker: Follow for more") : S.tpl === 5 ? T("سطر يظهر قبل الكلام (اختياري)", "Line shown before speech (optional)") : T("نص الشريط ٢", "Tape 2 text")}" value="${esc(S.tape2)}">` : ""}${nextB("text", T("التالي: النص", "Next: text"))}`;
+  ${S.tpl ? `<input type="text" data-a="tape1" dir="auto" placeholder="${S.tpl >= 7 ? T("اسم علامتك", "Your brand name") : S.tpl === 6 ? T("اسم علامتك (إذا أخفيت الشعار)", "Your brand name (when the logo is off)") : S.tpl === 4 ? T("اسم القسم: رؤية السوق", "Section name: Market insight") : S.tpl === 3 ? T("الوسم الصغير: رياضتك وفريقك", "Small label: Your team sport") : S.tpl === 2 ? T("عنوان الشريط: خبر عاجل", "Bar title: BREAKING NEWS") : S.tpl === 5 ? T("نص الزر (اختياري)", "Button text (optional)") : T("نص الشريط ١", "Tape 1 text")}" value="${esc(S.tape1)}"><input type="text" data-a="tape2" dir="auto" placeholder="${S.tpl === 9 ? T("سطر صغير تحت الصور", "Small line under the pictures") : S.tpl === 8 ? T("السطر السفلي: تابعنا للمزيد", "Footer: Follow for more") : S.tpl === 7 ? T("نص الزر: تابعنا", "Button text: Follow us") : S.tpl === 6 ? T("نص الزر: تابعنا للمزيد", "Button text: Follow for more") : S.tpl === 4 ? T("سطر البطاقة (اختياري)", "Card line (optional)") : S.tpl === 3 ? T("سطر إضافي (اختياري)", "Extra line (optional)") : S.tpl === 2 ? T("الشريط السفلي: تابعنا للمزيد", "Ticker: Follow for more") : S.tpl === 5 ? T("سطر يظهر قبل الكلام (اختياري)", "Line shown before speech (optional)") : T("نص الشريط ٢", "Tape 2 text")}" value="${esc(S.tape2)}">` : ""}${nextB("text", T("التالي: النص", "Next: text"))}`;
   cText.innerHTML = `<h2>${T("النص من كلامك", "Text from your words")}</h2><div class="mu">${T("الذكاء يكتب ما تقوله، وتضيء الكلمات مع صوتك. عدّل أي سطر.", "AI writes what you say and the words light up with your voice. Edit any line.")}</div><div class="ctl"><button class="btn pri" data-a="ai" ${S.buf && !S.busy ? "" : "disabled"}>${S.busy ? T("جارٍ الاستماع…", "Listening…") : T("✨ اكتب كلامي", "✨ Write my words")}</button></div>
   <input type="text" data-a="title" placeholder="${T("عنوان كبير (اختياري)", "Big headline (optional)")}" value="${esc(S.title)}"><input type="text" data-a="cta" placeholder="${S.tpl ? T("عنوان موقعك: sawalef.site", "Your web address: sawalef.site") : T("نص الزر: تابعنا للمزيد", "Button text: Follow for more")}" value="${esc(S.cta)}">
   <div class="tplsegs">${S.segs.map((s, i) => `<div class="tplseg"><span class="mu">${fmt(s.start)}</span><input type="text" dir="auto" data-s="${i}" value="${esc(s.text)}"><input type="text" dir="auto" data-k="${i}" value="${esc(s.kw)}" title="${T("الكلمة المميزة", "Highlighted word")}"></div>`).join("")}</div>`;
@@ -766,10 +860,10 @@ function ui() {
   on('[data-a="add"]', "onchange", async (e) => { for (const f of [...e.files].slice(0, 4 - S.extra.length)) { try { S.extra.push(await loadMedia(f)); } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); } } ui(); seek(S.t); });
   on('[data-a="unslot"]', "onclick", () => { S.slots = {}; S.pan = {}; bar.hidden = true; ui(); seek(S.t); });
   on("[data-del]", "onclick", (e) => { S.extra.splice(+e.dataset.del, 1); ui(); seek(S.t); });
-  on("[data-tp]", "onclick", (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; ui(); seek(S.t < 4.3 ? Math.min(4.3, S.dur || 4.3) : S.t); });
+  on("[data-tp]", "onclick", async (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; ui(); if (S.tpl === 9) await gonnerFonts(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.92 * (p.b - p.a)); });
   on('[data-a="tape1"]', "oninput", (e) => { S.tape1 = e.value; paint(); });
   on('[data-a="tape2"]', "oninput", (e) => { S.tape2 = e.value; paint(); });
-  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
+  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
   on("[data-c]", "oninput", (e) => { S.pals[S.tpl][+e.dataset.c] = e.value; paint(); });
   on('[data-a="logoOn"]', "onchange", (e) => { S.logoOn = e.checked; paint(); });
   on('[data-a="logo"]', "onchange", async (e) => { try { S.logo = (await loadMedia(e.files[0])).el; S.logoOn = true; ui(); paint(); } catch { toast(T("تعذّر فتح الشعار", "Couldn't open the logo"), true); } });
@@ -782,7 +876,7 @@ function ui() {
 }
 async function setMode(v) {
   if (v === S.on) return; stop(); window.WADH?.stop(); S.on = v; document.body.classList.toggle("tplmode", v); ui(); header();
-  if (v) { header(); await fonts(); thumbSig = ""; ui(); seek(S.buf ? Math.max(S.t, Math.min(4.3, S.dur)) : 4.3); }
+  if (v) { header(); await fonts(); gonnerFonts().then(() => { thumbSig = ""; ui(); paint(); }); thumbSig = ""; ui(); seek(S.buf ? Math.max(S.t, Math.min(4.3, S.dur)) : 4.3); }
 }
 let fontsP = null;
 function fonts() { return (fontsP ||= Promise.all(["arabic", "latin"].map((sub) => new FontFace("SwLalezar", `url(https://cdn.jsdelivr.net/npm/@fontsource/lalezar@5/files/lalezar-${sub}-400-normal.woff2)`, { unicodeRange: sub === "arabic" ? "U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF" : "U+0000-05FF,U+2000-206F" }).load().then((f) => document.fonts.add(f)))).catch(() => {})); }
@@ -836,7 +930,7 @@ $("#rcancel").addEventListener("click", () => (cancel = true));
 async function exportMp4() {
   if (!S.buf || S.busy) return; stop(); S.busy = true; cancel = false; ui(); modal(true, T("تحميل المحرك…", "Loading the encoder…"));
   try {
-    await fonts();
+    await fonts(); if (S.tpl === 9) await gonnerFonts();
     const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, canEncodeVideo, canEncodeAudio } = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm");
     let vc = null; for (const c of ["avc", "vp9", "av1"]) if (await canEncodeVideo(c, { width: W, height: H })) { vc = c; break; } if (!vc) throw new Error(T("المتصفح لا يدعم ترميز الفيديو", "This browser can't encode video"));
     let ac = null; for (const c of ["aac", "opus"]) if (await canEncodeAudio(c)) { ac = c; break; } if (!ac) throw new Error(T("المتصفح لا يدعم ترميز الصوت", "This browser can't encode audio"));
@@ -851,7 +945,7 @@ async function exportMp4() {
   } catch (e) { toast(T("تعذّر التصدير: ", "Export failed: ") + (e?.message || e), true); }
   S.busy = false; modal(false); ui(); seek(S.t);
 }
-S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); ui();
+S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); S.pals[9] = PAL10[0].slice(); ui();
 if (parent !== window) parent.postMessage({ type: "tpl-ready" }, "*");
 window.SWTPL = { S, draw, seek, setMode, pages, hits: () => HITS, texts: () => TXT };
 })();
