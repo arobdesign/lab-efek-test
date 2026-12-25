@@ -1,5 +1,5 @@
-/* Story template tab for "Talk to cartoon". Self-contained: it only shares the upload box, the toast and the
-   studio's AI/save messages with the 3D tab, so the 3D path is untouched. */
+/* "Templates": a feature of its own in the studio. It lives in the same page as "Talk to cartoon" and shares only the
+   upload input, the toast and the studio's AI/save messages with it, so the 3D path is untouched. */
 (() => {
 const $ = (s, r = document) => r.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const UI = () => (document.documentElement.lang === "en" ? "en" : "ar"), T = (ar, en) => (UI() === "en" ? en : ar);
@@ -13,7 +13,7 @@ const typed = (a, [st, d, off], i, n) => ez((a - st - (off * i) / Math.max(1, n)
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 10; };
 const clamp = (v) => Math.max(0, Math.min(1, v)), out = (v) => 1 - Math.pow(1 - clamp(v), 3), back = (v) => { v = clamp(v) - 1; return 1 + 2.7 * v * v * v + 1.7 * v * v; };
 const PALETTES = [["#cdf51e", "#18182a", "#07103a", "#e3ffd9"], ["#ec4899", "#1d1038", "#3b0a5c", "#ffffff"], ["#ffc93c", "#14110a", "#3a2405", "#fff6dc"], ["#38e8ff", "#07161c", "#062f4a", "#eafcff"], ["#ff5a36", "#f6efe2", "#eadfc8", "#23180f"]];
-const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, pan: {}, txt: {}, capK: {}, segs: [], tpl: 0, pals: [PALETTES[0].slice(), null, null, null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
+const S = { on: false, file: null, buf: null, dur: 0, main: null, extra: [], slots: {}, pan: {}, txt: {}, capK: {}, segs: [], tpl: 0, panel: "pick", pals: [PALETTES[0].slice(), null, null, null, null, null, null, null, null], tape1: "", tape2: "", cta: "", title: "", logo: null, logoOn: true, t: 0, playing: false, busy: false };
 /* the five layouts, in 1080x1920 units. media: [x,y,w,h] */
 const L = [
   { logo: [390, 120], media: [[170, 350, 740, 900]], text: [70, 1290, 940, 370, 150], pill: [146, 1700, 788, 134], bursts: [[1070, 290, 150], [40, 1140, 82]], boxes: [[95, 400, 126], [892, 1150, 126]] },
@@ -30,7 +30,14 @@ function loadMedia(f) {
     const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.onloadeddata = () => ok({ el: v, url, name: f.name, video: true, dur: v.duration }); v.onerror = no; v.src = url;
   });
 }
-const sources = () => [S.main, ...S.extra].filter((m) => m && (m.video ? m.el.videoWidth : m.el.width));
+let demoM = null;
+function demo() {
+  if (demoM) return demoM; const c = document.createElement("canvas"); c.width = 720; c.height = 1280; const g = c.getContext("2d");
+  const gr = g.createLinearGradient(0, 0, 720, 1280); gr.addColorStop(0, "#5b4a8a"); gr.addColorStop(1, "#2a2440"); g.fillStyle = gr; g.fillRect(0, 0, 720, 1280);
+  g.fillStyle = "#cbc3e6"; g.beginPath(); g.arc(360, 500, 150, 0, 7); g.fill(); g.beginPath(); g.roundRect(120, 690, 480, 700, 220); g.fill();
+  return (demoM = { el: c, video: false });
+}
+const sources = () => { const l = [S.main, ...S.extra].filter((m) => m && (m.video ? m.el.videoWidth : m.el.width)); return l.length || S.buf ? l : [demo()]; };
 const ZOOM = [[1, 0.5, 0.4], [1.3, 0.5, 0.38], [1.15, 0.3, 0.45], [1.42, 0.55, 0.38]];
 /* photo boxes: each one drawn on the preview is remembered, so a tap on it can swap that box alone */
 let HITS = [];
@@ -633,10 +640,17 @@ function drawVibrant(g, t, pi, a, s) {
 
 /* ---------- UI ---------- */
 const css = document.createElement("style");
-css.textContent = `.tpltabs{display:flex;gap:8px;margin-bottom:12px}.tpltabs .btn{flex:1}.tplmode .wrap>div:last-child>.card:not(:first-of-type):not(.tplc),.tplmode .wrap>div:first-child>:not(.tplstage),.tplmode #exp{display:none!important}
-.wrap>div:first-child>.tplstage{display:none}.tplmode .wrap>div:first-child>.tplstage{display:block!important}.tplstage canvas{width:100%;max-width:405px;display:block;margin:auto;border-radius:16px;background:#000}.tpled{display:grid;gap:8px;max-width:405px;margin:8px auto 0}.tpled[hidden]{display:none}.tpled input{width:100%;box-sizing:border-box}
-.wrap>div:last-child>.tplc{display:none}.tplmode .wrap>div:last-child>.tplc{display:block}.tplrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.tplth{position:relative;width:64px;height:84px;border-radius:10px;overflow:hidden;border:1px solid var(--ln)}.tplth>*{width:100%;height:100%;object-fit:cover}.tplth button{position:absolute;top:2px;inset-inline-end:2px;width:22px;height:22px;border:0;border-radius:50%;background:#000a;color:#fff;cursor:pointer;padding:0;line-height:22px;object-fit:fill}
-.tplpal{display:flex;border:2px solid transparent;border-radius:10px;overflow:hidden;cursor:pointer;padding:0;background:none}.tplpal.on{border-color:#fff}.tplpal i{width:18px;height:30px;display:block}.tplc input[type=text]{width:100%;background:transparent;color:inherit;border:1px solid var(--ln);border-radius:10px;padding:9px 11px;font:inherit;margin-top:8px}.tplc input[type=color]{width:44px;height:34px;border:0;background:none;padding:0}
+css.textContent = `.tpltabs,.tplexp,.wrap>div:first-child>.tplstage,.wrap>div:last-child>.tplc{display:none}
+.tplmode .wrap{grid-template-columns:minmax(300px,420px) minmax(0,1fr);max-width:1280px;align-items:start}.tplmode .wrap>div:first-child{order:2;position:sticky;top:72px}.tplmode .wrap>div:last-child{order:1;min-width:0}
+.tplmode .wrap>div:last-child>.card:not(.tplc),.tplmode .wrap>div:first-child>:not(.tplstage),.tplmode #exp,.tplmode #ver{display:none!important}
+.tplmode .wrap>div:first-child>.tplstage{display:block}.tplmode .wrap>div:last-child>.tplc{display:block}.tplmode .tplexp{display:inline-block}
+.tplmode .tpltabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}.tpltabs button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:10px 4px;border-radius:12px;border:1px solid var(--ln);font-size:12.5px;font-weight:600;color:var(--mu)}.tpltabs button i{display:block;font-style:normal;font-size:18px;margin-bottom:4px}.tpltabs button.on{color:#fff;background:linear-gradient(135deg,#7C3AED,#EC4899);border-color:transparent}
+.tplcat{margin:14px 0 8px;font-weight:700;font-size:13px}.tplgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tplcard{all:unset;box-sizing:border-box;cursor:pointer;border:2px solid var(--ln);border-radius:12px;overflow:hidden;text-align:center}.tplcard img{width:100%;aspect-ratio:9/16;object-fit:cover;display:block;background:#1a1630}.tplcard span{display:block;padding:6px 4px;font-size:11.5px;line-height:1.35}.tplcard.on{border-color:#EC4899;box-shadow:0 0 0 2px #7C3AED}.tplcard:focus-visible,.tpltabs button:focus-visible{outline:2px solid #38bdf8}
+.tplc .tplnext{width:100%;margin-top:14px}.tpldrop{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;text-align:center;padding:22px 12px;border:2px dashed var(--ln);border-radius:14px}.tpldrop b{display:block;overflow-wrap:anywhere}.tpldrop span{display:block;font-size:12px;color:var(--mu);margin-top:4px}
+.tplstage canvas{width:min(405px,100%,calc((100vh - 230px) * .5625));min-width:220px;display:block;margin:auto;border-radius:16px;background:#000}.tplup{display:block;margin:10px auto 0}.tplup[hidden]{display:none}.tpled{display:grid;gap:8px;max-width:405px;margin:8px auto 0}.tpled[hidden]{display:none}.tpled input{width:100%;box-sizing:border-box}
+@media(max-width:900px){.tplmode .wrap{grid-template-columns:minmax(0,1fr)}.tplmode .wrap>div:first-child{order:1;position:static}.tplmode .wrap>div:last-child{order:2}.tplstage canvas{width:min(250px,100%);min-width:0}}
+.tplrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.tplth{position:relative;width:64px;height:84px;border-radius:10px;overflow:hidden;border:1px solid var(--ln)}.tplth>*{width:100%;height:100%;object-fit:cover}.tplth button{position:absolute;top:2px;inset-inline-end:2px;width:22px;height:22px;border:0;border-radius:50%;background:#000a;color:#fff;cursor:pointer;padding:0;line-height:22px;object-fit:fill}
+.tplpal{display:flex;border:2px solid transparent;border-radius:10px;overflow:hidden;cursor:pointer;padding:0;background:none}.tplpal.on{border-color:#fff}.tplpal i{width:18px;height:30px;display:block}.tplc input[type=text]{width:100%;box-sizing:border-box;background:transparent;color:inherit;border:1px solid var(--ln);border-radius:10px;padding:9px 11px;font:inherit;margin-top:8px}.tplc input[type=color]{width:44px;height:34px;border:0;background:none;padding:0}
 .tplseg{display:grid;grid-template-columns:48px 1fr 92px;gap:6px;align-items:center;margin-top:6px}.tplc .tplseg input{margin:0}.tplsegs{max-height:300px;overflow:auto}`;
 document.head.appendChild(css);
 const left = $(".wrap>div:first-child"), right = $(".wrap>div:last-child");
@@ -699,31 +713,60 @@ cv.addEventListener("click", (e) => { if (S.busy) return; if (dragged) { dragged
 cv.addEventListener("pointermove", (e) => { cv.style.cursor = hit(e, TXT) ? "text" : hit(e, HITS) ? "pointer" : ""; });
 pick.addEventListener("change", async () => { const f = pick.files[0], key = picked; if (!f || !key) return; try { S.slots[key] = await loadMedia(f); delete S.pan[key]; bar.hidden = true; } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); return; } ui(); seek(S.t); });
 const card = () => { const d = document.createElement("div"); d.className = "card tplc"; right.appendChild(d); return d; };
-const cMedia = card(), cLook = card(), cText = card(), cOut = card();
+const cPick = card(), cMedia = card(), cLook = card(), cText = card();
+const expB = document.createElement("button"); expB.className = "btn pri tplexp"; expB.dataset.a = "exp"; $(".top").appendChild(expB);
+const upB = document.createElement("button"); upB.className = "btn pri tplup"; upB.onclick = () => $("#file").click(); stage.insertBefore(upB, cv.nextSibling);
 const toast = (s, err) => { const e = $("#toast"); e.textContent = s; e.className = "toast show" + (err ? " err" : ""); clearTimeout(toast.h); toast.h = setTimeout(() => (e.className = "toast"), 4200); };
 const fmt = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function paint() { if (!S.on) return; HITS = []; TXT = []; draw(cg, S.t); { const e = editing && TXT.filter((h) => h.key === editing).pop(); if (e) { cg.save(); cg.setTransform(1, 0, 0, 1, 0, 0); cg.strokeStyle = "#38bdf8"; cg.lineWidth = 3; cg.setLineDash([10, 6]); cg.beginPath(); e.q.forEach(([x, y], i) => (i ? cg.lineTo(x, y) : cg.moveTo(x, y))); cg.closePath(); cg.stroke(); cg.restore(); } } $('[data-a="seek"]', stage).value = S.dur ? (S.t / S.dur) * 1000 : 0; $('[data-a="tm"]', stage).textContent = fmt(S.t) + " / " + fmt(S.dur || 0); }
+const tplNames = () => [T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup"), T("٩ · جريء وحيوي", "9 · Vibrant and bold")];
+const groups = () => [[T("سوشيال وأزياء", "Social and fashion"), [8, 5, 1, 0]], [T("أعمال وتسويق", "Business and marketing"), [4, 6, 7]], [T("أخبار ورياضة", "News and sports"), [2, 3]]];
+const PANELS = () => [["pick", "🗂️", T("١ · القالب", "1 · Template")], ["media", "⬆️", T("٢ · المقطع", "2 · Your clip")], ["look", "🎨", T("٣ · التصميم", "3 · Design")], ["text", "💬", T("٤ · النص", "4 · Text")]];
+const nextB = (to, label) => `<button class="btn pri tplnext" data-panel="${to}">${label} ${T("←", "→")}</button>`;
+/* a small still of every template, drawn with the person's own picture once there is one */
+let thumbs = [], thumbSig = "";
+function drawThumbs() {
+  const sig = [loadN, !!S.main, !!S.buf, S.logoOn, !!S.logo, UI(), S.pals.join("|")].join();
+  if (sig !== thumbSig) {
+    const keep = { tpl: S.tpl, dur: S.dur, segs: S.segs }, c = document.createElement("canvas"); c.width = 216; c.height = 384; const g = c.getContext("2d");
+    S.dur = 12; S.segs = [];
+    try { thumbs = tplNames().map((_, i) => { S.tpl = i; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 216, 384); try { draw(g, 4.3); } catch (e) { console.warn("thumbnail", i, e); } return c.toDataURL("image/jpeg", 0.8); }); }
+    finally { Object.assign(S, keep); }
+    thumbSig = sig;
+  }
+  $$("[data-th]").forEach((im) => (im.src = thumbs[+im.dataset.th] || ""));
+}
+/* the cartoon page's own title comes back when the person leaves templates */
+let toonTitle = null;
+function header() { const h = $("#ttl"); if (!h) return; if (S.on) { toonTitle ??= h.textContent; h.textContent = T("القوالب", "Templates"); } else if (toonTitle !== null) { h.textContent = toonTitle; toonTitle = null; } }
 function ui() {
-  tabs.innerHTML = `<button class="btn ${S.on ? "" : "pri"}" data-m="0">🧊 ${T("ثلاثي الأبعاد تلقائي", "Automatic 3D")}</button><button class="btn ${S.on ? "pri" : ""}" data-m="1">🗂️ ${T("قالب", "Template")}</button>`;
-  $$("[data-m]").forEach((b) => (b.onclick = () => setMode(b.dataset.m === "1")));
-  cMedia.innerHTML = `<h2>${T("٢. فيديوهات وصور الشبكة", "2. Videos and photos for the grid")}</h2><div class="mu">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="mu" style="margin-top:6px">${T("👆 اضغط أي خانة في الفيديو لتغيير صورتها، واسحبها لتحريك الصورة داخلها، أو اضغط أي نص لتعديله وتكبيره.", "👆 Tap a box in the video to change its picture, drag it to move the picture inside, or tap any text to edit and resize it.")}</div>${Object.keys(S.slots).length || Object.keys(S.pan).length ? `<button class="btn" data-a="unslot" style="margin-top:8px">${T("رجّع الخانات الأصلية", "Reset the boxes")}</button>` : ""}<div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>`;
+  header();
+  tabs.innerHTML = PANELS().map(([id, ic, label]) => `<button class="${S.panel === id ? "on" : ""}" data-panel="${id}"><i>${ic}</i>${label}</button>`).join("");
+  [["pick", cPick], ["media", cMedia], ["look", cLook], ["text", cText]].forEach(([id, c]) => (c.style.display = S.panel === id ? "" : "none"));
+  expB.textContent = T("تصدير MP4", "Export MP4"); expB.disabled = !S.buf || S.busy;
+  upB.textContent = T("⬆️ ارفع مقطعك", "⬆️ Upload your clip"); upB.hidden = !!S.file; $(".ctl", stage).style.display = S.file ? "" : "none";
+  const tn = tplNames();
+  cPick.innerHTML = `<h2>${T("اختر القالب", "Pick a template")}</h2>${groups().map(([g, ids]) => `<div class="tplcat">${g}</div><div class="tplgrid">${ids.map((i) => `<button class="tplcard ${S.tpl === i ? "on" : ""}" data-tp="${i}"><img data-th="${i}" alt=""><span>${tn[i]}</span></button>`).join("")}</div>`).join("")}${nextB("media", T("التالي: ارفع مقطعك", "Next: your clip"))}`;
+  cMedia.innerHTML = `<h2>${T("ارفع مقطعك", "Upload your clip")}</h2><button class="tpldrop" data-a="clip"><b>${S.file ? esc(S.file.name) : T("اختر فيديو أو صوتاً", "Choose a video or audio file")}</b><span>${S.file ? T("اضغط لتغييره", "Tap to change it") : T("كلامك يتحوّل إلى نص ويملأ القالب", "Your words become the text in the template")}</span></button><div class="mu" style="margin-top:10px">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="mu" style="margin-top:6px">${T("👆 اضغط أي خانة في الفيديو لتغيير صورتها، واسحبها لتحريك الصورة داخلها، أو اضغط أي نص لتعديله وتكبيره.", "👆 Tap a box in the video to change its picture, drag it to move the picture inside, or tap any text to edit and resize it.")}</div>${Object.keys(S.slots).length || Object.keys(S.pan).length ? `<button class="btn" data-a="unslot" style="margin-top:8px">${T("رجّع الخانات الأصلية", "Reset the boxes")}</button>` : ""}<div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>${nextB("look", T("التالي: التصميم", "Next: design"))}`;
   const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9][S.tpl], pal = S.pals[S.tpl];
   const names = S.tpl === 8 ? [T("اللون الأساسي", "Main"), T("الفاتح", "Light"), T("الداكن", "Dark"), T("الوميض", "Flash")] : S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
-  cLook.innerHTML = `<h2>${T("٣. القالب والألوان", "3. Template and colours")}</h2><div class="tplrow">${[T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup"), T("٩ · جريء وحيوي", "9 · Vibrant and bold")].map((n, i) => `<button class="btn ${S.tpl === i ? "pri" : ""}" data-tp="${i}">${n}</button>`).join("")}</div>
-  <div class="tplrow" style="margin-top:10px">${pals.map((p, i) => `<button class="tplpal ${p.join() === pal.join() ? "on" : ""}" data-p="${i}">${p.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("")}</div>
+  cLook.innerHTML = `<h2>${T("الألوان والعلامة", "Colours and brand")} · ${tn[S.tpl]}</h2>
+  <div class="tplrow">${pals.map((p, i) => `<button class="tplpal ${p.join() === pal.join() ? "on" : ""}" data-p="${i}">${p.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px">${names.map((n, i) => `<label class="mu"><input type="color" data-c="${i}" value="${pal[i]}"> ${n}</label>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px"><label class="mu"><input type="checkbox" data-a="logoOn" ${S.logoOn ? "checked" : ""}> ${T("إظهار الشعار", "Show logo")}</label><label class="btn">${T("شعارك", "Your logo")}<input type="file" data-a="logo" accept="image/*" hidden></label></div>
-  ${S.tpl ? `<input type="text" data-a="tape1" dir="auto" placeholder="${S.tpl === 8 || S.tpl === 7 ? T("اسم علامتك", "Your brand name") : S.tpl === 6 ? T("اسم علامتك (إذا أخفيت الشعار)", "Your brand name (when the logo is off)") : S.tpl === 4 ? T("اسم القسم: رؤية السوق", "Section name: Market insight") : S.tpl === 3 ? T("الوسم الصغير: رياضتك وفريقك", "Small label: Your team sport") : S.tpl === 2 ? T("عنوان الشريط: خبر عاجل", "Bar title: BREAKING NEWS") : S.tpl === 5 ? T("نص الزر (اختياري)", "Button text (optional)") : T("نص الشريط ١", "Tape 1 text")}" value="${esc(S.tape1)}"><input type="text" data-a="tape2" dir="auto" placeholder="${S.tpl === 8 ? T("السطر السفلي: تابعنا للمزيد", "Footer: Follow for more") : S.tpl === 7 ? T("نص الزر: تابعنا", "Button text: Follow us") : S.tpl === 6 ? T("نص الزر: تابعنا للمزيد", "Button text: Follow for more") : S.tpl === 4 ? T("سطر البطاقة (اختياري)", "Card line (optional)") : S.tpl === 3 ? T("سطر إضافي (اختياري)", "Extra line (optional)") : S.tpl === 2 ? T("الشريط السفلي: تابعنا للمزيد", "Ticker: Follow for more") : S.tpl === 5 ? T("سطر يظهر قبل الكلام (اختياري)", "Line shown before speech (optional)") : T("نص الشريط ٢", "Tape 2 text")}" value="${esc(S.tape2)}">` : ""}`;
-  cText.innerHTML = `<h2>${T("٤. النص من كلامك", "4. Text from your words")}</h2><div class="mu">${T("الذكاء يكتب ما تقوله، وتضيء الكلمات مع صوتك. عدّل أي سطر.", "AI writes what you say and the words light up with your voice. Edit any line.")}</div><div class="ctl"><button class="btn pri" data-a="ai" ${S.buf && !S.busy ? "" : "disabled"}>${S.busy ? T("جارٍ الاستماع…", "Listening…") : T("✨ اكتب كلامي", "✨ Write my words")}</button></div>
+  ${S.tpl ? `<input type="text" data-a="tape1" dir="auto" placeholder="${S.tpl === 8 || S.tpl === 7 ? T("اسم علامتك", "Your brand name") : S.tpl === 6 ? T("اسم علامتك (إذا أخفيت الشعار)", "Your brand name (when the logo is off)") : S.tpl === 4 ? T("اسم القسم: رؤية السوق", "Section name: Market insight") : S.tpl === 3 ? T("الوسم الصغير: رياضتك وفريقك", "Small label: Your team sport") : S.tpl === 2 ? T("عنوان الشريط: خبر عاجل", "Bar title: BREAKING NEWS") : S.tpl === 5 ? T("نص الزر (اختياري)", "Button text (optional)") : T("نص الشريط ١", "Tape 1 text")}" value="${esc(S.tape1)}"><input type="text" data-a="tape2" dir="auto" placeholder="${S.tpl === 8 ? T("السطر السفلي: تابعنا للمزيد", "Footer: Follow for more") : S.tpl === 7 ? T("نص الزر: تابعنا", "Button text: Follow us") : S.tpl === 6 ? T("نص الزر: تابعنا للمزيد", "Button text: Follow for more") : S.tpl === 4 ? T("سطر البطاقة (اختياري)", "Card line (optional)") : S.tpl === 3 ? T("سطر إضافي (اختياري)", "Extra line (optional)") : S.tpl === 2 ? T("الشريط السفلي: تابعنا للمزيد", "Ticker: Follow for more") : S.tpl === 5 ? T("سطر يظهر قبل الكلام (اختياري)", "Line shown before speech (optional)") : T("نص الشريط ٢", "Tape 2 text")}" value="${esc(S.tape2)}">` : ""}${nextB("text", T("التالي: النص", "Next: text"))}`;
+  cText.innerHTML = `<h2>${T("النص من كلامك", "Text from your words")}</h2><div class="mu">${T("الذكاء يكتب ما تقوله، وتضيء الكلمات مع صوتك. عدّل أي سطر.", "AI writes what you say and the words light up with your voice. Edit any line.")}</div><div class="ctl"><button class="btn pri" data-a="ai" ${S.buf && !S.busy ? "" : "disabled"}>${S.busy ? T("جارٍ الاستماع…", "Listening…") : T("✨ اكتب كلامي", "✨ Write my words")}</button></div>
   <input type="text" data-a="title" placeholder="${T("عنوان كبير (اختياري)", "Big headline (optional)")}" value="${esc(S.title)}"><input type="text" data-a="cta" placeholder="${S.tpl ? T("عنوان موقعك: sawalef.site", "Your web address: sawalef.site") : T("نص الزر: تابعنا للمزيد", "Button text: Follow for more")}" value="${esc(S.cta)}">
   <div class="tplsegs">${S.segs.map((s, i) => `<div class="tplseg"><span class="mu">${fmt(s.start)}</span><input type="text" dir="auto" data-s="${i}" value="${esc(s.text)}"><input type="text" dir="auto" data-k="${i}" value="${esc(s.kw)}" title="${T("الكلمة المميزة", "Highlighted word")}"></div>`).join("")}</div>`;
-  cOut.innerHTML = `<div class="ctl"><button class="btn pri" data-a="exp" ${S.buf && !S.busy ? "" : "disabled"}>${T("تصدير MP4", "Export MP4")}</button></div>`;
   const on = (sel, ev, fn) => $$(sel).forEach((e) => (e[ev] = () => fn(e)));
+  on("[data-panel]", "onclick", (e) => { S.panel = e.dataset.panel; ui(); paint(); });
+  on('[data-a="clip"]', "onclick", () => $("#file").click());
+  if (S.on && S.panel === "pick") drawThumbs();
   on('[data-a="add"]', "onchange", async (e) => { for (const f of [...e.files].slice(0, 4 - S.extra.length)) { try { S.extra.push(await loadMedia(f)); } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); } } ui(); seek(S.t); });
   on('[data-a="unslot"]', "onclick", () => { S.slots = {}; S.pan = {}; bar.hidden = true; ui(); seek(S.t); });
   on("[data-del]", "onclick", (e) => { S.extra.splice(+e.dataset.del, 1); ui(); seek(S.t); });
-  on("[data-tp]", "onclick", (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; ui(); seek(S.t < 3.2 ? Math.min(3.2, S.dur || 3.2) : S.t); });
+  on("[data-tp]", "onclick", (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; ui(); seek(S.t < 4.3 ? Math.min(4.3, S.dur || 4.3) : S.t); });
   on('[data-a="tape1"]', "oninput", (e) => { S.tape1 = e.value; paint(); });
   on('[data-a="tape2"]', "oninput", (e) => { S.tape2 = e.value; paint(); });
   on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
@@ -738,8 +781,8 @@ function ui() {
   on('[data-a="exp"]', "onclick", exportMp4);
 }
 async function setMode(v) {
-  if (v === S.on) return; stop(); window.WADH?.stop(); S.on = v; document.body.classList.toggle("tplmode", v); ui();
-  if (v) { await fonts(); seek(S.buf ? Math.max(S.t, Math.min(3.2, S.dur)) : 3.2); }
+  if (v === S.on) return; stop(); window.WADH?.stop(); S.on = v; document.body.classList.toggle("tplmode", v); ui(); header();
+  if (v) { header(); await fonts(); thumbSig = ""; ui(); seek(S.buf ? Math.max(S.t, Math.min(4.3, S.dur)) : 4.3); }
 }
 let fontsP = null;
 function fonts() { return (fontsP ||= Promise.all(["arabic", "latin"].map((sub) => new FontFace("SwLalezar", `url(https://cdn.jsdelivr.net/npm/@fontsource/lalezar@5/files/lalezar-${sub}-400-normal.woff2)`, { unicodeRange: sub === "arabic" ? "U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF" : "U+0000-05FF,U+2000-206F" }).load().then((f) => document.fonts.add(f)))).catch(() => {})); }
@@ -751,7 +794,7 @@ async function takeFile(f) {
   try { const ac = new AudioContext(); const buf = await ac.decodeAudioData(await f.arrayBuffer()); ac.close(); if (n !== loadN) return; S.buf = buf; S.dur = buf.duration; }
   catch { if (S.on) toast(T("تعذّر قراءة الصوت من هذا الملف", "Couldn't read audio from this file"), true); return; }
   if (f.type.startsWith("video/")) { try { const m = await loadMedia(f); if (n !== loadN) return; S.main = m; } catch {} }
-  ui(); if (S.on) seek(Math.min(3.2, S.dur));
+  ui(); if (S.on) seek(Math.min(4.3, S.dur));
 }
 $("#file").addEventListener("change", (e) => takeFile(e.target.files[0]));
 $("#drop").addEventListener("drop", (e) => takeFile(e.dataTransfer.files[0]));
@@ -778,7 +821,7 @@ function wav16k() { const sr = 16000, n = Math.floor(Math.min(S.dur, 300) * sr),
 const PROMPT = () => `Transcribe this clip for on-screen captions. Write the words exactly as spoken, in the language spoken (Arabic in Arabic script; do not translate). Split into short sentences of at most 9 words, in time order. For each give start and end in seconds, text, kw (the single most important word, copied exactly from text) and wt (start time in seconds of every word of text, same count as the words). The clip is ${S.dur.toFixed(1)} seconds long.`;
 const SCHEMA = { type: "OBJECT", properties: { segments: { type: "ARRAY", items: { type: "OBJECT", properties: { start: { type: "NUMBER" }, end: { type: "NUMBER" }, text: { type: "STRING" }, kw: { type: "STRING" }, wt: { type: "ARRAY", items: { type: "NUMBER" } } }, required: ["start", "end", "text", "kw"] } } }, required: ["segments"] };
 const pend = {}; let rid = 0;
-addEventListener("message", (e) => { const d = e.data || {}; if (d.type === "fx-asr-res" && pend[d.id]) { const p = pend[d.id]; delete pend[d.id]; d.error ? p.no(new Error(d.error)) : p.ok(d.data); } if (d.type === "fx-lang") setTimeout(() => { ui(); paint(); }, 0); });
+addEventListener("message", (e) => { const d = e.data || {}; if (d.type === "fx-asr-res" && pend[d.id]) { const p = pend[d.id]; delete pend[d.id]; d.error ? p.no(new Error(d.error)) : p.ok(d.data); } if (d.type === "fx-lang") setTimeout(() => { ui(); paint(); }, 0); if (d.type === "tpl-view" && e.source === parent) setMode(!!d.on); });
 const askAI = (wav) => new Promise((ok, no) => { if (parent === window) return no(new Error(T("افتح هذه الصفحة من داخل الاستوديو", "Open this page from inside the studio"))); const id = "tpl" + ++rid; pend[id] = { ok, no }; parent.postMessage({ type: "fx-asr", id, wav, prompt: PROMPT(), schema: SCHEMA }, "*"); setTimeout(() => { if (pend[id]) { delete pend[id]; no(new Error(T("انتهت المهلة", "Timed out"))); } }, 320000); });
 async function analyse() {
   if (S.busy) return; S.busy = true; ui(); const n = loadN;
@@ -809,5 +852,6 @@ async function exportMp4() {
   S.busy = false; modal(false); ui(); seek(S.t);
 }
 S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); ui();
+if (parent !== window) parent.postMessage({ type: "tpl-ready" }, "*");
 window.SWTPL = { S, draw, seek, setMode, pages, hits: () => HITS, texts: () => TXT };
 })();
