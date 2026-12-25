@@ -86,7 +86,30 @@ function reg(g, key, x, y, w, h) {
   TXT.push({ key, q: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([u, v]) => { const p = tf.transformPoint(new DOMPoint(u, v)); return [p.x, p.y]; }) });
 }
 /* the person's version of a fixed text: their words and their size */
-function own(str) { const key = S.tpl + "|" + str, o = S.txt[key]; return { key, str: o?.text ?? str, k: o?.k ?? 1 }; }
+function own(str) { const key = S.tpl + "|" + str, o = S.txt[key]; return { key, str: o?.text ?? auto(str), k: o?.k ?? 1 }; }
+/* the big titles follow the speech: short headlines from the reading, topped up with key words and long words of the sentences */
+const headsOf = new WeakMap();
+function heads() {
+  const segs = S.segs; if (!segs.length) return [];
+  let h = headsOf.get(segs);
+  if (!h) {
+    const seen = new Set(); h = [];
+    const add = (w) => { const v = String(w || "").replace(/^[\s.,!?؟،؛:"'()«»-]+|[\s.,!?؟،؛:"'()«»-]+$/g, ""), id = v.toLowerCase(); if (v.length > 1 && v.length <= 24 && !seen.has(id)) { seen.add(id); h.push(v); } };
+    (segs.heads || []).forEach(add); segs.forEach((x) => add(x.kw));
+    if (h.length < 6) segs.flatMap((x) => x.text.split(/\s+/)).filter((w) => w.length > 3).forEach((w) => h.length < 8 && add(w));
+    headsOf.set(segs, h);
+  }
+  return h;
+}
+const spoken = (i) => { const h = heads(); return h.length ? h[i % h.length] : null; };
+/* template 15's own words, each tied to one of the headlines */
+const SPOKEN15 = { "URBAN DESIGN": [0], TRENDY: [1], STORIES: [2], "say it your way": [3], "INSTAGRAM STORY": [1], MODERN: [0], INSTAGRAM: [1], "URBAN STYLE": [2], URBAN: [0], STREET: [1], STYLE: [2], "NEW DROP": [3], "NEW DROP • NEW DROP": [3, "•", 3], SUMMER: [4], "URBAN STREET": [2], MADE: [0], FOR: [1], "KINETIC STORY": [3], "STREET STYLE": [4], COLLECTION: [5], "BIG NEWS": [0], NEW: [1], NOW: [3], STORY: [2], THIS: [5], KINETIC: [0], DESIGN: [1], "KINETIC DESIGN": [0, "•", 1] };
+function auto(str) {
+  if (S.tpl !== 14 || !S.segs.length) return str;
+  /* the two invitations stay invitations, in the script of the speech */
+  if (str === "LEARN MORE" || str === "FOLLOW FOR MORE") return /[\u0600-\u06FF]/.test(S.segs[0].text) ? (str === "LEARN MORE" ? "اعرف أكثر" : "تابعنا للمزيد") : str;
+  const m = SPOKEN15[str]; return m && heads().length ? m.map((x) => (typeof x === "number" ? spoken(x) : x)).join(" ").toUpperCase() : str;
+}
 /* the sentence being said: words light up as they are spoken, the key word gets a marker box */
 function caption(g, s, t, box, col) {
   const k = S.capK[S.tpl] ?? 1, [x, y0, w, h0, max] = box, h = h0 * Math.max(1, k * k), y = y0 - (h - h0) / 2;
@@ -659,7 +682,7 @@ function gonnerPages(g, t) {
 function drawGonner(g, t, pi, a, s) {
   const [acc, deep, dark, light] = S.pals[9], n = pi % 6, src = sources();
   const onAcc = lum(acc) > 140 ? "#101010" : "#ffffff";
-  const key = clean(s?.kw) || T("جديد", "NEW"), big = S.title || key, brand = S.tape1 || S.cta || "sawalef.site", line = S.tape2 || T("تشكيلة تشبه ذوقك", "Made for your style");
+  const key = clean(s?.kw) || T("جديد", "NEW"), big = S.title || key, brand = S.tape1 || S.cta || "sawalef.site", line = S.tape2 || heads()[1] || T("تشكيلة تشبه ذوقك", "Made for your style");
   g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
   /* black stage; the grid swings into place */
   g.fillStyle = dark; g.fillRect(0, 0, W, H);
@@ -798,7 +821,7 @@ function drawPod(g, t, pi, a, s) {
   };
   /* the headline, up to two lines, with the yellow mark under its first word */
   {
-    const head = S.title || T("حلقة جديدة من البودكاست", "A new podcast episode"), all = head.trim().split(/\s+/); g.font = F(90);
+    const head = S.title || spoken(0) || T("حلقة جديدة من البودكاست", "A new podcast episode"), all = head.trim().split(/\s+/); g.font = F(90);
     let cut = all.length; while (cut > 1 && g.measureText(all.slice(0, cut).join(" ")).width > 620) cut--;
     const rows = [all.slice(0, cut).join(" "), all.slice(cut).join(" ")].filter(Boolean), [x0, y] = l.head;
     { const k = ez((a - 0.95) / 0.5); if (k > 0) { g.font = F(90 * own(rows[0]).k); const fw = g.measureText(all[0]).width + 96, x = rtlOf(head) ? W - x0 + 48 - fw : x0 - 48; box(rtlOf(head) ? x + fw * (1 - k) : x, y - 65, Math.max(40, fw * k), 119, 60, pop); } }
@@ -879,7 +902,7 @@ function drawMulti(g, t, pi, T_, s) {
         const w = Math.min(Math.max(maxW, 620 / sc), 940 / sc), h = Math.max(e.ln * size * 1.3, 300 / sc);
         if (s) caption(g, s, t, [-w / 2, -h / 2, w, h, Math.min(size, 130 / sc)], { text: ink, accent: e.c === 0 ? onBg : acc, bg1: e.c === 0 ? bg : lum(acc) > 140 ? "#111111" : "#ffffff" });
         else textIn(g, S.title || T("كلامك يظهر هنا", "Your words appear here"), 0, 0, w, Math.min(size, 130 / sc), ink);
-      } else textIn(g, S.title || titles[(n + nth++) % titles.length], 0, 0, Math.max(maxW, 300), size, ink);
+      } else { const k = n + nth++; textIn(g, S.title || spoken(k) || titles[k % titles.length], 0, 0, Math.max(maxW, 300), size, ink); }
     }
     g.restore();
   }
@@ -909,7 +932,7 @@ function drawKinetic(g, t, pi, T_, since, s) {
   const poly = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
   /* one endless row of a word, drifting; hollow letters when outline is set */
   const row = (str0, y, px, speed, col, alpha = 1, outline = false) => {
-    const { str } = own(str0); g.save(); g.globalAlpha *= alpha; g.font = F(px); g.textAlign = "left"; g.textBaseline = "middle"; g.direction = "ltr";
+    const { str } = own(str0); g.save(); g.globalAlpha *= alpha; g.font = F(px); g.textAlign = "left"; g.textBaseline = "middle"; g.direction = rtlOf(str) ? "rtl" : "ltr";
     const step = g.measureText(str).width + px * 0.45; let x = ((((t * speed) % step) + step) % step) - step * 2;
     for (; x < W + step * 2; x += step) { if (outline) { g.strokeStyle = col; g.lineWidth = Math.max(2, px * 0.022); g.strokeText(str, x, y); } else { g.fillStyle = col; g.fillText(str, x, y); } }
     g.restore();
@@ -954,7 +977,7 @@ function drawKinetic(g, t, pi, T_, since, s) {
     flip(0.5, "STORIES", 540, 1400, 900, 108, on(acc), acc);
     capY = 1500; button(1790, ink === "#ffffff" ? "#ffffff" : "#111111");
   } else if (n === 3) {
-    [["URBAN STYLE", 0], ["URBAN STYLE", 1], ["URBAN STYLE", -1], ["URBAN STYLE", 2], ["URBAN STYLE", -2], ["URBAN STYLE", 3], ["URBAN STYLE", -3], ["URBAN STYLE", 4], ["URBAN STYLE", -4], ["URBAN STYLE", 5], ["URBAN STYLE", -5]].forEach(([str, i]) => { g.save(); g.globalAlpha = 0.2 * at(Math.abs(i) * 0.17, 1); g.strokeStyle = ink; g.lineWidth = 3; g.font = F(132); g.textAlign = "center"; g.textBaseline = "middle"; g.direction = "ltr"; g.strokeText(own(str).str, 540 + Math.sin(t * 1.4 + i) * 16, 960 + i * 150); g.restore(); });
+    [["URBAN STYLE", 0], ["URBAN STYLE", 1], ["URBAN STYLE", -1], ["URBAN STYLE", 2], ["URBAN STYLE", -2], ["URBAN STYLE", 3], ["URBAN STYLE", -3], ["URBAN STYLE", 4], ["URBAN STYLE", -4], ["URBAN STYLE", 5], ["URBAN STYLE", -5]].forEach(([str, i]) => { g.save(); g.globalAlpha = 0.2 * at(Math.abs(i) * 0.17, 1); g.strokeStyle = ink; g.lineWidth = 3; g.font = F(132); g.textAlign = "center"; g.textBaseline = "middle"; g.direction = rtlOf(own(str).str) ? "rtl" : "ltr"; g.strokeText(own(str).str, 540 + Math.sin(t * 1.4 + i) * 16, 960 + i * 150); g.restore(); });
     const k = at(0, 1), sc = 1.13 - 0.13 * at(1, 1), w = 760 * sc, h = 900 * sc * k, y = 620;
     if (h > 4) { shadow(() => { g.fillStyle = C; g.fillRect(540 - w / 2 - 14, y - h / 2 - 14, w + 28, h + 28); }); g.save(); g.beginPath(); g.rect(540 - w / 2, y - h / 2, w, h); g.clip(); pic(540 - w / 2, y - 510, w, 1020); g.restore(); }
     diamond(915, 150, 62, 1, acc); diamond(150, 1085, 56, 1, acc);
@@ -1151,7 +1174,7 @@ function drawDigital(g, t, pi, T_, s) {
   const box = (x, y, w, h, r, c, line) => { g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); if (c) { g.fillStyle = c; g.fill(); } if (line) { g.strokeStyle = line; g.lineWidth = 5; g.stroke(); } };
   const pic = (j, x, y, w, h, r = 44) => { g.save(); g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); g.clip(); slot(g, n + ":" + j, src[(pi + j) % src.length], x, y, w, h, ZOOM[src.length > 1 ? 0 : (pi + j) % 2], 1.02 + 0.1 * (1 - ez(T_ / 2.5))); g.restore(); };
   const word = (str, x, y, maxW, size, ink) => textIn(g, str, x, y, maxW, size, ink);
-  const title = (def, y, size, ink, at = 0.15) => come(at, () => word(S.title || def, 540, y, 900, size, ink));
+  const title = (def, y, size, ink, at = 0.15) => come(at, () => word(S.title || spoken(n) || def, 540, y, 900, size, ink));
   const pill = (str, x, y, w, c, at, size = 46, line) => come(at, () => { box(x - w / 2, y - 52, w, 104, 52, c, line); word(str, x, y + 4, w - 50, size, c ? on(c) : line); });
   /* the spoken sentence, always on its own panel so nothing sits on top of it */
   const speech = (x, y, w, h, c, at = 0.35, r = 44) => come(at, () => { box(x, y, w, h, r, c); const ink = on(c), mark = lum(c) > 140 ? B : "#ffffff", area = [x + 40, y + 24, w - 80, h - 48, 66]; if (s) caption(g, s, t, area, { text: ink, accent: mark, bg1: on(mark) }); else word(T("كلامك يظهر هنا", "Your words appear here"), x + w / 2, y + h / 2, w - 80, 60, ink); });
@@ -1256,7 +1279,7 @@ let editing = null, edWas = "";
 const capIx = (key) => (key.split("|")[1] === "cap" ? +key.split("|")[2] : -1);
 function openEd(key) {
   editing = key; const i = capIx(key), inp = $('[data-a="edtext"]', ed);
-  edWas = i >= 0 ? S.segs[i].text : key.slice(key.indexOf("|") + 1);
+  edWas = i >= 0 ? S.segs[i].text : auto(key.slice(key.indexOf("|") + 1));
   inp.value = i >= 0 ? S.segs[i].text : S.txt[key]?.text ?? edWas;
   $('[data-a="edreset"]', ed).textContent = T("رجّع الأصلي", "Reset"); ed.hidden = false; paint();
 }
@@ -1405,14 +1428,14 @@ $('[data-a="seek"]', stage).oninput = (e) => seek((e.target.value / 1000) * (S.d
 function wav16k() { const sr = 16000, n = Math.floor(Math.min(S.dur, 300) * sr), a = S.buf.getChannelData(0), r = S.buf.sampleRate / sr, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
   for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, a[Math.floor(i * r)] || 0)) * 32767, true); return b; }
-const PROMPT = () => `Transcribe this clip for on-screen captions. Write the words exactly as spoken, in the language spoken (Arabic in Arabic script; do not translate). Split into short sentences of at most 9 words, in time order. For each give start and end in seconds, text, kw (the single most important word, copied exactly from text) and wt (start time in seconds of every word of text, same count as the words). The clip is ${S.dur.toFixed(1)} seconds long.`;
-const SCHEMA = { type: "OBJECT", properties: { segments: { type: "ARRAY", items: { type: "OBJECT", properties: { start: { type: "NUMBER" }, end: { type: "NUMBER" }, text: { type: "STRING" }, kw: { type: "STRING" }, wt: { type: "ARRAY", items: { type: "NUMBER" } } }, required: ["start", "end", "text", "kw"] } } }, required: ["segments"] };
+const PROMPT = () => `Transcribe this clip for on-screen captions. Write the words exactly as spoken, in the language spoken (Arabic in Arabic script; do not translate). Split into short sentences of at most 9 words, in time order. For each give start and end in seconds, text, kw (the single most important word, copied exactly from text) and wt (start time in seconds of every word of text, same count as the words). Also give titles: 8 different short headlines of 1 or 2 words each about what is said, in the language spoken, most important first; never invent prices, discounts or numbers. The clip is ${S.dur.toFixed(1)} seconds long.`;
+const SCHEMA = { type: "OBJECT", properties: { segments: { type: "ARRAY", items: { type: "OBJECT", properties: { start: { type: "NUMBER" }, end: { type: "NUMBER" }, text: { type: "STRING" }, kw: { type: "STRING" }, wt: { type: "ARRAY", items: { type: "NUMBER" } } }, required: ["start", "end", "text", "kw"] } }, titles: { type: "ARRAY", items: { type: "STRING" } } }, required: ["segments", "titles"] };
 const pend = {}; let rid = 0;
 addEventListener("message", (e) => { const d = e.data || {}; if (d.type === "fx-asr-res" && pend[d.id]) { const p = pend[d.id]; delete pend[d.id]; d.error ? p.no(new Error(d.error)) : p.ok(d.data); } if (d.type === "fx-lang") setTimeout(() => { ui(); paint(); }, 0); if (d.type === "tpl-view" && e.source === parent) setMode(!!d.on); });
 const askAI = (wav) => new Promise((ok, no) => { if (parent === window) return no(new Error(T("افتح هذه الصفحة من داخل الاستوديو", "Open this page from inside the studio"))); const id = "tpl" + ++rid; pend[id] = { ok, no }; parent.postMessage({ type: "fx-asr", id, wav, prompt: PROMPT(), schema: SCHEMA }, "*"); setTimeout(() => { if (pend[id]) { delete pend[id]; no(new Error(T("انتهت المهلة", "Timed out"))); } }, 320000); });
 async function analyse() {
   if (S.busy) return; S.busy = true; ui(); const n = loadN;
-  try { const res = await askAI(wav16k()); if (n !== loadN) throw new Error(T("تغيّر المقطع", "The clip changed")); const list = (res?.segments || []).filter((s) => s.text && s.end > s.start).sort((a, b) => a.start - b.start); if (!list.length) throw new Error(T("لم يُفهم الكلام في المقطع", "No speech was understood")); S.segs = list; toast(T("جاهز ✓", "Ready ✓")); }
+  try { const res = await askAI(wav16k()); if (n !== loadN) throw new Error(T("تغيّر المقطع", "The clip changed")); const list = (res?.segments || []).filter((s) => s.text && s.end > s.start).sort((a, b) => a.start - b.start); if (!list.length) throw new Error(T("لم يُفهم الكلام في المقطع", "No speech was understood")); list.heads = res.titles || []; S.segs = list; toast(T("جاهز ✓", "Ready ✓")); }
   catch (e) { toast(T("لم ينجح التحليل: ", "Analysis failed: ") + (e?.message || e), true); }
   S.busy = false; ui(); seek(Math.min(S.dur, S.segs[0] ? S.segs[0].start + 1.6 : 2.2));
   if (n !== loadN) autoAsr(); /* a newer clip arrived while this one was being read */
