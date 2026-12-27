@@ -3244,8 +3244,9 @@ const WG_AT = window.__WG_AT || "https://cdn.jsdelivr.net/gh/arobdesign/lab-efek
 /* the watch shot is this template's own, so a clip left over from another template never lands under the hologram */
 let wgStock = null, wgStockP = null, wgOwn = null;
 const wgBase = () => wgOwn || wgStock;
-const clipBuf = () => (S.tpl === 25 ? wgBase()?.buf : S.buf);
-function wgDur() { const b = clipBuf(); S.dur = !b ? 0 : S.tpl === 25 ? Math.max(b.duration, S.wg.len) : b.duration; }
+/* as in every template, the uploaded video sets the length and the sound; without one, the watch shot does */
+const clipBuf = () => (S.tpl === 25 ? S.buf || wgBase()?.buf : S.buf);
+function wgDur() { const b = clipBuf(); S.dur = !b ? 0 : S.tpl === 25 && !S.buf && !wgOwn ? Math.max(b.duration, S.wg.len) : b.duration; }
 async function wgRead(f) {
   const m = await loadMedia(f); if (!m.video) throw new Error("not a video"); m.wg = true;
   let buf; try { const ac = new AudioContext(); buf = await ac.decodeAudioData(await f.arrayBuffer()); ac.close(); } catch { buf = new AudioBuffer({ length: Math.ceil(48000 * m.dur), sampleRate: 48000 }); }
@@ -3261,7 +3262,7 @@ async function wgTake(f) {
   delete S.pan["25:base"]; thumbSig = ""; wgDur(); ui(); seek(Math.min(S.wg.tap + 3.3, S.dur));
 }
 function wgTimes() {
-  const d = S.dur || S.wg.len, tap = Math.min(S.wg.tap, d * 0.4), big = Math.max(tap + 2.6, d - 2.6), first = tap + 1.5, n = Math.max(0, Math.min(5, Math.floor((big - first - 0.2) / 1.1)));
+  const d = S.dur || S.wg.len, tap = Math.min(S.wg.tap, d * 0.4), big = Math.max(tap + 1, Math.min(Math.max(tap + 2.6, d - 2.6), d - 1.2)), first = tap + 1.5, n = Math.max(0, Math.floor((big - first - 0.2) / (d > 14 ? 2 : 1.1)));
   return { d, tap, big, first, n, step: n ? (big - first - 0.2) / n : 1 };
 }
 /* where the carousel stands: whole numbers are a card facing front. It starts n cards back, so card 1 is the one that grows. */
@@ -3380,7 +3381,7 @@ function wgLook() {
   const field = (key, label, type) => `<label class="mu" style="display:flex;gap:8px;align-items:center"><span style="min-width:96px">${label}</span><input type="${type}" data-wg="${key}" value="${esc(String(v[key]))}" dir="ltr"></label>`;
   return `<h2>${T("صور المعرض (صورة أو فيديو)", "Gallery (photos or videos)")}</h2><div class="tplrow">${[0, 1, 2, 3, 4, 5].map(box).join("")}</div><div class="mu" style="margin:6px 0 10px">${T("👆 اضغط أي كرت في الفيديو لتغيير صورته أو مقطعه، واسحبه لتحريكه. الصورة ١ هي التي تكبر في النهاية.", "👆 Tap any card in the preview to swap its photo or video, drag to move it. Picture 1 is the one that grows at the end.")}</div>
   ${Object.keys(S.slots).some((x) => x.startsWith("25:")) ? `<div class="ctl"><button class="btn" data-a="unslot">${T("إفراغ الخانات", "Empty the boxes")}</button></div>` : ""}
-  <h2>${T("الساعة واللمسة", "Watch and tap")}</h2>${row("x", T("الساعة: يمين ويسار", "Watch: left/right"), 0.2, 0.8, 0.01)}${row("y", T("الساعة: فوق وتحت", "Watch: up/down"), 0.45, 0.8, 0.005)}${row("tap", T("لحظة اللمس (ث)", "Tap time (s)"), 0.2, 3.5, 0.05)}${row("len", T("مدة الفيديو (ث)", "Video length (s)"), 7, 15, 0.5)}
+  <h2>${T("الساعة واللمسة", "Watch and tap")}</h2>${row("x", T("الساعة: يمين ويسار", "Watch: left/right"), 0.2, 0.8, 0.01)}${row("y", T("الساعة: فوق وتحت", "Watch: up/down"), 0.45, 0.8, 0.005)}${row("tap", T("لحظة اللمس (ث)", "Tap time (s)"), 0.2, 3.5, 0.05)}${S.buf || wgOwn ? "" : row("len", T("مدة الفيديو (ث)", "Video length (s)"), 7, 15, 0.5)}
   <h2>${T("الأرقام", "Widgets")}</h2>${field("time", T("الوقت", "Time"), "text")}${field("bat", T("البطارية ٪", "Battery %"), "number")}${field("bpm", T("نبض القلب", "Heart rate"), "number")}${field("temp", T("الحرارة °", "Temperature °"), "number")}`;
 }
 /* a small picture button on every box that takes the person's own photo or video (preview only, never exported) */
@@ -3425,7 +3426,7 @@ function ui() {
   tabs.innerHTML = PANELS().map(([id, ic, label]) => `<button class="${S.panel === id ? "on" : ""}" data-panel="${id}"><i>${ic}</i>${label}</button>`).join("");
   [["pick", cPick], ["media", cMedia], ["look", cLook], ["text", cText]].forEach(([id, c]) => (c.style.display = S.panel === id ? "" : "none"));
   expB.textContent = T("تصدير MP4", "Export MP4"); expB.disabled = !clipBuf() || S.busy;
-  upB.textContent = T("⬆️ ارفع مقطعك", "⬆️ Upload your clip"); upB.hidden = !!S.file || S.tpl === 25; $(".ctl", stage).style.display = S.file || S.tpl === 25 ? "" : "none";
+  upB.textContent = T("⬆️ ارفع مقطعك", "⬆️ Upload your clip"); upB.hidden = !!S.file; $(".ctl", stage).style.display = S.file || S.tpl === 25 ? "" : "none";
   ccB.hidden = !S.segs.length || S.tpl === 18 || S.tpl === 25; ccB.setAttribute("aria-checked", !S.capOff); ccB.innerHTML = `<span>${T("الترجمة", "Captions")}</span><i></i>`;
   const tn = tplNames();
   cPick.innerHTML = `<h2>${T("اختر القالب", "Pick a template")}</h2>${groups().map(([g, ids]) => `<div class="tplcat">${g}</div><div class="tplgrid">${ids.map((i) => `<button class="tplcard ${S.tpl === i ? "on" : ""}" data-tp="${i}"><img data-th="${i}" alt=""><span>${tn[i]}</span></button>`).join("")}</div>`).join("")}${nextB("media", T("التالي: ارفع مقطعك", "Next: your clip"))}`;
@@ -3464,7 +3465,8 @@ function ui() {
   if (S.tpl === 25) {
     cLook.querySelectorAll('[data-a="logoOn"], [data-a="tape1"], [data-a="tape2"]').forEach((e) => (e.closest(".tplrow") || e).remove());
     cLook.insertAdjacentHTML("afterbegin", wgLook());
-    cMedia.innerHTML = `<h2>${T("لقطة الساعة", "Watch shot")}</h2><button class="tpldrop" data-a="clip"><b>${wgOwn ? esc(wgOwn.name) : T("اللقطة الجاهزة", "The built-in shot")}</b><span>${T("اضغط لرفع لقطة ساعة أخرى", "Tap to upload another watch shot")}</span></button>${wgOwn ? `<div class="ctl"><button class="btn" data-a="wgstock">${T("الرجوع للقطة الجاهزة", "Back to the built-in shot")}</button></div>` : ""}<div class="mu" style="margin-top:10px">${T("صور المعرض في «التصميم».", "Gallery pictures are under Design.")}</div>${nextB("look", T("التالي: التصميم", "Next: design"))}`;
+    cMedia.innerHTML = `<h2>${T("ارفع مقطعك", "Upload your clip")}</h2><button class="tpldrop" data-a="clip"><b>${S.file ? esc(S.file.name) : T("اختر فيديو أو صوتاً", "Choose a video or audio file")}</b><span>${T("مدة الفيديو الناتج وصوته من هذا المقطع", "The finished video takes its length and sound from this")}</span></button>
+    <h2 style="margin-top:14px">${T("لقطة الساعة", "Watch shot")}</h2><label class="btn" style="display:block;text-align:center">${wgOwn ? "✓ " + esc(wgOwn.name) : T("⬆️ غيّر لقطة الساعة (الجاهزة مستعملة)", "⬆️ Change the watch shot (built-in in use)")}<input type="file" data-a="wgshot" accept="video/*" hidden></label>${wgOwn ? `<div class="ctl"><button class="btn" data-a="wgstock">${T("الرجوع للقطة الجاهزة", "Back to the built-in shot")}</button></div>` : ""}<div class="mu" style="margin-top:10px">${T("صور المعرض في «التصميم».", "Gallery pictures are under Design.")}</div>${nextB("look", T("التالي: التصميم", "Next: design"))}`;
   }
   if (S.tpl === 21) {
     cLook.insertAdjacentHTML("afterbegin", `<h2>${T("التصميم", "Design")}</h2><div class="tplrow" style="margin-bottom:12px"><button class="btn ${S.pickle < 0 ? "pri" : ""}" data-pk="-1">${T("الأربعة بالتناوب", "All four in turn")}</button>${PK_DATA.map((_, i) => `<button class="btn ${S.pickle === i ? "pri" : ""}" data-pk="${i}">${String(i + 1).padStart(2, "0")}</button>`).join("")}</div>`);
@@ -3477,12 +3479,13 @@ function ui() {
   const on = (sel, ev, fn) => $$(sel).forEach((e) => (e[ev] = () => fn(e)));
   on("[data-panel]", "onclick", (e) => { S.panel = e.dataset.panel; ui(); paint(); });
   on('[data-a="clip"]', "onclick", () => $("#file").click());
+  on('[data-a="wgshot"]', "onchange", (e) => e.files[0] && wgTake(e.files[0]));
   on('[data-a="wgstock"]', "onclick", () => { wgOwn = null; thumbSig = ""; wgDur(); ui(); seek(Math.min(S.wg.tap + 3.3, S.dur)); });
   if (S.on && S.panel === "pick") drawThumbs();
   on('[data-a="add"]', "onchange", async (e) => { for (const f of [...e.files].slice(0, 4 - S.extra.length)) { try { S.extra.push(await loadMedia(f)); } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); } } ui(); seek(S.t); });
   on('[data-a="unslot"]', "onclick", () => { S.slots = {}; S.pan = {}; bar.hidden = true; ui(); seek(S.t); });
   on("[data-del]", "onclick", (e) => { S.extra.splice(+e.dataset.del, 1); ui(); seek(S.t); });
-  on("[data-tp]", "onclick", async (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; wgDur(); if (S.tpl === 25) { await podFonts(); await wgLoad(); wgDur(); } ui(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10) await podFonts(); if (S.tpl === 14) await montFonts(); if (S.tpl === 15) await libreFonts(); if (S.tpl === 16) await podShowFonts(); if (S.tpl === 17) await reelFonts(); if (S.tpl === 18) await otModel(); if (S.tpl === 19) await retroFonts(); if (S.tpl === 20) await bentoFonts(); if (S.tpl === 21) await pickleFonts(); if (S.tpl === 22) await fashionFonts(); if (S.tpl === 23) await urbanFonts(); if (S.tpl === 24) await liquidFonts(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + (S.tpl === 20 || S.tpl === 21 ? 0.55 : 0.92) * (p.b - p.a)); });
+  on("[data-tp]", "onclick", async (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; wgDur(); if (S.tpl === 25) { await podFonts(); await wgLoad(); wgDur(); } ui(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10) await podFonts(); if (S.tpl === 14) await montFonts(); if (S.tpl === 15) await libreFonts(); if (S.tpl === 16) await podShowFonts(); if (S.tpl === 17) await reelFonts(); if (S.tpl === 18) await otModel(); if (S.tpl === 19) await retroFonts(); if (S.tpl === 20) await bentoFonts(); if (S.tpl === 21) await pickleFonts(); if (S.tpl === 22) await fashionFonts(); if (S.tpl === 23) await urbanFonts(); if (S.tpl === 24) await liquidFonts(); autoAsr(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + (S.tpl === 20 || S.tpl === 21 ? 0.55 : 0.92) * (p.b - p.a)); });
   on('[data-a="tape1"]', "oninput", (e) => { S.tape1 = e.value; paint(); });
   on('[data-a="tape2"]', "oninput", (e) => { S.tape2 = e.value; paint(); });
   /* show the chosen transition half way through, where its objects are on the page */
@@ -3521,14 +3524,14 @@ function fonts() { return (fontsP ||= Promise.all(["arabic", "latin"].map((sub) 
 /* ---------- the clip (the same upload box as the 3D tab) ---------- */
 let loadN = 0;
 async function takeFile(f) {
-  if (!f) return; if (S.on && S.tpl === 25) return wgTake(f); const n = ++loadN; stop(); S.file = f; S.segs = []; S.buf = null; S.main = null; S.slots = Object.fromEntries(Object.entries(S.slots).filter(([k]) => k === "24:bg" || k.startsWith("25:g"))); S.txt = {}; S.pos = {}; S.capK = {}; closeEd(); S.t = 0; ui();
+  if (!f) return; const n = ++loadN; stop(); S.file = f; S.segs = []; S.buf = null; S.main = null; S.slots = Object.fromEntries(Object.entries(S.slots).filter(([k]) => k === "24:bg" || k.startsWith("25:g"))); S.txt = {}; S.pos = {}; S.capK = {}; closeEd(); S.t = 0; ui();
   try { const ac = new AudioContext(); const buf = await ac.decodeAudioData(await f.arrayBuffer()); ac.close(); if (n !== loadN) return; S.buf = buf; wgDur(); }
   catch { if (S.on) toast(T("تعذّر قراءة الصوت من هذا الملف", "Couldn't read audio from this file"), true); return; }
   if (f.type.startsWith("video/")) { try { const m = await loadMedia(f); if (n !== loadN) return; S.main = m; } catch {} }
   ui(); if (S.on) seek(Math.min(4.3, S.dur));
   autoAsr();
 }
-$("#file").addEventListener("change", (e) => { takeFile(e.target.files[0]); if (S.on && S.tpl === 25) e.target.value = ""; }); /* so the same watch shot can be chosen again */
+$("#file").addEventListener("change", (e) => takeFile(e.target.files[0]));
 $("#drop").addEventListener("drop", (e) => takeFile(e.dataTransfer.files[0]));
 /* ---------- play / seek ---------- */
 let actx = null, node = null, t0 = 0, raf = 0;
@@ -3584,7 +3587,7 @@ async function exportMp4() {
     const N = Math.ceil(S.dur * 30);
     for (let i = 0; i < N; i++) { if (cancel) { await o.cancel?.(); throw new Error(T("أُلغي التصدير", "Export cancelled")); } const t = i / 30; await Promise.all(videos(t).map((m) => seekVideo(m, t))); draw(g, t); await vs.add(t, 1 / 30); if (i % 5 === 0) { modal(true, `${i + 1} / ${N}`, (i / N) * 0.97); await new Promise((r) => setTimeout(r, 0)); } }
     await as.add(clipBuf()); await o.finalize();
-    const blob = new Blob([o.target.buffer], { type: "video/mp4" }), name = ((S.tpl === 25 ? wgBase().name : S.file?.name) || "story").replace(/\.[^.]+$/, "") + "-story.mp4";
+    const blob = new Blob([o.target.buffer], { type: "video/mp4" }), name = (S.file?.name || (S.tpl === 25 && wgBase()?.name) || "story").replace(/\.[^.]+$/, "") + "-story.mp4";
     if (parent !== window) parent.postMessage({ type: "fx-save", data: blob, filename: name }, "*"); else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); }
     window.__tplLast = blob; toast(T("تم التصدير ✓", "Exported ✓"));
   } catch (e) { toast(T("تعذّر التصدير: ", "Export failed: ") + (e?.message || e), true); }
