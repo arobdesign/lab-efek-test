@@ -112,6 +112,7 @@ function auto(str) {
 }
 /* the sentence being said: words light up as they are spoken, the key word gets a marker box */
 function caption(g, s, t, box, col) {
+  if (S.capOff) return;
   const k = S.capK[S.tpl] ?? 1, [x, y0, w, h0, max] = box, h = h0 * Math.max(1, k * k), y = y0 - (h - h0) / 2;
   const ws = words(s), rtl = rtlOf(s.text), st = wordStarts(s), kw = norm(s.kw), { px, sp, lines } = fit(g, ws, w, h, max * k), lh = px * 1.22;
   { const tw = Math.max(1, ...lines.map((l) => l.reduce((a, o) => a + o.w, 0) + sp * (l.length - 1))); reg(g, S.tpl + "|cap|" + S.segs.indexOf(s), x + (w - tw) / 2, y + (h - lines.length * lh) / 2, tw, lines.length * lh); }
@@ -174,7 +175,7 @@ function draw(g, t) {
   });
   const s = segAt(t), tq = typed(a, AT.title, 0, 1), tb = l.text;
   g.save(); g.globalAlpha = tq; g.translate(0, 60 * (1 - tq));
-  if (l.panel) { g.fillStyle = hexA(col.bg2, 0.92); g.beginPath(); g.roundRect(tb[0], tb[1], tb[2], tb[3], 24); g.fill(); }
+  if (l.panel && !(S.capOff && s)) { g.fillStyle = hexA(col.bg2, 0.92); g.beginPath(); g.roundRect(tb[0], tb[1], tb[2], tb[3], 24); g.fill(); }
   if (s) caption(g, s, t, l.panel ? [tb[0] + 24, tb[1] + 12, tb[2] - 48, tb[3] - 24, tb[4]] : tb, col);
   else textIn(g, S.title || T("سوالفك صارت فيديو", "Your story, as a video"), tb[0] + tb[2] / 2, tb[1] + tb[3] / 2, tb[2] - 40, tb[4], col.text);
   g.restore();
@@ -221,7 +222,7 @@ function drawStreet(g, t) {
     g.direction = rtlOf(big) ? "rtl" : "ltr"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = F(size); const w = g.measureText(big).width; if (w > 960) g.font = F((size * 960) / w); reg(g, mine.key, -Math.min(w, 960) / 2, -size / 2, Math.min(w, 960), size);
     for (const [dx, dy, c] of [[0, 7, INK], [7, 0, c1], [-7, 0, c2], [0, 0, paper]]) { g.fillStyle = c; g.fillText(big, dx, dy); } g.restore(); }
   /* torn paper strip with the sentence being said */
-  { const [x, y, w, h] = l.cap, q = ez((a - 0.4) / 0.8); if (q > 0) { g.save(); g.globalAlpha = q; g.translate(0, 80 * (1 - q)); g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(-0.017); g.fillStyle = paper; torn(g, w, h, n + 20, 11); g.fill(); g.restore();
+  { const [x, y, w, h] = l.cap, q = ez((a - 0.4) / 0.8); if (q > 0 && !(S.capOff && s)) { g.save(); g.globalAlpha = q; g.translate(0, 80 * (1 - q)); g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(-0.017); g.fillStyle = paper; torn(g, w, h, n + 20, 11); g.fill(); g.restore();
     const col = { text: INK, accent: c1, bg1: lum(c1) > 150 ? INK : paper };
     if (s) caption(g, s, t, [x + 34, y + 20, w - 68, h - 40, 70], col); else textIn(g, T("ارفع مقطعك، وكلامك يظهر هنا", "Upload your clip, your words appear here"), x + w / 2, y + h / 2, w - 60, 52, INK); g.restore(); } }
   if (l.code) { const [cx, cy, r, at] = l.code, q = ez((a - at) / 1.2); if (q > 0) { g.save(); g.translate(cx, cy); g.rotate(((r + 51 * (1 - q)) * Math.PI) / 180); g.scale(q, q); g.fillStyle = paper; g.fillRect(-160, -70, 320, 140); g.fillStyle = INK; for (let x = -146, i = 0; x < 140; i++) { const bw = [4, 4, 8, 12][Math.floor(rnd(i) * 4)]; g.fillRect(x, -58, bw, 92); x += bw + (rnd(i + 50) > 0.5 ? 5 : 8); } g.font = "22px monospace"; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.direction = "ltr"; g.fillText("SAWALEF", 0, 60); g.restore(); } }
@@ -360,7 +361,7 @@ function drawInsight(g, t, pi, a, s) {
   { const k = ez((a - 0.27) / 0.9), label = S.tape1 || T("رؤية السوق", "Market insight"); g.globalAlpha = k; g.font = F(42); const tw = Math.min(430, g.measureText(label).width); plate(g, W - 130 - tw, 112, tw + 70, 84, 42, paper); textIn(g, label, W - 95 - tw / 2, 158, tw + 10, 42, ink); g.globalAlpha = 1;
     if (S.logoOn && S.logo) { const f = Math.min(190 / S.logo.width, 66 / S.logo.height), lw = S.logo.width * f, lh = S.logo.height * f; g.globalAlpha = k; plate(g, 60, 112, lw + 50, 84, 22, "#111318"); g.drawImage(S.logo, 85, 154 - lh / 2, lw, lh); g.globalAlpha = 1; } }
   /* what is being said is the headline, inside a selection box with a caret */
-  { const [hx, hy, hw, hh, max] = l.head, q = ez((a - 0.35) / 0.9); if (q > 0) { g.fillStyle = hexA(main, 0.09); g.fillRect(hx + hw * (1 - q), hy, hw * q, hh); g.strokeStyle = main; g.lineWidth = 4; g.strokeRect(hx + hw * (1 - q), hy, hw * q, hh); g.fillStyle = main; for (const [cx, cy] of [[hx + hw * (1 - q), hy], [hx + hw, hy], [hx + hw * (1 - q), hy + hh], [hx + hw, hy + hh]]) g.fillRect(cx - 11, cy - 11, 22, 22); if (Math.floor(t * 2.5) % 2 === 0) g.fillRect(hx + hw * (1 - q) - 3, hy + 30, 7, hh - 60); }
+  { const [hx, hy, hw, hh, max] = l.head, q = ez((a - 0.35) / 0.9); if (q > 0 && !(S.capOff && s)) { g.fillStyle = hexA(main, 0.09); g.fillRect(hx + hw * (1 - q), hy, hw * q, hh); g.strokeStyle = main; g.lineWidth = 4; g.strokeRect(hx + hw * (1 - q), hy, hw * q, hh); g.fillStyle = main; for (const [cx, cy] of [[hx + hw * (1 - q), hy], [hx + hw, hy], [hx + hw * (1 - q), hy + hh], [hx + hw, hy + hh]]) g.fillRect(cx - 11, cy - 11, 22, 22); if (Math.floor(t * 2.5) % 2 === 0) g.fillRect(hx + hw * (1 - q) - 3, hy + 30, 7, hh - 60); }
     rise(g, a, 0.35, 540, hy + hh / 2, hh / 2 + 10, () => { if (s) caption(g, s, t, [hx + 30, hy + 10, hw - 60, hh - 20, max], { text: ink, accent: main, bg1: onMain }); else textIn(g, S.title || T("عنوانك يظهر هنا", "Your headline appears here"), 540, hy + hh / 2, hw - 80, max, ink); }); }
   /* photo windows */
   l.win.forEach(([x, y, w, h, at], i) => { const q = ez((a - at) / 0.9); if (q <= 0) return; plate(g, x - 14, y - 14 + (1 - q) * 90, w + 28, h + 28, 52, paper); g.save(); g.beginPath(); g.roundRect(x, y + (1 - q) * 90, w, h, 40); g.clip(); g.fillStyle = ink; g.fillRect(x, y, w, h + 90); { const two = l.win.length > 1; slot(g, n + ":" + i, src[(pi + i) % src.length], x, y + (1 - q) * 90, w, h, ZOOM[src.length > 1 ? 0 : two ? i : pi % 2], 1 + 0.1 * ez(a / 7)); } g.restore(); });
@@ -439,7 +440,7 @@ function drawFashion(g, t, pi, a, s) {
   if (n === 3) { checkers(g, t, -55, tri, fade(0.5), 1); checkers(g, t, 1850, tri, fade(0.6), -1); }
   /* title = the key word of what is being said; the paragraph = the sentence itself */
   title2(g, S.title || (s && clean(s.kw)) || T("سوالفك صارت كرتون", "Your story, drawn"), l.head[0], a, 1.5, c2);
-  { const [cy, h] = l.desc, q = fade(1.9); if (q > 0) { g.save(); g.globalAlpha = q; g.translate(0, 40 * (1 - q)); g.fillStyle = hexA(FBG, 0.82); g.beginPath(); g.roundRect(70, cy - h / 2, 940, h, 36); g.fill(); if (s) caption(g, s, t, [100, cy - h / 2 + 6, 880, h - 12, 58], { text: ink, accent: c2, bg1: "#ffffff" }); else textIn(g, S.tape2 || T("ارفع مقطعك، وكلامك يظهر هنا", "Upload your clip, your words appear here"), 540, cy, 860, 50, ink); g.restore(); } }
+  { const [cy, h] = l.desc, q = fade(1.9); if (q > 0 && !(S.capOff && s)) { g.save(); g.globalAlpha = q; g.translate(0, 40 * (1 - q)); g.fillStyle = hexA(FBG, 0.82); g.beginPath(); g.roundRect(70, cy - h / 2, 940, h, 36); g.fill(); if (s) caption(g, s, t, [100, cy - h / 2 + 6, 880, h - 12, 58], { text: ink, accent: c2, bg1: "#ffffff" }); else textIn(g, S.tape2 || T("ارفع مقطعك، وكلامك يظهر هنا", "Upload your clip, your words appear here"), 540, cy, 860, 50, ink); g.restore(); } }
   { const label = S.tape1 || S.cta || "sawalef.site", q = ez((a - 2.3) / 0.7); if (q > 0) { const [bx, by] = l.btn; g.fillStyle = c2; g.strokeStyle = LINE; g.lineWidth = 5; g.beginPath(); g.roundRect(bx - 270 * q, by - 44, 540 * q, 88, 26); g.fill(); g.stroke(); if (q > 0.6) textIn(g, label, bx, by + 4, 480, 52, lum(c2) > 150 ? LINE : "#ffffff"); } }
   if (S.logoOn && S.logo) { const k = Math.min(210 / S.logo.width, 95 / S.logo.height), lw = S.logo.width * k, lh = S.logo.height * k; g.globalAlpha = fade(0.3); g.drawImage(S.logo, l.logo[0] - lw / 2, l.logo[1] - lh / 2, lw, lh); g.globalAlpha = 1; }
   g.restore();
@@ -1646,7 +1647,7 @@ function retroPages(g, t) {
   g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
   scComp(g, data.c[data.root], a, E);
   /* story 5 has no clear strip left: the words get a plate of their own */
-  if (s && story === 4) { g.fillStyle = pal[2]; g.beginPath(); g.roundRect(60, 1712, 960, 176, 30); g.fill(); g.strokeStyle = pal[3]; g.lineWidth = 4; g.stroke(); }
+  if (s && story === 4 && !S.capOff) { g.fillStyle = pal[2]; g.beginPath(); g.roundRect(60, 1712, 960, 176, 30); g.fill(); g.strokeStyle = pal[3]; g.lineWidth = 4; g.stroke(); }
   /* where each story has room for the spoken words */
   if (s) caption(g, s, t, [[90, 1560, 900, 190, 56], [90, 1630, 900, 180, 52], [90, 1560, 900, 190, 56], [90, 1545, 900, 190, 54], [90, 1715, 900, 170, 50], [90, 1560, 900, 190, 54]][story], { accent: pal[0], text: pal[3], bg1: pal[2] });
   /* the originals carry no logo: only the person's own is added */
@@ -1856,7 +1857,7 @@ function bentoPages(g, t) {
   g.fillStyle = E.col("Dark"); g.fillRect(0, 0, W, H);
   btDraw(g, design, E);
   /* the originals carry no spoken words: they sit on a plate of their own */
-  if (s) { g.fillStyle = "rgba(10,10,14,.9)"; g.beginPath(); g.roundRect(60, 1610, 960, 250, 34); g.fill(); caption(g, s, t, [100, 1630, 880, 210, 64], { accent: own_.Accent || D.col.Accent, bg1: lum(own_.Accent || D.col.Accent) > 140 ? "#141414" : "#ffffff", text: "#ffffff" }); }
+  if (s && !S.capOff) { g.fillStyle = "rgba(10,10,14,.9)"; g.beginPath(); g.roundRect(60, 1610, 960, 250, 34); g.fill(); caption(g, s, t, [100, 1630, 880, 210, 64], { accent: own_.Accent || D.col.Accent, bg1: lum(own_.Accent || D.col.Accent) > 140 ? "#141414" : "#ffffff", text: "#ffffff" }); }
   /* and no logo: only the person's own is added */
   if (S.logoOn && S.logo && S.logo.src !== LOGO_URL) { const f = Math.min(200 / S.logo.width, 76 / S.logo.height), lw = S.logo.width * f, lh = S.logo.height * f; g.globalAlpha = ez((real - 0.5) / 0.8); g.drawImage(S.logo, 540 - lw / 2, 90 - lh / 2, lw, lh); g.globalAlpha = 1; }
   g.restore();
@@ -2077,7 +2078,7 @@ function picklePages(g, t) {
   g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
   g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
   pkComp(g, data.c[data.root], at, E);
-  if (s) { g.fillStyle = "rgba(10,10,14,.9)"; g.beginPath(); g.roundRect(60, 1500, 960, 250, 34); g.fill(); caption(g, s, t, [100, 1520, 880, 210, 64], { accent: E.col("Color 3"), bg1: "#ffffff", text: "#ffffff" }); }
+  if (s && !S.capOff) { g.fillStyle = "rgba(10,10,14,.9)"; g.beginPath(); g.roundRect(60, 1500, 960, 250, 34); g.fill(); caption(g, s, t, [100, 1520, 880, 210, 64], { accent: E.col("Color 3"), bg1: "#ffffff", text: "#ffffff" }); }
   if (S.logoOn && S.logo && S.logo.src !== LOGO_URL) { const f = Math.min(200 / S.logo.width, 76 / S.logo.height), lw = S.logo.width * f, lh = S.logo.height * f; g.globalAlpha = ez((at - 0.5) / 0.8); g.drawImage(S.logo, 540 - lw / 2, 90 - lh / 2, lw, lh); g.globalAlpha = 1; }
   g.restore();
 }
@@ -2273,7 +2274,7 @@ function drawKinetic(g, t, pi, T_, since, s) {
     capY = 1450; button(1780, ink);
     if (T_ < 1.6) [[-16, 420], [-5, 1500], [-26, 1000], [10, 220]].forEach(([deg, y], i) => { g.save(); g.translate(540, y); g.rotate((deg * Math.PI) / 180); g.translate((i < 2 ? 1 : -1) * (-2600 + (T_ / 1.45) * 5200), 0); g.fillStyle = i % 2 ? acc : ink; g.fillRect(-900, -100, 1800, 200); textIn(g, "KINETIC DESIGN", 0, 0, 1700, 140, i % 2 ? on(acc) : bg); g.restore(); });
   }
-  if (s) { g.fillStyle = "rgba(10,10,14,.9)"; g.beginPath(); g.roundRect(60, capY, 960, 210, 30); g.fill(); caption(g, s, t, [100, capY + 14, 880, 182, 70], { accent: lum(A) > 90 ? A : "#ffd400", bg1: lum(A) > 140 || lum(A) <= 90 ? "#111111" : "#ffffff", text: "#ffffff" }); }
+  if (s && !S.capOff) { g.fillStyle = "rgba(10,10,14,.9)"; g.beginPath(); g.roundRect(60, capY, 960, 210, 30); g.fill(); caption(g, s, t, [100, capY + 14, 880, 182, 70], { accent: lum(A) > 90 ? A : "#ffd400", bg1: lum(A) > 140 || lum(A) <= 90 ? "#111111" : "#ffffff", text: "#ffffff" }); }
   g.restore();
 }
 /* ---------- template 16: "multi screen", six stories; cards, mattes, places and timing are the numbers of the six original files, played by a small layer player.
@@ -2351,7 +2352,7 @@ function drawMs(g, t, pi, T_, s) {
   };
   play(story.main, T_, "m");
   const q = ez((T_ - 0.35) / 0.6);
-  if (q > 0) {
+  if (q > 0 && !(S.capOff && s)) {
     const [x, y, w, h] = SAY16[n]; g.save(); g.setTransform(base); g.globalAlpha = q; g.translate(0, (1 - q) * 60);
     g.fillStyle = "rgba(14,14,18,.9)"; g.beginPath(); g.roundRect(x, y, w, h, 44); g.fill(); g.strokeStyle = A; g.lineWidth = 6; g.stroke();
     const keep = FAM; FAM = `"SwMont","SwLalezar",sans-serif`;
@@ -2483,7 +2484,7 @@ function drawLogo(g, t, pi, T_, since, left, s) {
   }
   /* a soft fade between the moves */
   const dim = Math.max(pi ? 1 - since / 0.15 : 0, t < S.dur - 0.3 ? 1 - left / 0.15 : 0); if (dim > 0) { g.globalAlpha = clamp(dim) * 0.7; g.fillStyle = BG; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
-  if (s) { g.fillStyle = "rgba(10,10,14,.93)"; g.beginPath(); g.roundRect(50, 1490, 980, 300, 36); g.fill(); caption(g, s, t, [90, 1510, 900, 260, 84], { accent: ACC, bg1: lum(ACC) > 140 ? "#141414" : "#ffffff", text: "#ffffff" }); }
+  if (s && !S.capOff) { g.fillStyle = "rgba(10,10,14,.93)"; g.beginPath(); g.roundRect(50, 1490, 980, 300, 36); g.fill(); caption(g, s, t, [90, 1510, 900, 260, 84], { accent: ACC, bg1: lum(ACC) > 140 ? "#141414" : "#ffffff", text: "#ffffff" }); }
   g.restore();
 }
 /* ---------- template 13: "digital stories", fifteen pages in the style of a social-media kit; every page is laid out in bands that never overlap; icons are drawn here and all words are ours ---------- */
@@ -2505,7 +2506,7 @@ function drawDigital(g, t, pi, T_, s) {
   const title = (def, y, size, ink, at = 0.15) => come(at, () => word(S.title || spoken(n) || def, 540, y, 900, size, ink));
   const pill = (str, x, y, w, c, at, size = 46, line) => come(at, () => { box(x - w / 2, y - 52, w, 104, 52, c, line); word(str, x, y + 4, w - 50, size, c ? on(c) : line); });
   /* the spoken sentence, always on its own panel so nothing sits on top of it */
-  const speech = (x, y, w, h, c, at = 0.35, r = 44) => come(at, () => { box(x, y, w, h, r, c); const ink = on(c), mark = lum(c) > 140 ? B : "#ffffff", area = [x + 40, y + 24, w - 80, h - 48, 66]; if (s) caption(g, s, t, area, { text: ink, accent: mark, bg1: on(mark) }); else word(T("كلامك يظهر هنا", "Your words appear here"), x + w / 2, y + h / 2, w - 80, 60, ink); });
+  const speech = (x, y, w, h, c, at = 0.35, r = 44) => come(at, () => { if (S.capOff && s) return; box(x, y, w, h, r, c); const ink = on(c), mark = lum(c) > 140 ? B : "#ffffff", area = [x + 40, y + 24, w - 80, h - 48, 66]; if (s) caption(g, s, t, area, { text: ink, accent: mark, bg1: on(mark) }); else word(T("كلامك يظهر هنا", "Your words appear here"), x + w / 2, y + h / 2, w - 80, 60, ink); });
   const circle = (j, cx, cy, r) => pic(j, cx - r, cy - r, r * 2, r * 2, r);
   const heart = (x, y, r, c) => dsIcon(g, "like", x - r, y - r, r * 2, r * 2, c);
   const chip = (str, x, y, w, i, at) => { const c = [L, PINK, A][i % 3]; pill(str, x, y, w, c, at, 44); };
@@ -2588,6 +2589,17 @@ css.textContent = `.tpltabs,.tplexp,.wrap>div:first-child>.tplstage,.wrap>div:la
 @media(max-width:900px){.tplmode .wrap{grid-template-columns:minmax(0,1fr)}.tplmode .wrap>div:first-child{order:1;position:static}.tplmode .wrap>div:last-child{order:2}.tplstage canvas{width:min(250px,100%);min-width:0}}
 .tplrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.tplth{position:relative;width:64px;height:84px;border-radius:10px;overflow:hidden;border:1px solid var(--ln)}.tplth>*{width:100%;height:100%;object-fit:cover}.tplth button{position:absolute;top:2px;inset-inline-end:2px;width:22px;height:22px;border:0;border-radius:50%;background:#000a;color:#fff;cursor:pointer;padding:0;line-height:22px;object-fit:fill}
 .tplpal{display:flex;border:2px solid transparent;border-radius:10px;overflow:hidden;cursor:pointer;padding:0;background:none}.tplpal.on{border-color:#fff}.tplpal i{width:18px;height:30px;display:block}.tplc input[type=text]{width:100%;box-sizing:border-box;background:transparent;color:inherit;border:1px solid var(--ln);border-radius:10px;padding:9px 11px;font:inherit;margin-top:8px}.tplc input[type=color]{width:44px;height:34px;border:0;background:none;padding:0}
+.tplstage{position:relative}
+.tpled.tpltip{position:absolute;z-index:6;width:min(320px,calc(100% - 16px));max-width:none;margin:0;box-sizing:border-box;gap:10px;padding:12px;border-radius:16px;background:#111722;border:1px solid #38bdf8;box-shadow:0 18px 50px #000b,0 0 0 4px #38bdf826;color:#e6eef8;animation:tpin .14s ease-out}.tpled.tpltip[hidden]{display:none}
+@keyframes tpin{from{opacity:0;transform:translateY(6px) scale(.97)}}
+.tpltip .tparrow{position:absolute;top:-7px;left:var(--ax,50%);width:12px;height:12px;margin-left:-6px;background:#111722;border:solid #38bdf8;border-width:1px 0 0 1px;transform:rotate(45deg)}.tpltip.up .tparrow{top:auto;bottom:-7px;border-width:0 1px 1px 0}
+.tpltip button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;white-space:nowrap;font-weight:700;font-size:13px}.tpltip button:focus-visible{outline:2px solid #61d7e7;outline-offset:1px}
+.tpltip .tphead{display:flex;align-items:center;justify-content:space-between;gap:8px}.tpltip .tphead b{font-size:13px;color:#8ed5ff}.tpltip .tpx{width:26px;height:26px;border-radius:50%;background:#1f2838;font-size:16px;line-height:26px}
+.tpltip textarea{display:block;width:100%;box-sizing:border-box;resize:none;max-height:120px;padding:10px 12px;border-radius:12px;border:1px solid #263345;background:#090f18;color:#e6eef8;font:600 16px/1.5 inherit;font-family:inherit}.tpltip textarea:focus{outline:0;border-color:#38bdf8}
+.tpltip .tpfoot{display:flex;align-items:center;gap:8px}.tpltip .tpsize{display:flex;direction:ltr;border:1px solid #263345;border-radius:999px;background:#161e2b;overflow:hidden}.tpltip .tpsize button{width:40px;height:34px}.tpltip .tpsize button+button{border-left:1px solid #263345}.tpltip .tpsize button:hover,.tpltip .tpx:hover{background:#2a3649}
+.tpltip .tplink{color:#a3b8c9;padding:0 6px;line-height:34px}.tpltip .tplink:hover{color:#e6eef8}.tpltip .tpdone{margin-inline-start:auto;height:34px;padding:0 20px;border-radius:999px;background:#b5e636;color:#1b2800;line-height:34px}
+.tpcc{all:unset;box-sizing:border-box;cursor:pointer;display:flex;width:max-content;align-items:center;gap:8px;position:absolute;top:14px;inset-inline-end:14px;z-index:4;padding:5px 7px 5px 12px;border-radius:999px;border:1px solid #263345;background:#161e2b;color:#e6eef8;font-weight:700;font-size:13px}.tpcc[hidden]{display:none}.tpcc:focus-visible{outline:2px solid #61d7e7}
+.tpcc i{position:relative;width:38px;height:22px;border-radius:999px;background:#2a3649;transition:background .15s}.tpcc i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#a3b8c9;transition:transform .15s}.tpcc[aria-checked=true] i{background:#b5e636}.tpcc[aria-checked=true] i::after{transform:translateX(16px);background:#1b2800}
 .tplseg{display:grid;grid-template-columns:48px 1fr 92px;gap:6px;align-items:center;margin-top:6px}.tplc .tplseg input{margin:0}.tplsegs{max-height:300px;overflow:auto}`;
 document.head.appendChild(css);
 const left = $(".wrap>div:first-child"), right = $(".wrap>div:last-child");
@@ -2600,8 +2612,8 @@ const pick = document.createElement("input"); pick.type = "file"; pick.accept = 
 let picked = null;
 /* the topmost box under the pointer */
 function hit(e, list) { const r = cv.getBoundingClientRect(), x = ((e.clientX - r.left) * cv.width) / r.width, y = ((e.clientY - r.top) * cv.height) / r.height; return [...list].reverse().find(({ q }) => q.every(([ax, ay], i) => { const [bx, by] = q[(i + 1) % 4]; return (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= 0; })); }
-const ed = document.createElement("div"); ed.className = "tpled"; ed.hidden = true;
-ed.innerHTML = `<input type="text" dir="auto" data-a="edtext"><div class="tplrow"><button class="btn" data-a="edminus">A−</button><button class="btn" data-a="edplus">A+</button><button class="btn" data-a="edreset"></button><button class="btn pri" data-a="edok">✓</button></div>`;
+const ed = document.createElement("div"); ed.className = "tpled tpltip"; ed.hidden = true;
+ed.innerHTML = `<i class="tparrow"></i><div class="tphead"><b data-a="edtitle"></b><button type="button" class="tpx" data-a="edclose" aria-label="Close">×</button></div><textarea rows="1" dir="auto" data-a="edtext"></textarea><div class="tpfoot"><div class="tpsize"><button type="button" data-a="edminus">A−</button><button type="button" data-a="edplus">A+</button></div><button type="button" class="tplink" data-a="edreset"></button><button type="button" class="tpdone" data-a="edok"></button></div>`;
 stage.insertBefore(ed, cv.nextSibling);
 let editing = null, edWas = "";
 const capIx = (key) => (key.split("|")[1] === "cap" ? +key.split("|")[2] : -1);
@@ -2609,15 +2621,31 @@ function openEd(key) {
   editing = key; const i = capIx(key), inp = $('[data-a="edtext"]', ed);
   edWas = i >= 0 ? S.segs[i].text : auto(key.slice(key.indexOf("|") + 1));
   inp.value = i >= 0 ? S.segs[i].text : S.txt[key]?.text ?? edWas;
-  $('[data-a="edreset"]', ed).textContent = T("رجّع الأصلي", "Reset"); ed.hidden = false; paint();
+  $('[data-a="edreset"]', ed).textContent = T("رجّع الأصلي", "Reset"); $('[data-a="edtitle"]', ed).textContent = T("عدّل النص", "Edit text"); $('[data-a="edok"]', ed).textContent = T("تم", "Done"); ed.dir = UI() === "en" ? "ltr" : "rtl";
+  ed.hidden = false; paint(); growEd(); placeEd(); inp.focus({ preventScroll: true }); inp.setSelectionRange(inp.value.length, inp.value.length); ed.scrollIntoView({ block: "nearest" });
+}
+function growEd() { const inp = $('[data-a="edtext"]', ed); inp.style.height = "auto"; inp.style.height = inp.scrollHeight + 2 + "px"; }
+/* the popover points at the text being edited: under it, or above it when there is no room */
+function placeEd() {
+  const h = editing && TXT.filter((t) => t.key === editing).pop(); if (!h || ed.hidden) return;
+  const xs = h.q.map((p) => p[0]), ys = h.q.map((p) => p[1]), k = cv.clientWidth / cv.width, w = ed.offsetWidth, tall = ed.offsetHeight;
+  const mid = cv.offsetLeft + ((Math.min(...xs) + Math.max(...xs)) / 2) * k, top = cv.offsetTop + Math.min(...ys) * k, bottom = cv.offsetTop + Math.max(...ys) * k;
+  const left = Math.max(8, Math.min(mid - w / 2, stage.clientWidth - w - 8)), below = bottom + 14 + tall <= cv.offsetTop + cv.offsetHeight || top - 14 - tall < 0;
+  ed.style.left = left + "px"; ed.style.top = (below ? bottom + 14 : top - 14 - tall) + "px"; ed.classList.toggle("up", !below);
+  ed.style.setProperty("--ax", Math.max(20, Math.min(mid - left, w - 20)) + "px");
 }
 function closeEd() { editing = null; ed.hidden = true; }
 function setText(v) { const i = capIx(editing); if (i >= 0) { S.segs[i].text = v; const row = $(`[data-s="${i}"]`); if (row) row.value = v; } else (S.txt[editing] ||= {}).text = v; paint(); }
 function size(f) { const clip = (v) => Math.min(2.2, Math.max(0.5, v)), tp = +editing.split("|")[0]; if (capIx(editing) >= 0) S.capK[tp] = clip((S.capK[tp] ?? 1) * f); else { const o = (S.txt[editing] ||= {}); o.k = clip((o.k ?? 1) * f); } paint(); }
-$('[data-a="edtext"]', ed).oninput = (e) => setText(e.target.value);
+$('[data-a="edtext"]', ed).oninput = (e) => { setText(e.target.value.replace(/\n+/g, " ")); growEd(); };
+$('[data-a="edtext"]', ed).onkeydown = (e) => { if ((e.key === "Enter" && !e.shiftKey && !e.isComposing) || e.key === "Escape") { e.preventDefault(); closeEd(); paint(); } };
+$('[data-a="edclose"]', ed).onclick = () => { closeEd(); paint(); };
+/* a press anywhere else, playing or scrubbing closes the popover (the video itself decides for its own taps) */
+document.addEventListener("pointerdown", (e) => { if (editing && e.target !== cv && !ed.contains(e.target)) { closeEd(); paint(); } });
+window.addEventListener("resize", () => placeEd());
 $('[data-a="edminus"]', ed).onclick = () => size(1 / 1.15);
 $('[data-a="edplus"]', ed).onclick = () => size(1.15);
-$('[data-a="edreset"]', ed).onclick = () => { const i = capIx(editing); if (i >= 0) { delete S.capK[S.tpl]; setText(edWas); } else { delete S.txt[editing]; paint(); } $('[data-a="edtext"]', ed).value = edWas; };
+$('[data-a="edreset"]', ed).onclick = () => { const i = capIx(editing); if (i >= 0) { delete S.capK[S.tpl]; setText(edWas); } else { delete S.txt[editing]; paint(); } $('[data-a="edtext"]', ed).value = edWas; growEd(); };
 $('[data-a="edok"]', ed).onclick = () => { closeEd(); paint(); };
 /* drag a photo box to move the picture inside it; the bar under the preview zooms it */
 const bar = document.createElement("div"); bar.className = "tpled tplpan"; bar.hidden = true;
@@ -2646,12 +2674,14 @@ cv.addEventListener("pointermove", (e) => {
 });
 for (const ev of ["pointerup", "pointercancel"]) cv.addEventListener(ev, () => (drag = null));
 /* a tap goes to the text under it first, then to the photo box */
-cv.addEventListener("click", (e) => { if (S.busy) return; if (dragged) { dragged = false; return; } const tx = hit(e, TXT); if (tx) { stop(); return openEd(tx.key); } const h = hit(e, HITS); if (!h) return; stop(); closeEd(); picked = h.key; pick.value = ""; pick.click(); });
+cv.addEventListener("click", (e) => { if (S.busy) return; if (dragged) { dragged = false; return; } const tx = hit(e, TXT); if (tx) { stop(); return openEd(tx.key); } const h = hit(e, HITS); if (!h) { if (editing) { closeEd(); paint(); } return; } stop(); closeEd(); picked = h.key; pick.value = ""; pick.click(); });
 cv.addEventListener("pointermove", (e) => { cv.style.cursor = hit(e, TXT) ? "text" : hit(e, HITS) ? "pointer" : ""; });
 pick.addEventListener("change", async () => { const f = pick.files[0], key = picked; if (!f || !key) return; try { S.slots[key] = await loadMedia(f); delete S.pan[key]; bar.hidden = true; } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); return; } ui(); seek(S.t); });
 const card = () => { const d = document.createElement("div"); d.className = "card tplc"; right.appendChild(d); return d; };
 const cPick = card(), cMedia = card(), cLook = card(), cText = card();
 const expB = document.createElement("button"); expB.className = "btn pri tplexp"; expB.dataset.a = "exp"; $(".top").appendChild(expB);
+const ccB = document.createElement("button"); ccB.type = "button"; ccB.className = "tpcc"; ccB.dataset.a = "cc"; ccB.setAttribute("role", "switch"); ccB.hidden = true; $(".ctl", stage).after(ccB);
+ccB.onclick = () => { S.capOff = !S.capOff; closeEd(); ui(); paint(); };
 const upB = document.createElement("button"); upB.className = "btn pri tplup"; upB.onclick = () => $("#file").click(); stage.insertBefore(upB, cv.nextSibling);
 const toast = (s, err) => { const e = $("#toast"); e.textContent = s; e.className = "toast show" + (err ? " err" : ""); clearTimeout(toast.h); toast.h = setTimeout(() => (e.className = "toast"), 4200); };
 const fmt = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
@@ -2684,6 +2714,7 @@ function ui() {
   [["pick", cPick], ["media", cMedia], ["look", cLook], ["text", cText]].forEach(([id, c]) => (c.style.display = S.panel === id ? "" : "none"));
   expB.textContent = T("تصدير MP4", "Export MP4"); expB.disabled = !S.buf || S.busy;
   upB.textContent = T("⬆️ ارفع مقطعك", "⬆️ Upload your clip"); upB.hidden = !!S.file; $(".ctl", stage).style.display = S.file ? "" : "none";
+  ccB.hidden = !S.segs.length || S.tpl === 18; ccB.setAttribute("aria-checked", !S.capOff); ccB.innerHTML = `<span>${T("الترجمة", "Captions")}</span><i></i>`;
   const tn = tplNames();
   cPick.innerHTML = `<h2>${T("اختر القالب", "Pick a template")}</h2>${groups().map(([g, ids]) => `<div class="tplcat">${g}</div><div class="tplgrid">${ids.map((i) => `<button class="tplcard ${S.tpl === i ? "on" : ""}" data-tp="${i}"><img data-th="${i}" alt=""><span>${tn[i]}</span></button>`).join("")}</div>`).join("")}${nextB("media", T("التالي: ارفع مقطعك", "Next: your clip"))}`;
   cMedia.innerHTML = `<h2>${T("ارفع مقطعك", "Upload your clip")}</h2><button class="tpldrop" data-a="clip"><b>${S.file ? esc(S.file.name) : T("اختر فيديو أو صوتاً", "Choose a video or audio file")}</b><span>${S.file ? T("اضغط لتغييره", "Tap to change it") : T("كلامك يتحوّل إلى نص ويملأ القالب", "Your words become the text in the template")}</span></button><div class="mu" style="margin-top:10px">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="mu" style="margin-top:6px">${T("👆 اضغط أي خانة في الفيديو لتغيير صورتها، واسحبها لتحريك الصورة داخلها، أو اضغط أي نص لتعديله وتكبيره.", "👆 Tap a box in the video to change its picture, drag it to move the picture inside, or tap any text to edit and resize it.")}</div>${Object.keys(S.slots).length || Object.keys(S.pan).length ? `<button class="btn" data-a="unslot" style="margin-top:8px">${T("رجّع الخانات الأصلية", "Reset the boxes")}</button>` : ""}<div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>${nextB("look", T("التالي: التصميم", "Next: design"))}`;
