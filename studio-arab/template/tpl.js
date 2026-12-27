@@ -58,6 +58,7 @@ function drawMedia(g, m, x, y, w, h, z, push) {
 /* every upload runs through all the pages of its template, in order (1..5, or A..D). Longer clips go round again.
    Page changes move to the start of the nearest sentence, so a sentence is not cut in half. */
 function pages() {
+  if (S.tpl === 25) return [{ a: 0, b: S.dur || S.wg.len }];
   const d = S.dur || 30, k = S.tpl === 1 || S.tpl === 5 ? 4 : S.tpl === 4 || S.tpl === 9 ? 6 : L.length, n = S.tpl === 24 ? Math.max(1, Math.min(60, Math.round(d / 10))) : S.tpl === 23 ? Math.max(1, Math.min(60, Math.round(d / 8))) : S.tpl === 22 ? Math.max(1, Math.min(60, Math.round(d / 6))) : S.tpl === 21 ? Math.max(1, Math.min(30, Math.round(d / 9))) : S.tpl === 20 ? Math.max(1, Math.min(60, Math.round(d / 5))) : S.tpl === 19 ? Math.max(3, Math.min(48, Math.round(d / 5))) : S.tpl === 18 ? Math.max(3, Math.min(60, Math.round(d / 3))) : S.tpl === 16 || S.tpl === 17 ? Math.max(3, Math.min(30, Math.round(d / 9))) : S.tpl === 15 ? Math.max(6, Math.min(42, Math.round(d / 4))) : S.tpl === 14 ? (d < 18 ? Math.max(3, Math.round(d / 2.5)) : Math.max(9, Math.min(45, Math.round(d / 6 / 9) * 9))) : S.tpl === 13 ? (d < 44 ? Math.max(3, Math.round(d / 2.5)) : Math.max(22, Math.min(44, Math.round(d / 4)))) : S.tpl === 11 || S.tpl === 12 ? Math.max(3, Math.min(45, Math.round(d / 4))) : Math.max(k, Math.round(d / 6 / k) * k), len = d / n, cut = [0];
   for (let i = 1; i < n; i++) { const want = i * len; let at = want, best = len * 0.3; for (const s of S.segs) if (Math.abs(s.start - want) < best) { best = Math.abs(s.start - want); at = s.start; } cut.push(at); }
   cut.push(d); return cut.slice(1).map((b, i) => ({ a: cut[i], b }));
@@ -178,6 +179,7 @@ function drawScene(g, t) {
   if (S.tpl === 22) return fashionPages(g, t);
   if (S.tpl === 23) return urbanPages(g, t);
   if (S.tpl === 24) return liquidPages(g, t);
+  if (S.tpl === 25) return watchPages(g, t);
   if (S.tpl === 1) return drawStreet(g, t);
   if (S.tpl === 5) return joined(g, t, drawFashion);
   if (S.tpl === 6) return joined(g, t, drawFintech);
@@ -3233,6 +3235,125 @@ const upB = document.createElement("button"); upB.className = "btn pri tplup"; u
 const toast = (s, err) => { const e = $("#toast"); e.textContent = s; e.className = "toast show" + (err ? " err" : ""); clearTimeout(toast.h); toast.h = setTimeout(() => (e.className = "toast"), 4200); };
 const fmt = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/* ---------- template 26: "watch hologram" (tap the smartwatch and a gallery floats up with time, battery, heart rate and weather, then one card grows). Everything is drawn here; the clip under it and the six pictures are the person's own. ---------- */
+const PAL26 = [["#bfe4ff"], ["#d9b8ff"], ["#9dffd8"], ["#ffd59a"]];
+const WG_N = 6, WG_CW = 400, WG_CH = 600, WG_PAD = 40;
+const wgSm = (v) => { v = clamp(v); return v * v * v * (v * (v * 6 - 15) + 10); };
+/* the clip is short and the template is longer: its last frame stays, with a slow push in */
+function wgDur() { if (S.buf) S.dur = S.tpl === 25 ? Math.max(S.buf.duration, S.wg.len) : S.buf.duration; }
+function wgTimes() {
+  const d = S.dur || S.wg.len, tap = Math.min(S.wg.tap, d * 0.4), big = Math.max(tap + 2.6, d - 2.6), first = tap + 1.5, n = Math.max(0, Math.min(5, Math.floor((big - first - 0.2) / 1.1)));
+  return { d, tap, big, first, n, step: n ? (big - first - 0.2) / n : 1 };
+}
+/* where the carousel stands: whole numbers are a card facing front. It starts n cards back, so card 1 is the one that grows. */
+function wgPos(t) { const k = wgTimes(); let p = -k.n; for (let i = 0; i < k.n; i++) p += wgSm((t - k.first - i * k.step) / 0.6); return p - 0.45 * (1 - out((t - k.tap) / 1.3)); }
+const wgDemos = [];
+function wgDemo(i) {
+  if (wgDemos[i]) return wgDemos[i];
+  const c = document.createElement("canvas"); c.width = WG_CW; c.height = WG_CH; const g = c.getContext("2d"), w = WG_CW, h = WG_CH;
+  const sky = [["#2b4a7f", "#f2a65a"], ["#1d6fd1", "#bfe3ff"], ["#10183a", "#7a4a9c"], ["#e8763a", "#ffe0a3"], ["#0f7c8c", "#bff0e6"], ["#060a1c", "#263c78"]][i];
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, sky[0]); gr.addColorStop(1, sky[1]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  if (i !== 1) { g.fillStyle = i === 5 || i === 2 ? "#eef3ff" : "#fff3c4"; g.beginPath(); g.arc(w * (0.3 + 0.08 * i), h * (i === 3 ? 0.55 : 0.22), i === 3 ? 62 : 34, 0, 7); g.fill(); }
+  if (i === 1 || i === 5) { for (let j = 0; j < 7; j++) { const bw = 40 + rnd(j + i) * 34, bh = 120 + rnd(j * 3 + i) * 260, x = j * 58 - 10; g.fillStyle = i === 1 ? "#31506f" : "#0b1022"; g.fillRect(x, h - 130 - bh, bw, bh); g.fillStyle = i === 1 ? "#cfe4f5" : "#ffd873"; for (let y = h - 120 - bh; y < h - 150; y += 22) for (let u = x + 7; u < x + bw - 8; u += 14) if (rnd(u + y) > 0.45) g.fillRect(u, y, 6, 10); } g.fillStyle = i === 1 ? "#2a6f9e" : "#0d1838"; g.fillRect(0, h - 130, w, 130); }
+  else for (let j = 0; j < 3; j++) { g.fillStyle = [["#3c4f75", "#26365a", "#121c36"], null, ["#3a2f66", "#241d48", "#100c28"], ["#a4532f", "#6e3222", "#35160f"], ["#1f6c70", "#144a50", "#092a30"]][i][j]; g.beginPath(); g.moveTo(0, h); const y = h * (0.62 + j * 0.13); for (let x = 0; x <= w; x += 25) g.lineTo(x, y - (i === 3 ? 18 : 90 - j * 24) * (0.5 + 0.5 * Math.sin(x / (46 + 17 * j) + i + j * 2))); g.lineTo(w, h); g.fill(); }
+  return (wgDemos[i] = { el: c, video: false });
+}
+const wgMedia = (i) => S.slots["25:g" + i] || S.extra.filter((m) => m && (m.video ? m.el.videoWidth : m.el.width))[i] || wgDemo(i);
+const wgCards = [];
+/* one card: the picture cut to a rounded portrait frame with a lit edge */
+function wgCard(i, col) {
+  const c = (wgCards[i] ||= document.createElement("canvas")), W2 = WG_CW + WG_PAD * 2, H2 = WG_CH + WG_PAD * 2; if (c.width !== W2) { c.width = W2; c.height = H2; }
+  const g = c.getContext("2d"), m = wgMedia(i), box = () => { g.beginPath(); g.roundRect(WG_PAD, WG_PAD, WG_CW, WG_CH, 34); };
+  g.clearRect(0, 0, W2, H2); g.save(); g.shadowColor = col; g.shadowBlur = 30; box(); g.fillStyle = "#0b1428"; g.fill(); g.restore();
+  g.save(); box(); g.clip(); drawMedia(g, m, WG_PAD, WG_PAD, WG_CW, WG_CH, [1, 0.5, 0.5], 1); g.restore();
+  g.lineWidth = 7; g.strokeStyle = col; g.globalAlpha = 0.95; box(); g.stroke(); g.lineWidth = 2; g.strokeStyle = "#fff"; box(); g.stroke(); g.globalAlpha = 1;
+  return c;
+}
+/* a card standing on a six sided drum, drawn in thin upright strips to give it depth */
+function wgStrips(g, img, cx, cy, w, th, R, alpha) {
+  const D = 1700, sin = Math.sin(th), cos = Math.cos(th), k = w / WG_CW, h = img.height * k, full = img.width * k, N = Math.max(1, Math.ceil(Math.abs(sin) * 44));
+  const at = (u) => { const s = D / (D + R - (R * cos - u * sin)); return [cx + (R * sin + u * cos) * s, s]; };
+  g.globalAlpha = alpha;
+  for (let j = 0; j < N; j++) {
+    const [x0, s0] = at(-full / 2 + (full * j) / N), [x1, s1] = at(-full / 2 + (full * (j + 1)) / N), s = (s0 + s1) / 2, sw = img.width / N;
+    const left = Math.min(x0, x1), wide = Math.abs(x1 - x0); if (wide < 0.3) continue;
+    g.drawImage(img, x1 > x0 ? j * sw : (N - 1 - j) * sw, 0, sw, img.height, left, cy - (h * s) / 2, wide + (N > 1 ? 0.8 : 0), h * s);
+  }
+  g.globalAlpha = 1;
+}
+function wgDrum(g, t, col, k, front) {
+  const pos = wgPos(t), open = back((t - k.tap - 0.08) / 0.8), big = wgSm((t - k.big) / 0.75), wx = S.wg.x * W, wy = S.wg.y * H;
+  const list = Array.from({ length: WG_N }, (_, i) => { let th = ((i - pos) / WG_N) * Math.PI * 2; th = Math.atan2(Math.sin(th), Math.cos(th)); return { i, th }; }).sort((a, b) => Math.cos(a.th) - Math.cos(b.th));
+  const bob = 7 * Math.sin((t - k.tap) * 1.9) * (1 - big), cy = 700 + bob, grow = clamp(open);
+  for (const { i, th } of list) {
+    const isFront = i === list[list.length - 1].i, c = Math.cos(th), lit = c < -0.2 ? 0.16 : c < 0.2 ? 0.45 : 0.96, fade = isFront ? 1 : 1 - big;
+    if (fade <= 0.01 || open <= 0) continue;
+    const w = (370 + (isFront ? 250 * big : 0)) * (0.12 + 0.88 * open), x = wx + (W / 2 - wx) * grow, y = wy + (cy - wy) * grow + (isFront ? (540 - cy) * big : 0);
+    const flat = isFront ? th * (1 - big) : th;
+    wgStrips(g, wgCard(i, col), x, y, w, flat * grow, 400 * open, lit * fade * clamp((t - k.tap - 0.08) / 0.25));
+  }
+  if (front) front.card = list[list.length - 1].i;
+}
+function wgBeam(g, t, col, k) {
+  const q = out((t - k.tap) / 0.45); if (q <= 0) return;
+  const wx = S.wg.x * W, wy = S.wg.y * H, top = wy - (wy - 960) * q - 40 * q, flick = 0.85 + 0.15 * Math.sin(t * 23) * Math.sin(t * 7.3);
+  g.save(); g.globalCompositeOperation = "lighter";
+  const gr = g.createLinearGradient(0, wy, 0, top); gr.addColorStop(0, hexA(col, 0.42 * flick)); gr.addColorStop(1, hexA(col, 0));
+  g.fillStyle = gr; g.beginPath(); g.moveTo(wx - 45, wy); g.lineTo(wx + 45, wy); g.lineTo(wx + 300 * q, top); g.lineTo(wx - 300 * q, top); g.fill();
+  g.strokeStyle = gr; g.lineWidth = 3; for (let i = 0; i < 9; i++) { const u = (i - 4) / 4 + 0.1 * Math.sin(t * 1.7 + i * 2); g.globalAlpha = 0.5 + 0.5 * Math.sin(t * 9 + i * 4.1); g.beginPath(); g.moveTo(wx + u * 40, wy); g.lineTo(wx + u * 300 * q, top); g.stroke(); }
+  g.globalAlpha = 1;
+  const glow = g.createRadialGradient(wx, wy, 0, wx, wy, 190); glow.addColorStop(0, hexA(col, 0.55 * flick * q)); glow.addColorStop(1, hexA(col, 0)); g.fillStyle = glow; g.fillRect(wx - 190, wy - 190, 380, 380);
+  for (let i = 0; i < 26; i++) { const life = (t * (0.35 + rnd(i) * 0.5) + rnd(i + 9)) % 1, x = wx + (rnd(i + 3) - 0.5) * (90 + 520 * life), y = wy - (wy - top) * life; g.fillStyle = hexA(col, (1 - life) * 0.8 * q); g.beginPath(); g.arc(x, y, 2 + rnd(i + 5) * 3, 0, 7); g.fill(); }
+  g.restore();
+}
+/* the two rings that answer the finger */
+function wgTap(g, t, col, k) {
+  const wx = S.wg.x * W, wy = S.wg.y * H;
+  for (let i = 0; i < 2; i++) { const a = (t - k.tap - i * 0.16) / 0.55; if (a <= 0 || a >= 1) continue; g.strokeStyle = hexA(col, 1 - a); g.lineWidth = 9 * (1 - a) + 2; g.beginPath(); g.ellipse(wx, wy, 70 + 210 * out(a), (70 + 210 * out(a)) * 0.82, 0, 0, 7); g.stroke(); }
+}
+function wgPanel(g, x, y, w, h, col) { g.beginPath(); g.roundRect(x, y, w, h, 22); g.fillStyle = "rgba(190,205,230,.24)"; g.fill(); g.lineWidth = 2; g.strokeStyle = hexA(col, 0.55); g.stroke(); }
+function wgSun(g, x, y, r, t) { g.save(); g.translate(x, y); g.rotate(t * 0.6); g.strokeStyle = g.fillStyle = "#ffcb30"; g.lineWidth = r * 0.22; g.lineCap = "round"; g.beginPath(); g.arc(0, 0, r * 0.52, 0, 7); g.fill(); for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.beginPath(); g.moveTo(0, r * 0.74); g.lineTo(0, r); g.stroke(); } g.restore(); }
+function wgCloud(g, x, y, r) { g.fillStyle = "#8fd0ff"; g.beginPath(); g.arc(x - r * 0.45, y + r * 0.1, r * 0.45, 0, 7); g.arc(x + r * 0.1, y - r * 0.2, r * 0.62, 0, 7); g.arc(x + r * 0.62, y + r * 0.15, r * 0.4, 0, 7); g.rect(x - r * 0.45, y + r * 0.15, r * 1.07, r * 0.4); g.fill(); }
+function wgWidgets(g, t, col, k) {
+  const gone = wgSm((t - k.big) / 0.4), v = S.wg, fam = POD_BOLD;
+  const pop = (at, cx, cy, fn) => { const q = back((t - k.tap - at) / 0.5) * (1 - gone); if (q <= 0.01) return; g.save(); g.translate(cx, cy + 6 * Math.sin(t * 1.6 + cx)); g.scale(q, q); g.globalAlpha = clamp(q); fn(); g.restore(); };
+  const text = (s, x, y, px, align = "left", c = "#fff") => { g.font = `${px}px ${fam}`; g.textAlign = align; g.textBaseline = "middle"; g.direction = "ltr"; g.fillStyle = c; g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 8; g.fillText(s, x, y); g.shadowBlur = 0; };
+  const count = out((t - k.tap - 0.4) / 1.1);
+  pop(0.3, 190, 228, () => { const pct = Math.round(v.bat * count); wgPanel(g, -130, -40, 260, 80, col); g.strokeStyle = "#fff"; g.lineWidth = 5; g.beginPath(); g.roundRect(-106, -18, 66, 36, 7); g.stroke(); g.fillStyle = "#fff"; g.fillRect(-37, -7, 7, 14); g.fillStyle = pct > 20 ? "#7dff9b" : "#ff6b6b"; g.fillRect(-100, -12, 54 * clamp(pct / 100), 24); text(pct + "%", 108, 3, 38, "right"); });
+  pop(0.42, 190, 318, () => { wgPanel(g, -130, -40, 260, 80, col); const beat = 1 + 0.16 * Math.pow(Math.max(0, Math.sin(t * 7.5)), 6); g.save(); g.translate(-74, 0); g.scale(beat, beat); g.fillStyle = "#ff3d57"; g.beginPath(); heart(g, 0, 0, 26); g.fill(); g.restore(); text(Math.round(v.bpm * count) + " bpm", 108, 3, 38, "right"); });
+  pop(0.22, 540, 270, () => { g.font = `96px ${fam}`; const s = Math.min(1, 330 / g.measureText(v.time).width); g.scale(s, s); text(v.time, 0, 0, 96, "center"); });
+  pop(0.54, 885, 273, () => { wgPanel(g, -120, -85, 240, 170, col); wgSun(g, -68, -42, 27, t); text(v.temp + "°C", 98, -40, 46, "right"); g.globalAlpha *= 0.95; text("Th", -94, 16, 28); wgCloud(g, -6, 14, 20); text((v.temp - 5) + "°C", 98, 16, 28, "right"); text("Fr", -94, 56, 28); wgSun(g, -6, 56, 17, t); text((+v.temp + 1) + "°C", 98, 56, 28, "right"); });
+}
+/* shown until a clip is uploaded: a wrist and a watch drawn in code */
+function wgDesk(g, t, k) {
+  const wx = S.wg.x * W, wy = S.wg.y * H, bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#1b212d"); bg.addColorStop(0.42, "#141821"); bg.addColorStop(0.5, "#5a4532"); bg.addColorStop(1, "#1a130f"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#0c0f15"; g.fillRect(90, 60, 900, 560); g.fillStyle = "#222836"; for (let r = 0; r < 4; r++) for (let i = 0; i < 12; i++) g.fillRect(70 + i * 79 + r * 9, wy - 330 + r * 56, 66, 44);
+  g.fillStyle = "#b67f5d"; g.beginPath(); g.moveTo(-20, wy - 20); g.quadraticCurveTo(wx, wy - 130, W - 130, wy - 80); g.quadraticCurveTo(W + 40, wy, W - 150, wy + 140); g.quadraticCurveTo(wx, wy + 120, -20, wy + 330); g.fill();
+  g.fillStyle = "#14161b"; g.beginPath(); g.roundRect(wx - 70, wy - 170, 140, 350, 40); g.fill(); g.beginPath(); g.arc(wx, wy, 130, 0, 7); g.fill(); g.lineWidth = 12; g.strokeStyle = "#3a3f49"; g.stroke();
+  if (t >= k.tap) { g.lineWidth = 16; g.lineCap = "round"; [["#ff3d57", 92], ["#32e0a1", 70], ["#38c8ff", 48]].forEach(([c, r], i) => { g.strokeStyle = c; g.beginPath(); g.arc(wx, wy, r, -1.57, -1.57 + 5 * out((t - k.tap) / 1.2) - i * 0.6 * out((t - k.tap) / 1.2)); g.stroke(); }); g.lineCap = "butt"; }
+}
+function watchPages(g, t) {
+  const k = wgTimes(), col = S.pals[25][0], m = S.main && (S.main.video ? S.main.el.videoWidth : S.main.el.width) ? S.main : null;
+  g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0); g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+  g.save(); const z = 1 + 0.06 * clamp((t - (m?.video ? m.dur : 4)) / Math.max(1, k.d - (m?.video ? m.dur : 4))), wx = S.wg.x * W, wy = S.wg.y * H;
+  g.translate(wx, wy); g.scale(z, z); g.translate(-wx, -wy);
+  if (m) drawMedia(g, m, 0, 0, W, H, [1, 0.5, 0.5], 1); else wgDesk(g, t, k);
+  g.restore();
+  const on = wgSm((t - k.tap) / 0.6);
+  if (on > 0) { g.fillStyle = `rgba(3,6,14,${0.22 * on})`; g.fillRect(0, 0, W, H); }
+  wgBeam(g, t, col, k); wgTap(g, t, col, k);
+  if (t > k.tap) { wgDrum(g, t, col, k); wgWidgets(g, t, col, k); }
+  g.restore();
+}
+function wgLook() {
+  const v = S.wg, row = (key, label, min, max, step) => `<label class="mu" style="display:flex;gap:8px;align-items:center"><span style="min-width:96px">${label}</span><input type="range" data-wg="${key}" min="${min}" max="${max}" step="${step}" value="${v[key]}" style="flex:1"></label>`;
+  const box = (i) => `<label class="btn">${S.slots["25:g" + i] ? "✓ " : "⬆️ "}${T("صورة " + (i + 1), "Picture " + (i + 1))}<input type="file" data-box="25:g${i}" accept="image/*,video/*" hidden></label>`;
+  const field = (key, label, type) => `<label class="mu" style="display:flex;gap:8px;align-items:center"><span style="min-width:96px">${label}</span><input type="${type}" data-wg="${key}" value="${esc(String(v[key]))}" dir="ltr"></label>`;
+  return `<h2>${T("صور المعرض (صورة أو فيديو)", "Gallery (photos or videos)")}</h2><div class="tplrow">${[0, 1, 2, 3, 4, 5].map(box).join("")}</div><div class="mu" style="margin:6px 0 10px">${T("الصورة ١ هي التي تكبر في النهاية.", "Picture 1 is the one that grows at the end.")}</div>
+  ${Object.keys(S.slots).some((x) => x.startsWith("25:")) ? `<div class="ctl"><button class="btn" data-a="unslot">${T("إفراغ الخانات", "Empty the boxes")}</button></div>` : ""}
+  <h2>${T("الساعة واللمسة", "Watch and tap")}</h2>${row("x", T("الساعة: يمين ويسار", "Watch: left/right"), 0.2, 0.8, 0.01)}${row("y", T("الساعة: فوق وتحت", "Watch: up/down"), 0.45, 0.8, 0.005)}${row("tap", T("لحظة اللمس (ث)", "Tap time (s)"), 0.2, 3.5, 0.05)}${row("len", T("مدة الفيديو (ث)", "Video length (s)"), 7, 15, 0.5)}
+  <h2>${T("الأرقام", "Widgets")}</h2>${field("time", T("الوقت", "Time"), "text")}${field("bat", T("البطارية ٪", "Battery %"), "number")}${field("bpm", T("نبض القلب", "Heart rate"), "number")}${field("temp", T("الحرارة °", "Temperature °"), "number")}`;
+}
 /* a small picture button on every box that takes the person's own photo or video (preview only, never exported) */
 function badges() {
   if (S.playing || editing) return;
@@ -3250,8 +3371,8 @@ function badges() {
 }
 function paint() { if (!S.on) return; HITS = []; TXT = []; live = true; try { draw(cg, S.t); } finally { live = false; } badges(); { const e = editing && TXT.filter((h) => h.key === editing).pop(); if (e) { cg.save(); cg.setTransform(1, 0, 0, 1, 0, 0); cg.strokeStyle = "#38bdf8"; cg.lineWidth = 3; cg.setLineDash([10, 6]); cg.beginPath(); e.q.forEach(([x, y], i) => (i ? cg.lineTo(x, y) : cg.moveTo(x, y))); cg.closePath(); cg.stroke(); cg.restore(); } } $('[data-a="seek"]', stage).value = S.dur ? (S.t / S.dur) * 1000 : 0; $('[data-a="tm"]', stage).textContent = fmt(S.t) + " / " + fmt(S.dur || 0); }
 const tplNames0 = () => [T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup"), T("٩ · جريء وحيوي", "9 · Vibrant and bold"), T("١٠ · أزياء ريلز", "10 · Fashion reels"), T("١١ · بودكاست", "11 · Podcast"), T("١٢ · إطارات متعددة", "12 · Multi frame"), T("١٣ · قصص رقمية", "13 · Digital stories"), T("١٤ · نفق الشعار", "14 · Logo tunnel"), T("١٥ · ستوريز متحركة", "15 · Kinetic stories")];
-const tplNames = () => [...tplNames0(), T("١٦ · شاشات متعددة", "16 · Multi screen"), T("١٧ · بودكاست توك شو", "17 · Podcast talk show"), T("١٨ · ريلز أزياء", "18 · Fashion reels"), T("١٩ · انتقالات العناصر", "19 · Object transitions"), T("٢٠ · قصص ريترو", "20 · Retro stories"), T("٢١ · بنتو", "21 · Bento"), T("٢٢ · بيكلبول", "22 · Pickleball"), T("٢٣ · تخفيضات أزياء التسعينات", "23 · 90s fashion sale"), T("٢٤ · لوحات المدينة", "24 · Urban billboard"), T("٢٥ · خط سائل", "25 · Liquid typography")];
-const groups = () => [[T("سوشيال وأزياء", "Social and fashion"), [24, 23, 22, 20, 19, 18, 17, 16, 15, 14, 11, 10, 9, 8, 5, 1, 0]], [T("أعمال وتسويق", "Business and marketing"), [13, 12, 4, 6, 7]], [T("أخبار ورياضة", "News and sports"), [21, 2, 3]]];
+const tplNames = () => [...tplNames0(), T("١٦ · شاشات متعددة", "16 · Multi screen"), T("١٧ · بودكاست توك شو", "17 · Podcast talk show"), T("١٨ · ريلز أزياء", "18 · Fashion reels"), T("١٩ · انتقالات العناصر", "19 · Object transitions"), T("٢٠ · قصص ريترو", "20 · Retro stories"), T("٢١ · بنتو", "21 · Bento"), T("٢٢ · بيكلبول", "22 · Pickleball"), T("٢٣ · تخفيضات أزياء التسعينات", "23 · 90s fashion sale"), T("٢٤ · لوحات المدينة", "24 · Urban billboard"), T("٢٥ · خط سائل", "25 · Liquid typography"), T("٢٦ · هولوغرام الساعة", "26 · Watch hologram")];
+const groups = () => [[T("سوشيال وأزياء", "Social and fashion"), [25, 24, 23, 22, 20, 19, 18, 17, 16, 15, 14, 11, 10, 9, 8, 5, 1, 0]], [T("أعمال وتسويق", "Business and marketing"), [13, 12, 4, 6, 7]], [T("أخبار ورياضة", "News and sports"), [21, 2, 3]]];
 const PANELS = () => [["pick", "🗂️", T("١ · القالب", "1 · Template")], ["media", "⬆️", T("٢ · المقطع", "2 · Your clip")], ["look", "🎨", T("٣ · التصميم", "3 · Design")], ["text", "💬", T("٤ · النص", "4 · Text")]];
 const nextB = (to, label) => `<button class="btn pri tplnext" data-panel="${to}">${label} ${T("←", "→")}</button>`;
 /* a small still of every template, drawn with the person's own picture once there is one */
@@ -3261,7 +3382,7 @@ function drawThumbs() {
   if (sig !== thumbSig) {
     const keep = { tpl: S.tpl, dur: S.dur, segs: S.segs, pos: S.pos }, c = document.createElement("canvas"); c.width = 216; c.height = 384; const g = c.getContext("2d");
     S.dur = 12; S.segs = []; S.pos = {};
-    try { thumbs = tplNames().map((_, i) => { S.tpl = i; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 216, 384); try { draw(g, i === 24 ? 3 : i === 23 ? 3 : i === 22 ? 3.2 : i === 21 ? 5 : i === 20 ? 2.6 : i === 19 ? 2.9 : i === 18 ? 2.78 : i === 9 ? 1.9 : i >= 11 ? 3.6 : 4.3); } catch (e) { console.warn("thumbnail", i, e); } return c.toDataURL("image/jpeg", 0.8); }); }
+    try { thumbs = tplNames().map((_, i) => { S.tpl = i; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 216, 384); try { draw(g, i === 25 ? 4.4 : i === 24 ? 3 : i === 23 ? 3 : i === 22 ? 3.2 : i === 21 ? 5 : i === 20 ? 2.6 : i === 19 ? 2.9 : i === 18 ? 2.78 : i === 9 ? 1.9 : i >= 11 ? 3.6 : 4.3); } catch (e) { console.warn("thumbnail", i, e); } return c.toDataURL("image/jpeg", 0.8); }); }
     finally { Object.assign(S, keep); }
     thumbSig = sig;
   }
@@ -3276,12 +3397,12 @@ function ui() {
   [["pick", cPick], ["media", cMedia], ["look", cLook], ["text", cText]].forEach(([id, c]) => (c.style.display = S.panel === id ? "" : "none"));
   expB.textContent = T("تصدير MP4", "Export MP4"); expB.disabled = !S.buf || S.busy;
   upB.textContent = T("⬆️ ارفع مقطعك", "⬆️ Upload your clip"); upB.hidden = !!S.file; $(".ctl", stage).style.display = S.file ? "" : "none";
-  ccB.hidden = !S.segs.length || S.tpl === 18; ccB.setAttribute("aria-checked", !S.capOff); ccB.innerHTML = `<span>${T("الترجمة", "Captions")}</span><i></i>`;
+  ccB.hidden = !S.segs.length || S.tpl === 18 || S.tpl === 25; ccB.setAttribute("aria-checked", !S.capOff); ccB.innerHTML = `<span>${T("الترجمة", "Captions")}</span><i></i>`;
   const tn = tplNames();
   cPick.innerHTML = `<h2>${T("اختر القالب", "Pick a template")}</h2>${groups().map(([g, ids]) => `<div class="tplcat">${g}</div><div class="tplgrid">${ids.map((i) => `<button class="tplcard ${S.tpl === i ? "on" : ""}" data-tp="${i}"><img data-th="${i}" alt=""><span>${tn[i]}</span></button>`).join("")}</div>`).join("")}${nextB("media", T("التالي: ارفع مقطعك", "Next: your clip"))}`;
   cMedia.innerHTML = `<h2>${T("ارفع مقطعك", "Upload your clip")}</h2><button class="tpldrop" data-a="clip"><b>${S.file ? esc(S.file.name) : T("اختر فيديو أو صوتاً", "Choose a video or audio file")}</b><span>${S.file ? T("اضغط لتغييره", "Tap to change it") : T("كلامك يتحوّل إلى نص ويملأ القالب", "Your words become the text in the template")}</span></button><div class="mu" style="margin-top:10px">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="mu" style="margin-top:6px">${T("👆 اضغط أي خانة في الفيديو لتغيير صورتها، واسحبها لتحريك الصورة داخلها، أو اضغط أي نص لتعديله وتكبيره.", "👆 Tap a box in the video to change its picture, drag it to move the picture inside, or tap any text to edit and resize it.")}</div>${Object.keys(S.slots).length || Object.keys(S.pan).length ? `<button class="btn" data-a="unslot" style="margin-top:8px">${T("رجّع الخانات الأصلية", "Reset the boxes")}</button>` : ""}<div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>${nextB("look", T("التالي: التصميم", "Next: design"))}`;
-  const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11, PAL12, PAL13, PAL14, PAL15, PAL16, PAL17, PAL18, PAL19, PAL20, PAL21, PAL22, PAL23, PAL24, PAL25][S.tpl], pal = S.pals[S.tpl];
-  const names = S.tpl === 24 ? [T("النص", "Text")] : S.tpl === 23 ? [T("النص الأول", "Text 1"), T("النص الثاني", "Text 2"), T("المحيط", "Surround")] : S.tpl === 22 ? [T("الخلفية", "Background"), T("الأصفر", "Yellow"), T("السماوي", "Cyan"), T("الوردي", "Pink"), T("الداكن", "Dark")] : S.tpl === 21 ? [T("الوردي", "Pink"), T("الأزرق", "Blue"), T("الليموني", "Lime")] : S.tpl === 20 ? [T("المميز", "Accent"), T("الداكن", "Dark"), T("الفاتح", "Light")] : S.tpl === 19 ? [T("الأخضر", "Green"), T("البرتقالي", "Orange"), T("الكريمي", "Cream"), T("الداكن", "Dark")] : S.tpl === 17 ? [T("المميز", "Accent"), T("الأساسي", "Main"), T("الداكن", "Dark")] : S.tpl === 16 ? [T("الأساسي", "Main"), T("الثاني", "Second"), T("الخلفية", "Background")] : S.tpl === 14 || S.tpl === 15 ? [T("اللون الأول", "First"), T("اللون الثاني", "Second"), T("اللون الثالث", "Third")] : S.tpl === 13 ? [T("الخلفية", "Background"), T("الشعار", "Logo"), T("الموجة", "Wave")] : S.tpl === 12 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الفاتح", "Light")] : S.tpl === 11 ? [T("التمييز", "Highlight"), T("الخلفية", "Background"), T("الإطارات", "Frames")] : S.tpl === 10 ? [T("الخلفية", "Background"), T("الأساسي", "Main"), T("التمييز", "Highlight"), T("البطاقات", "Cards"), T("النص", "Text")] : S.tpl === 9 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 8 ? [T("اللون الأساسي", "Main"), T("الفاتح", "Light"), T("الداكن", "Dark"), T("الوميض", "Flash")] : S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
+  const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11, PAL12, PAL13, PAL14, PAL15, PAL16, PAL17, PAL18, PAL19, PAL20, PAL21, PAL22, PAL23, PAL24, PAL25, PAL26][S.tpl], pal = S.pals[S.tpl];
+  const names = S.tpl === 25 ? [T("ضوء الهولوغرام", "Hologram light")] : S.tpl === 24 ? [T("النص", "Text")] : S.tpl === 23 ? [T("النص الأول", "Text 1"), T("النص الثاني", "Text 2"), T("المحيط", "Surround")] : S.tpl === 22 ? [T("الخلفية", "Background"), T("الأصفر", "Yellow"), T("السماوي", "Cyan"), T("الوردي", "Pink"), T("الداكن", "Dark")] : S.tpl === 21 ? [T("الوردي", "Pink"), T("الأزرق", "Blue"), T("الليموني", "Lime")] : S.tpl === 20 ? [T("المميز", "Accent"), T("الداكن", "Dark"), T("الفاتح", "Light")] : S.tpl === 19 ? [T("الأخضر", "Green"), T("البرتقالي", "Orange"), T("الكريمي", "Cream"), T("الداكن", "Dark")] : S.tpl === 17 ? [T("المميز", "Accent"), T("الأساسي", "Main"), T("الداكن", "Dark")] : S.tpl === 16 ? [T("الأساسي", "Main"), T("الثاني", "Second"), T("الخلفية", "Background")] : S.tpl === 14 || S.tpl === 15 ? [T("اللون الأول", "First"), T("اللون الثاني", "Second"), T("اللون الثالث", "Third")] : S.tpl === 13 ? [T("الخلفية", "Background"), T("الشعار", "Logo"), T("الموجة", "Wave")] : S.tpl === 12 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الفاتح", "Light")] : S.tpl === 11 ? [T("التمييز", "Highlight"), T("الخلفية", "Background"), T("الإطارات", "Frames")] : S.tpl === 10 ? [T("الخلفية", "Background"), T("الأساسي", "Main"), T("التمييز", "Highlight"), T("البطاقات", "Cards"), T("النص", "Text")] : S.tpl === 9 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 8 ? [T("اللون الأساسي", "Main"), T("الفاتح", "Light"), T("الداكن", "Dark"), T("الوميض", "Flash")] : S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
   cLook.innerHTML = `<h2>${T("الألوان والعلامة", "Colours and brand")} · ${tn[S.tpl]}</h2>
   <div class="tplrow">${pals.map((p, i) => `<button class="tplpal ${p.join() === pal.join() ? "on" : ""}" data-p="${i}">${p.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("")}</div>
   <div class="tplrow" style="margin-top:10px">${names.map((n, i) => `<label class="mu"><input type="color" data-c="${i}" value="${pal[i]}"> ${n}</label>`).join("")}</div>
@@ -3311,6 +3432,11 @@ function ui() {
     cMedia.querySelector("h2").insertAdjacentHTML("beforebegin", lqBgRow());
     cLook.insertAdjacentHTML("afterbegin", lqBgRow() + `<h2>${T("المشهد", "Scene")}</h2><div class="tplrow" style="margin-bottom:8px"><button class="btn ${S.lq < 0 ? "pri" : ""}" data-lq="-1">${T("الأربعة بالتناوب", "All four in turn")}</button>${LQ_DATA.map((_, i) => `<button class="btn ${S.lq === i ? "pri" : ""}" data-lq="${i}">${String(i + 1).padStart(2, "0")}</button>`).join("")}</div><h2>${T("تدوير اللون", "Colour shift")}</h2>${[T("الخلفية", "Background"), T("الأعمدة", "Blocks"), T("السائل", "Liquid")].map((n, i) => `<label class="mu" style="display:flex;gap:8px;align-items:center"><span style="min-width:72px">${n}</span><input type="range" min="-180" max="180" step="5" value="${S.lqH[i]}" data-lh="${i}" style="flex:1"></label>`).join("")}`);
   }
+  if (S.tpl === 25) {
+    cLook.querySelectorAll('[data-a="logoOn"], [data-a="tape1"], [data-a="tape2"]').forEach((e) => (e.closest(".tplrow") || e).remove());
+    cLook.insertAdjacentHTML("afterbegin", wgLook());
+    cMedia.insertAdjacentHTML("afterbegin", `<div class="mu" style="margin-bottom:8px">${T("مقطعك هنا هو لقطة الساعة التي يظهر فوقها المعرض. صور المعرض في «التصميم».", "The clip here is the watch shot under the hologram. Gallery pictures are under Design.")}</div>`);
+  }
   if (S.tpl === 21) {
     cLook.insertAdjacentHTML("afterbegin", `<h2>${T("التصميم", "Design")}</h2><div class="tplrow" style="margin-bottom:12px"><button class="btn ${S.pickle < 0 ? "pri" : ""}" data-pk="-1">${T("الأربعة بالتناوب", "All four in turn")}</button>${PK_DATA.map((_, i) => `<button class="btn ${S.pickle === i ? "pri" : ""}" data-pk="${i}">${String(i + 1).padStart(2, "0")}</button>`).join("")}</div>`);
   }
@@ -3318,6 +3444,7 @@ function ui() {
   <input type="text" data-a="title" placeholder="${T("عنوان كبير (اختياري)", "Big headline (optional)")}" value="${esc(S.title)}"><input type="text" data-a="cta" placeholder="${S.tpl === 10 ? T("نص الزر: استمع الآن", "Button text: Listen now") : S.tpl ? T("عنوان موقعك: sawalef.site", "Your web address: sawalef.site") : T("نص الزر: تابعنا للمزيد", "Button text: Follow for more")}" value="${esc(S.cta)}">
   <div class="tplsegs">${S.segs.map((s, i) => `<div class="tplseg"><span class="mu">${fmt(s.start)}</span><input type="text" dir="auto" data-s="${i}" value="${esc(s.text)}"><input type="text" dir="auto" data-k="${i}" value="${esc(s.kw)}" title="${T("الكلمة المميزة", "Highlighted word")}"></div>`).join("")}</div>`;
   if (S.tpl === 18) cText.innerHTML = `<h2>${T("بدون نص", "No text")}</h2><div class="mu">${T("القالب الأصلي انتقالات فقط، بلا نصوص ولا شعار.", "The original files are transitions only: no words and no logo.")}</div>`;
+  if (S.tpl === 25) cText.innerHTML = `<h2>${T("بدون ترجمة", "No captions")}</h2><div class="mu">${T("هذا القالب لا يكتب كلاماً. الوقت والأرقام في «التصميم».", "This template shows no speech. Time and numbers are under Design.")}</div>`;
   const on = (sel, ev, fn) => $$(sel).forEach((e) => (e[ev] = () => fn(e)));
   on("[data-panel]", "onclick", (e) => { S.panel = e.dataset.panel; ui(); paint(); });
   on('[data-a="clip"]', "onclick", () => $("#file").click());
@@ -3325,7 +3452,7 @@ function ui() {
   on('[data-a="add"]', "onchange", async (e) => { for (const f of [...e.files].slice(0, 4 - S.extra.length)) { try { S.extra.push(await loadMedia(f)); } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); } } ui(); seek(S.t); });
   on('[data-a="unslot"]', "onclick", () => { S.slots = {}; S.pan = {}; bar.hidden = true; ui(); seek(S.t); });
   on("[data-del]", "onclick", (e) => { S.extra.splice(+e.dataset.del, 1); ui(); seek(S.t); });
-  on("[data-tp]", "onclick", async (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; ui(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10) await podFonts(); if (S.tpl === 14) await montFonts(); if (S.tpl === 15) await libreFonts(); if (S.tpl === 16) await podShowFonts(); if (S.tpl === 17) await reelFonts(); if (S.tpl === 18) await otModel(); if (S.tpl === 19) await retroFonts(); if (S.tpl === 20) await bentoFonts(); if (S.tpl === 21) await pickleFonts(); if (S.tpl === 22) await fashionFonts(); if (S.tpl === 23) await urbanFonts(); if (S.tpl === 24) await liquidFonts(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + (S.tpl === 20 || S.tpl === 21 ? 0.55 : 0.92) * (p.b - p.a)); });
+  on("[data-tp]", "onclick", async (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; wgDur(); if (S.tpl === 25) await podFonts(); ui(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10) await podFonts(); if (S.tpl === 14) await montFonts(); if (S.tpl === 15) await libreFonts(); if (S.tpl === 16) await podShowFonts(); if (S.tpl === 17) await reelFonts(); if (S.tpl === 18) await otModel(); if (S.tpl === 19) await retroFonts(); if (S.tpl === 20) await bentoFonts(); if (S.tpl === 21) await pickleFonts(); if (S.tpl === 22) await fashionFonts(); if (S.tpl === 23) await urbanFonts(); if (S.tpl === 24) await liquidFonts(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + (S.tpl === 20 || S.tpl === 21 ? 0.55 : 0.92) * (p.b - p.a)); });
   on('[data-a="tape1"]', "oninput", (e) => { S.tape1 = e.value; paint(); });
   on('[data-a="tape2"]', "oninput", (e) => { S.tape2 = e.value; paint(); });
   /* show the chosen transition half way through, where its objects are on the page */
@@ -3338,9 +3465,10 @@ function ui() {
   on("[data-lh]", "oninput", (e) => { S.lqH[+e.dataset.lh] = +e.value; paint(); });
   on("[data-uf]", "onclick", (e) => { S.ubFill = +e.dataset.uf; ui(); paint(); });
   on("[data-pk]", "onclick", (e) => { S.pickle = +e.dataset.pk; closeEd(); bar.hidden = true; ui(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.6 * (p.b - p.a)); });
+  on("[data-wg]", "oninput", (e) => { const key = e.dataset.wg; if (key === "time") S.wg.time = e.value; else if (e.value !== "") S.wg[key] = +e.value; if (key === "len") wgDur(); if (key === "tap" || key === "len") seek(Math.min(S.dur || S.wg.len, S.wg.tap + 2)); else paint(); });
   on("[data-bt]", "onclick", (e) => { S.bento = +e.dataset.bt; closeEd(); bar.hidden = true; ui(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.6 * (p.b - p.a)); });
   on("[data-box]", "onchange", async (e) => { const f = e.files[0]; if (!f) return; try { S.slots[e.dataset.box] = await loadMedia(f); } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); return; } ui(); seek(S.t); });
-  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11, PAL12, PAL13, PAL14, PAL15, PAL16, PAL17, PAL18, PAL19, PAL20, PAL21, PAL22, PAL23, PAL24, PAL25][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
+  on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11, PAL12, PAL13, PAL14, PAL15, PAL16, PAL17, PAL18, PAL19, PAL20, PAL21, PAL22, PAL23, PAL24, PAL25, PAL26][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
   on("[data-c]", "oninput", (e) => { S.pals[S.tpl][+e.dataset.c] = e.value; paint(); });
   on('[data-a="logoOn"]', "onchange", (e) => { S.logoOn = e.checked; paint(); });
   on('[data-a="logo"]', "onchange", async (e) => { try { S.logo = (await loadMedia(e.files[0])).el; S.logoOn = true; ui(); paint(); } catch { toast(T("تعذّر فتح الشعار", "Couldn't open the logo"), true); } });
@@ -3352,7 +3480,7 @@ function ui() {
   on('[data-a="exp"]', "onclick", exportMp4);
 }
 /* opened on one template from outside (the card in Video effects) */
-async function pickTpl(i) { closeEd(); S.tpl = i; S.panel = "pick"; ui(); if (i === 16) await podShowFonts(); if (i === 17) await reelFonts(); if (i === 19) await retroFonts(); if (i === 20) await bentoFonts(); if (i === 21) await pickleFonts(); if (i === 22) await fashionFonts(); if (i === 23) await urbanFonts(); if (i === 24) await liquidFonts(); const p = pages()[0]; if (i === 18) { await otModel(); return seek(p.b - 0.22); } seek(p.a + (i === 20 || i === 21 ? 0.55 : 0.85) * (p.b - p.a)); }
+async function pickTpl(i) { closeEd(); S.tpl = i; S.panel = "pick"; wgDur(); if (i === 25) await podFonts(); ui(); if (i === 16) await podShowFonts(); if (i === 17) await reelFonts(); if (i === 19) await retroFonts(); if (i === 20) await bentoFonts(); if (i === 21) await pickleFonts(); if (i === 22) await fashionFonts(); if (i === 23) await urbanFonts(); if (i === 24) await liquidFonts(); const p = pages()[0]; if (i === 18) { await otModel(); return seek(p.b - 0.22); } seek(p.a + (i === 20 || i === 21 ? 0.55 : 0.85) * (p.b - p.a)); }
 async function setMode(v) {
   if (v === S.on) return; stop(); window.WADH?.stop(); S.on = v; document.body.classList.toggle("tplmode", v); ui(); header();
   if (v) { header(); autoAsr(); await fonts(); Promise.all([gonnerFonts(), podFonts(), libreFonts(), podShowFonts(), reelFonts(), otModel(), retroFonts(), bentoFonts(), pickleFonts(), fashionFonts(), urbanFonts(), liquidFonts()]).then(() => { thumbSig = ""; ui(); paint(); }); thumbSig = ""; ui(); seek(S.tpl === 20 ? (S.buf && S.t > 0 ? S.t : 2.6) : S.buf ? Math.max(S.t, Math.min(4.3, S.dur)) : 4.3); }
@@ -3363,8 +3491,8 @@ function fonts() { return (fontsP ||= Promise.all(["arabic", "latin"].map((sub) 
 /* ---------- the clip (the same upload box as the 3D tab) ---------- */
 let loadN = 0;
 async function takeFile(f) {
-  if (!f) return; const n = ++loadN; stop(); S.file = f; S.segs = []; S.buf = null; S.main = null; S.slots = S.slots["24:bg"] ? { "24:bg": S.slots["24:bg"] } : {}; S.txt = {}; S.pos = {}; S.capK = {}; closeEd(); S.t = 0; ui();
-  try { const ac = new AudioContext(); const buf = await ac.decodeAudioData(await f.arrayBuffer()); ac.close(); if (n !== loadN) return; S.buf = buf; S.dur = buf.duration; }
+  if (!f) return; const n = ++loadN; stop(); S.file = f; S.segs = []; S.buf = null; S.main = null; S.slots = Object.fromEntries(Object.entries(S.slots).filter(([k]) => k === "24:bg" || k.startsWith("25:g"))); S.txt = {}; S.pos = {}; S.capK = {}; closeEd(); S.t = 0; ui();
+  try { const ac = new AudioContext(); const buf = await ac.decodeAudioData(await f.arrayBuffer()); ac.close(); if (n !== loadN) return; S.buf = buf; wgDur(); }
   catch { if (S.on) toast(T("تعذّر قراءة الصوت من هذا الملف", "Couldn't read audio from this file"), true); return; }
   if (f.type.startsWith("video/")) { try { const m = await loadMedia(f); if (n !== loadN) return; S.main = m; } catch {} }
   ui(); if (S.on) seek(Math.min(4.3, S.dur));
@@ -3407,7 +3535,7 @@ async function analyse() {
 /* the words go into the template by themselves: as soon as there is a clip on the templates page it is transcribed, once per clip */
 let askedFor = 0;
 function autoAsr() {
-  if (!S.on || !S.buf || S.busy || S.segs.length || askedFor === loadN || parent === window) return;
+  if (!S.on || !S.buf || S.tpl === 25 || S.busy || S.segs.length || askedFor === loadN || parent === window) return;
   askedFor = loadN; toast(T("نقرأ كلامك… سيظهر النص في القالب تلقائياً", "Reading your speech… the words will appear in the template")); analyse();
 }
 /* ---------- export ---------- */
@@ -3417,7 +3545,7 @@ $("#rcancel").addEventListener("click", () => (cancel = true));
 async function exportMp4() {
   if (!S.buf || S.busy) return; stop(); S.busy = true; cancel = false; ui(); modal(true, T("تحميل المحرك…", "Loading the encoder…"));
   try {
-    await fonts(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10) await podFonts(); if (S.tpl === 14) await montFonts(); if (S.tpl === 15) await libreFonts(); if (S.tpl === 16) await podShowFonts(); if (S.tpl === 17) await reelFonts(); if (S.tpl === 18) await otModel(); if (S.tpl === 19) await retroFonts(); if (S.tpl === 20) await bentoFonts(); if (S.tpl === 21) await pickleFonts(); if (S.tpl === 22) await fashionFonts(); if (S.tpl === 23) { await urbanFonts(); await ubAll(); } if (S.tpl === 24) { await liquidFonts(); await lqAll(); }
+    await fonts(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10 || S.tpl === 25) await podFonts(); if (S.tpl === 14) await montFonts(); if (S.tpl === 15) await libreFonts(); if (S.tpl === 16) await podShowFonts(); if (S.tpl === 17) await reelFonts(); if (S.tpl === 18) await otModel(); if (S.tpl === 19) await retroFonts(); if (S.tpl === 20) await bentoFonts(); if (S.tpl === 21) await pickleFonts(); if (S.tpl === 22) await fashionFonts(); if (S.tpl === 23) { await urbanFonts(); await ubAll(); } if (S.tpl === 24) { await liquidFonts(); await lqAll(); }
     const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, canEncodeVideo, canEncodeAudio } = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm");
     let vc = null; for (const c of ["avc", "vp9", "av1"]) if (await canEncodeVideo(c, { width: W, height: H })) { vc = c; break; } if (!vc) throw new Error(T("المتصفح لا يدعم ترميز الفيديو", "This browser can't encode video"));
     let ac = null; for (const c of ["aac", "opus"]) if (await canEncodeAudio(c)) { ac = c; break; } if (!ac) throw new Error(T("المتصفح لا يدعم ترميز الصوت", "This browser can't encode audio"));
@@ -3432,7 +3560,7 @@ async function exportMp4() {
   } catch (e) { toast(T("تعذّر التصدير: ", "Export failed: ") + (e?.message || e), true); }
   S.busy = false; modal(false); ui(); seek(S.t);
 }
-S.pals[24] = PAL25[0].slice(); S.lq ??= -1; S.lqBg ??= 0; S.lqH ??= [0, 0, 0]; S.pals[23] = PAL24[0].slice(); S.ub ??= -1; S.ubFill ??= 0; S.pals[22] = PAL23[0].slice(); S.fash ??= -1; S.pals[21] = PAL22[0].slice(); S.pickle ??= -1; S.pals[20] = PAL21[0].slice(); S.bento ??= -1; S.pals[17] = PAL18[0].slice(); S.pals[19] = PAL20[0].slice(); S.pals[18] = PAL19[0].slice(); S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); S.pals[9] = PAL10[0].slice(); S.pals[10] = PAL11[0].slice(); S.pals[11] = PAL12[0].slice(); S.pals[12] = PAL13[0].slice(); S.pals[13] = PAL14[0].slice(); S.pals[14] = PAL15[0].slice(); S.pals[15] = PAL16[0].slice(); S.pals[16] = PAL17[0].slice(); ui();
+S.pals[25] = PAL26[0].slice(); S.wg ??= { x: 0.48, y: 0.585, tap: 1.05, len: 10, time: "13:15", bat: 75, bpm: 72, temp: 25 }; S.pals[24] = PAL25[0].slice(); S.lq ??= -1; S.lqBg ??= 0; S.lqH ??= [0, 0, 0]; S.pals[23] = PAL24[0].slice(); S.ub ??= -1; S.ubFill ??= 0; S.pals[22] = PAL23[0].slice(); S.fash ??= -1; S.pals[21] = PAL22[0].slice(); S.pickle ??= -1; S.pals[20] = PAL21[0].slice(); S.bento ??= -1; S.pals[17] = PAL18[0].slice(); S.pals[19] = PAL20[0].slice(); S.pals[18] = PAL19[0].slice(); S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); S.pals[9] = PAL10[0].slice(); S.pals[10] = PAL11[0].slice(); S.pals[11] = PAL12[0].slice(); S.pals[12] = PAL13[0].slice(); S.pals[13] = PAL14[0].slice(); S.pals[14] = PAL15[0].slice(); S.pals[15] = PAL16[0].slice(); S.pals[16] = PAL17[0].slice(); ui();
 if (parent !== window) parent.postMessage({ type: "tpl-ready" }, "*");
 window.SWTPL = { S, draw, seek, setMode, pages, hits: () => HITS, texts: () => TXT };
 })();
