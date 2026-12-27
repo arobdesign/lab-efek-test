@@ -3240,7 +3240,26 @@ const PAL26 = [["#bfe4ff"], ["#d9b8ff"], ["#9dffd8"], ["#ffd59a"]];
 const WG_N = 6, WG_CW = 400, WG_CH = 600, WG_PAD = 40;
 const wgSm = (v) => { v = clamp(v); return v * v * v * (v * (v * 6 - 15) + 10); };
 /* the clip is short and the template is longer: its last frame stays, with a slow push in */
-function wgDur() { if (S.buf) S.dur = S.tpl === 25 ? Math.max(S.buf.duration, S.wg.len) : S.buf.duration; }
+const WG_AT = window.__WG_AT || "https://cdn.jsdelivr.net/gh/arobdesign/lab-efek-test@main/studio-arab/watch/";
+/* the watch shot is this template's own, so a clip left over from another template never lands under the hologram */
+let wgStock = null, wgStockP = null, wgOwn = null;
+const wgBase = () => wgOwn || wgStock;
+const clipBuf = () => (S.tpl === 25 ? wgBase()?.buf : S.buf);
+function wgDur() { const b = clipBuf(); S.dur = !b ? 0 : S.tpl === 25 ? Math.max(b.duration, S.wg.len) : b.duration; }
+async function wgRead(f) {
+  const m = await loadMedia(f); if (!m.video) throw new Error("not a video"); m.wg = true;
+  let buf; try { const ac = new AudioContext(); buf = await ac.decodeAudioData(await f.arrayBuffer()); ac.close(); } catch { buf = new AudioBuffer({ length: Math.ceil(48000 * m.dur), sampleRate: 48000 }); }
+  return { m, buf, name: f.name };
+}
+function wgLoad() {
+  return (wgStockP ||= fetch(WG_AT + "tap.mp4").then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then((b) => wgRead(new File([b], "watch.mp4", { type: "video/mp4" })))
+    .then((c) => { wgStock = c; thumbSig = ""; if (S.on && S.tpl === 25) { wgDur(); ui(); seek(Math.min(S.wg.tap + 3.3, S.dur)); } else if (S.on) { ui(); paint(); } })
+    .catch((e) => { console.warn("watch clip", e); wgStockP = null; }));
+}
+async function wgTake(f) {
+  stop(); try { wgOwn = await wgRead(f); } catch { return toast(T("اختر مقطع فيديو للساعة", "Choose a video of the watch"), true); }
+  delete S.pan["25:base"]; thumbSig = ""; wgDur(); ui(); seek(Math.min(S.wg.tap + 3.3, S.dur));
+}
 function wgTimes() {
   const d = S.dur || S.wg.len, tap = Math.min(S.wg.tap, d * 0.4), big = Math.max(tap + 2.6, d - 2.6), first = tap + 1.5, n = Math.max(0, Math.min(5, Math.floor((big - first - 0.2) / 1.1)));
   return { d, tap, big, first, n, step: n ? (big - first - 0.2) / n : 1 };
@@ -3260,12 +3279,13 @@ function wgDemo(i) {
 }
 const wgMedia = (i) => S.slots["25:g" + i] || S.extra.filter((m) => m && (m.video ? m.el.videoWidth : m.el.width))[i] || wgDemo(i);
 const wgCards = [];
+const wgZoom = (i) => { const p = S.pan["25:g" + i]; return p ? [p.k, p.x, p.y] : [1, 0.5, 0.5]; };
 /* one card: the picture cut to a rounded portrait frame with a lit edge */
 function wgCard(i, col) {
   const c = (wgCards[i] ||= document.createElement("canvas")), W2 = WG_CW + WG_PAD * 2, H2 = WG_CH + WG_PAD * 2; if (c.width !== W2) { c.width = W2; c.height = H2; }
   const g = c.getContext("2d"), m = wgMedia(i), box = () => { g.beginPath(); g.roundRect(WG_PAD, WG_PAD, WG_CW, WG_CH, 34); };
   g.clearRect(0, 0, W2, H2); g.save(); g.shadowColor = col; g.shadowBlur = 30; box(); g.fillStyle = "#0b1428"; g.fill(); g.restore();
-  g.save(); box(); g.clip(); drawMedia(g, m, WG_PAD, WG_PAD, WG_CW, WG_CH, [1, 0.5, 0.5], 1); g.restore();
+  g.save(); box(); g.clip(); drawMedia(g, m, WG_PAD, WG_PAD, WG_CW, WG_CH, wgZoom(i), 1); g.restore();
   g.lineWidth = 7; g.strokeStyle = col; g.globalAlpha = 0.95; box(); g.stroke(); g.lineWidth = 2; g.strokeStyle = "#fff"; box(); g.stroke(); g.globalAlpha = 1;
   return c;
 }
@@ -3280,8 +3300,17 @@ function wgStrips(g, img, cx, cy, w, th, R, alpha) {
     g.drawImage(img, x1 > x0 ? j * sw : (N - 1 - j) * sw, 0, sw, img.height, left, cy - (h * s) / 2, wide + (N > 1 ? 0.8 : 0), h * s);
   }
   g.globalAlpha = 1;
+  /* the picture's four corners on the page (the sprite has a glow margin around it) */
+  const hw = (WG_CW * k) / 2, hh = (WG_CH * k) / 2, [lx, ls] = at(-hw), [rx, rs] = at(hw);
+  return [[lx, cy - hh * ls], [rx, cy - hh * rs], [rx, cy + hh * rs], [lx, cy + hh * ls]];
 }
-function wgDrum(g, t, col, k, front) {
+/* a card on the preview is remembered like any photo box: tap to swap its picture or video, drag to move it */
+function wgHit(g, i, quad) {
+  if (g.canvas !== cv) return;
+  const tf = g.getTransform(), q = quad.map(([x, y]) => { const p = tf.transformPoint(new DOMPoint(x, y)); return [p.x, p.y]; });
+  HITS.push({ key: "25:g" + i, w: WG_CW, h: WG_CH, use: wgMedia(i), z: wgZoom(i), base: 1, push: 1, q });
+}
+function wgDrum(g, t, col, k) {
   const pos = wgPos(t), open = back((t - k.tap - 0.08) / 0.8), big = wgSm((t - k.big) / 0.75), wx = S.wg.x * W, wy = S.wg.y * H;
   const list = Array.from({ length: WG_N }, (_, i) => { let th = ((i - pos) / WG_N) * Math.PI * 2; th = Math.atan2(Math.sin(th), Math.cos(th)); return { i, th }; }).sort((a, b) => Math.cos(a.th) - Math.cos(b.th));
   const bob = 7 * Math.sin((t - k.tap) * 1.9) * (1 - big), cy = 700 + bob, grow = clamp(open);
@@ -3290,9 +3319,9 @@ function wgDrum(g, t, col, k, front) {
     if (fade <= 0.01 || open <= 0) continue;
     const w = (370 + (isFront ? 250 * big : 0)) * (0.12 + 0.88 * open), x = wx + (W / 2 - wx) * grow, y = wy + (cy - wy) * grow + (isFront ? (540 - cy) * big : 0);
     const flat = isFront ? th * (1 - big) : th;
-    wgStrips(g, wgCard(i, col), x, y, w, flat * grow, 400 * open, lit * fade * clamp((t - k.tap - 0.08) / 0.25));
+    const quad = wgStrips(g, wgCard(i, col), x, y, w, flat * grow, 400 * open, lit * fade * clamp((t - k.tap - 0.08) / 0.25));
+    if (c > 0.2 && fade > 0.5 && open > 0.9) wgHit(g, i, quad);
   }
-  if (front) front.card = list[list.length - 1].i;
 }
 function wgBeam(g, t, col, k) {
   const q = out((t - k.tap) / 0.45); if (q <= 0) return;
@@ -3333,9 +3362,9 @@ function wgDesk(g, t, k) {
   if (t >= k.tap) { g.lineWidth = 16; g.lineCap = "round"; [["#ff3d57", 92], ["#32e0a1", 70], ["#38c8ff", 48]].forEach(([c, r], i) => { g.strokeStyle = c; g.beginPath(); g.arc(wx, wy, r, -1.57, -1.57 + 5 * out((t - k.tap) / 1.2) - i * 0.6 * out((t - k.tap) / 1.2)); g.stroke(); }); g.lineCap = "butt"; }
 }
 function watchPages(g, t) {
-  const k = wgTimes(), col = S.pals[25][0], m = S.main && (S.main.video ? S.main.el.videoWidth : S.main.el.width) ? S.main : null;
+  const k = wgTimes(), col = S.pals[25][0], m = wgBase()?.m || null;
   g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0); g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
-  g.save(); const z = 1 + 0.06 * clamp((t - (m?.video ? m.dur : 4)) / Math.max(1, k.d - (m?.video ? m.dur : 4))), wx = S.wg.x * W, wy = S.wg.y * H;
+  g.save(); const z = 1 + 0.06 * clamp((t - (m?.dur || 4)) / Math.max(1, k.d - (m?.dur || 4))), wx = S.wg.x * W, wy = S.wg.y * H;
   g.translate(wx, wy); g.scale(z, z); g.translate(-wx, -wy);
   if (m) drawMedia(g, m, 0, 0, W, H, [1, 0.5, 0.5], 1); else wgDesk(g, t, k);
   g.restore();
@@ -3349,7 +3378,7 @@ function wgLook() {
   const v = S.wg, row = (key, label, min, max, step) => `<label class="mu" style="display:flex;gap:8px;align-items:center"><span style="min-width:96px">${label}</span><input type="range" data-wg="${key}" min="${min}" max="${max}" step="${step}" value="${v[key]}" style="flex:1"></label>`;
   const box = (i) => `<label class="btn">${S.slots["25:g" + i] ? "✓ " : "⬆️ "}${T("صورة " + (i + 1), "Picture " + (i + 1))}<input type="file" data-box="25:g${i}" accept="image/*,video/*" hidden></label>`;
   const field = (key, label, type) => `<label class="mu" style="display:flex;gap:8px;align-items:center"><span style="min-width:96px">${label}</span><input type="${type}" data-wg="${key}" value="${esc(String(v[key]))}" dir="ltr"></label>`;
-  return `<h2>${T("صور المعرض (صورة أو فيديو)", "Gallery (photos or videos)")}</h2><div class="tplrow">${[0, 1, 2, 3, 4, 5].map(box).join("")}</div><div class="mu" style="margin:6px 0 10px">${T("الصورة ١ هي التي تكبر في النهاية.", "Picture 1 is the one that grows at the end.")}</div>
+  return `<h2>${T("صور المعرض (صورة أو فيديو)", "Gallery (photos or videos)")}</h2><div class="tplrow">${[0, 1, 2, 3, 4, 5].map(box).join("")}</div><div class="mu" style="margin:6px 0 10px">${T("👆 اضغط أي كرت في الفيديو لتغيير صورته أو مقطعه، واسحبه لتحريكه. الصورة ١ هي التي تكبر في النهاية.", "👆 Tap any card in the preview to swap its photo or video, drag to move it. Picture 1 is the one that grows at the end.")}</div>
   ${Object.keys(S.slots).some((x) => x.startsWith("25:")) ? `<div class="ctl"><button class="btn" data-a="unslot">${T("إفراغ الخانات", "Empty the boxes")}</button></div>` : ""}
   <h2>${T("الساعة واللمسة", "Watch and tap")}</h2>${row("x", T("الساعة: يمين ويسار", "Watch: left/right"), 0.2, 0.8, 0.01)}${row("y", T("الساعة: فوق وتحت", "Watch: up/down"), 0.45, 0.8, 0.005)}${row("tap", T("لحظة اللمس (ث)", "Tap time (s)"), 0.2, 3.5, 0.05)}${row("len", T("مدة الفيديو (ث)", "Video length (s)"), 7, 15, 0.5)}
   <h2>${T("الأرقام", "Widgets")}</h2>${field("time", T("الوقت", "Time"), "text")}${field("bat", T("البطارية ٪", "Battery %"), "number")}${field("bpm", T("نبض القلب", "Heart rate"), "number")}${field("temp", T("الحرارة °", "Temperature °"), "number")}`;
@@ -3378,7 +3407,7 @@ const nextB = (to, label) => `<button class="btn pri tplnext" data-panel="${to}"
 /* a small still of every template, drawn with the person's own picture once there is one */
 let thumbs = [], thumbSig = "";
 function drawThumbs() {
-  const sig = [loadN, !!S.main, !!S.buf, S.logoOn, !!S.logo, UI(), S.pals.join("|")].join();
+  const sig = [loadN, !!S.main, !!S.buf, !!wgBase(), S.logoOn, !!S.logo, UI(), S.pals.join("|")].join();
   if (sig !== thumbSig) {
     const keep = { tpl: S.tpl, dur: S.dur, segs: S.segs, pos: S.pos }, c = document.createElement("canvas"); c.width = 216; c.height = 384; const g = c.getContext("2d");
     S.dur = 12; S.segs = []; S.pos = {};
@@ -3395,8 +3424,8 @@ function ui() {
   header();
   tabs.innerHTML = PANELS().map(([id, ic, label]) => `<button class="${S.panel === id ? "on" : ""}" data-panel="${id}"><i>${ic}</i>${label}</button>`).join("");
   [["pick", cPick], ["media", cMedia], ["look", cLook], ["text", cText]].forEach(([id, c]) => (c.style.display = S.panel === id ? "" : "none"));
-  expB.textContent = T("تصدير MP4", "Export MP4"); expB.disabled = !S.buf || S.busy;
-  upB.textContent = T("⬆️ ارفع مقطعك", "⬆️ Upload your clip"); upB.hidden = !!S.file; $(".ctl", stage).style.display = S.file ? "" : "none";
+  expB.textContent = T("تصدير MP4", "Export MP4"); expB.disabled = !clipBuf() || S.busy;
+  upB.textContent = T("⬆️ ارفع مقطعك", "⬆️ Upload your clip"); upB.hidden = !!S.file || S.tpl === 25; $(".ctl", stage).style.display = S.file || S.tpl === 25 ? "" : "none";
   ccB.hidden = !S.segs.length || S.tpl === 18 || S.tpl === 25; ccB.setAttribute("aria-checked", !S.capOff); ccB.innerHTML = `<span>${T("الترجمة", "Captions")}</span><i></i>`;
   const tn = tplNames();
   cPick.innerHTML = `<h2>${T("اختر القالب", "Pick a template")}</h2>${groups().map(([g, ids]) => `<div class="tplcat">${g}</div><div class="tplgrid">${ids.map((i) => `<button class="tplcard ${S.tpl === i ? "on" : ""}" data-tp="${i}"><img data-th="${i}" alt=""><span>${tn[i]}</span></button>`).join("")}</div>`).join("")}${nextB("media", T("التالي: ارفع مقطعك", "Next: your clip"))}`;
@@ -3435,7 +3464,7 @@ function ui() {
   if (S.tpl === 25) {
     cLook.querySelectorAll('[data-a="logoOn"], [data-a="tape1"], [data-a="tape2"]').forEach((e) => (e.closest(".tplrow") || e).remove());
     cLook.insertAdjacentHTML("afterbegin", wgLook());
-    cMedia.insertAdjacentHTML("afterbegin", `<div class="mu" style="margin-bottom:8px">${T("مقطعك هنا هو لقطة الساعة التي يظهر فوقها المعرض. صور المعرض في «التصميم».", "The clip here is the watch shot under the hologram. Gallery pictures are under Design.")}</div>`);
+    cMedia.innerHTML = `<h2>${T("لقطة الساعة", "Watch shot")}</h2><button class="tpldrop" data-a="clip"><b>${wgOwn ? esc(wgOwn.name) : T("اللقطة الجاهزة", "The built-in shot")}</b><span>${T("اضغط لرفع لقطة ساعة أخرى", "Tap to upload another watch shot")}</span></button>${wgOwn ? `<div class="ctl"><button class="btn" data-a="wgstock">${T("الرجوع للقطة الجاهزة", "Back to the built-in shot")}</button></div>` : ""}<div class="mu" style="margin-top:10px">${T("صور المعرض في «التصميم».", "Gallery pictures are under Design.")}</div>${nextB("look", T("التالي: التصميم", "Next: design"))}`;
   }
   if (S.tpl === 21) {
     cLook.insertAdjacentHTML("afterbegin", `<h2>${T("التصميم", "Design")}</h2><div class="tplrow" style="margin-bottom:12px"><button class="btn ${S.pickle < 0 ? "pri" : ""}" data-pk="-1">${T("الأربعة بالتناوب", "All four in turn")}</button>${PK_DATA.map((_, i) => `<button class="btn ${S.pickle === i ? "pri" : ""}" data-pk="${i}">${String(i + 1).padStart(2, "0")}</button>`).join("")}</div>`);
@@ -3448,11 +3477,12 @@ function ui() {
   const on = (sel, ev, fn) => $$(sel).forEach((e) => (e[ev] = () => fn(e)));
   on("[data-panel]", "onclick", (e) => { S.panel = e.dataset.panel; ui(); paint(); });
   on('[data-a="clip"]', "onclick", () => $("#file").click());
+  on('[data-a="wgstock"]', "onclick", () => { wgOwn = null; thumbSig = ""; wgDur(); ui(); seek(Math.min(S.wg.tap + 3.3, S.dur)); });
   if (S.on && S.panel === "pick") drawThumbs();
   on('[data-a="add"]', "onchange", async (e) => { for (const f of [...e.files].slice(0, 4 - S.extra.length)) { try { S.extra.push(await loadMedia(f)); } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); } } ui(); seek(S.t); });
   on('[data-a="unslot"]', "onclick", () => { S.slots = {}; S.pan = {}; bar.hidden = true; ui(); seek(S.t); });
   on("[data-del]", "onclick", (e) => { S.extra.splice(+e.dataset.del, 1); ui(); seek(S.t); });
-  on("[data-tp]", "onclick", async (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; wgDur(); if (S.tpl === 25) await podFonts(); ui(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10) await podFonts(); if (S.tpl === 14) await montFonts(); if (S.tpl === 15) await libreFonts(); if (S.tpl === 16) await podShowFonts(); if (S.tpl === 17) await reelFonts(); if (S.tpl === 18) await otModel(); if (S.tpl === 19) await retroFonts(); if (S.tpl === 20) await bentoFonts(); if (S.tpl === 21) await pickleFonts(); if (S.tpl === 22) await fashionFonts(); if (S.tpl === 23) await urbanFonts(); if (S.tpl === 24) await liquidFonts(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + (S.tpl === 20 || S.tpl === 21 ? 0.55 : 0.92) * (p.b - p.a)); });
+  on("[data-tp]", "onclick", async (e) => { closeEd(); bar.hidden = true; S.tpl = +e.dataset.tp; wgDur(); if (S.tpl === 25) { await podFonts(); await wgLoad(); wgDur(); } ui(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10) await podFonts(); if (S.tpl === 14) await montFonts(); if (S.tpl === 15) await libreFonts(); if (S.tpl === 16) await podShowFonts(); if (S.tpl === 17) await reelFonts(); if (S.tpl === 18) await otModel(); if (S.tpl === 19) await retroFonts(); if (S.tpl === 20) await bentoFonts(); if (S.tpl === 21) await pickleFonts(); if (S.tpl === 22) await fashionFonts(); if (S.tpl === 23) await urbanFonts(); if (S.tpl === 24) await liquidFonts(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + (S.tpl === 20 || S.tpl === 21 ? 0.55 : 0.92) * (p.b - p.a)); });
   on('[data-a="tape1"]', "oninput", (e) => { S.tape1 = e.value; paint(); });
   on('[data-a="tape2"]', "oninput", (e) => { S.tape2 = e.value; paint(); });
   /* show the chosen transition half way through, where its objects are on the page */
@@ -3480,10 +3510,10 @@ function ui() {
   on('[data-a="exp"]', "onclick", exportMp4);
 }
 /* opened on one template from outside (the card in Video effects) */
-async function pickTpl(i) { closeEd(); S.tpl = i; S.panel = "pick"; wgDur(); if (i === 25) await podFonts(); ui(); if (i === 16) await podShowFonts(); if (i === 17) await reelFonts(); if (i === 19) await retroFonts(); if (i === 20) await bentoFonts(); if (i === 21) await pickleFonts(); if (i === 22) await fashionFonts(); if (i === 23) await urbanFonts(); if (i === 24) await liquidFonts(); const p = pages()[0]; if (i === 18) { await otModel(); return seek(p.b - 0.22); } seek(p.a + (i === 20 || i === 21 ? 0.55 : 0.85) * (p.b - p.a)); }
+async function pickTpl(i) { closeEd(); S.tpl = i; S.panel = "pick"; wgDur(); if (i === 25) { await podFonts(); await wgLoad(); wgDur(); } ui(); if (i === 16) await podShowFonts(); if (i === 17) await reelFonts(); if (i === 19) await retroFonts(); if (i === 20) await bentoFonts(); if (i === 21) await pickleFonts(); if (i === 22) await fashionFonts(); if (i === 23) await urbanFonts(); if (i === 24) await liquidFonts(); const p = pages()[0]; if (i === 18) { await otModel(); return seek(p.b - 0.22); } seek(p.a + (i === 20 || i === 21 ? 0.55 : 0.85) * (p.b - p.a)); }
 async function setMode(v) {
   if (v === S.on) return; stop(); window.WADH?.stop(); S.on = v; document.body.classList.toggle("tplmode", v); ui(); header();
-  if (v) { header(); autoAsr(); await fonts(); Promise.all([gonnerFonts(), podFonts(), libreFonts(), podShowFonts(), reelFonts(), otModel(), retroFonts(), bentoFonts(), pickleFonts(), fashionFonts(), urbanFonts(), liquidFonts()]).then(() => { thumbSig = ""; ui(); paint(); }); thumbSig = ""; ui(); seek(S.tpl === 20 ? (S.buf && S.t > 0 ? S.t : 2.6) : S.buf ? Math.max(S.t, Math.min(4.3, S.dur)) : 4.3); }
+  if (v) { header(); autoAsr(); await fonts(); Promise.all([gonnerFonts(), podFonts(), libreFonts(), podShowFonts(), reelFonts(), otModel(), retroFonts(), bentoFonts(), pickleFonts(), fashionFonts(), urbanFonts(), liquidFonts(), wgLoad()]).then(() => { thumbSig = ""; ui(); paint(); }); thumbSig = ""; ui(); seek(S.tpl === 20 ? (S.buf && S.t > 0 ? S.t : 2.6) : S.buf ? Math.max(S.t, Math.min(4.3, S.dur)) : 4.3); }
 }
 let fontsP = null;
 function fonts() { return (fontsP ||= Promise.all(["arabic", "latin"].map((sub) => new FontFace("SwLalezar", `url(https://cdn.jsdelivr.net/npm/@fontsource/lalezar@5/files/lalezar-${sub}-400-normal.woff2)`, { unicodeRange: sub === "arabic" ? "U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF" : "U+0000-05FF,U+2000-206F" }).load().then((f) => document.fonts.add(f)))).catch(() => {})); }
@@ -3491,24 +3521,24 @@ function fonts() { return (fontsP ||= Promise.all(["arabic", "latin"].map((sub) 
 /* ---------- the clip (the same upload box as the 3D tab) ---------- */
 let loadN = 0;
 async function takeFile(f) {
-  if (!f) return; const n = ++loadN; stop(); S.file = f; S.segs = []; S.buf = null; S.main = null; S.slots = Object.fromEntries(Object.entries(S.slots).filter(([k]) => k === "24:bg" || k.startsWith("25:g"))); S.txt = {}; S.pos = {}; S.capK = {}; closeEd(); S.t = 0; ui();
+  if (!f) return; if (S.on && S.tpl === 25) return wgTake(f); const n = ++loadN; stop(); S.file = f; S.segs = []; S.buf = null; S.main = null; S.slots = Object.fromEntries(Object.entries(S.slots).filter(([k]) => k === "24:bg" || k.startsWith("25:g"))); S.txt = {}; S.pos = {}; S.capK = {}; closeEd(); S.t = 0; ui();
   try { const ac = new AudioContext(); const buf = await ac.decodeAudioData(await f.arrayBuffer()); ac.close(); if (n !== loadN) return; S.buf = buf; wgDur(); }
   catch { if (S.on) toast(T("تعذّر قراءة الصوت من هذا الملف", "Couldn't read audio from this file"), true); return; }
   if (f.type.startsWith("video/")) { try { const m = await loadMedia(f); if (n !== loadN) return; S.main = m; } catch {} }
   ui(); if (S.on) seek(Math.min(4.3, S.dur));
   autoAsr();
 }
-$("#file").addEventListener("change", (e) => takeFile(e.target.files[0]));
+$("#file").addEventListener("change", (e) => { takeFile(e.target.files[0]); if (S.on && S.tpl === 25) e.target.value = ""; }); /* so the same watch shot can be chosen again */
 $("#drop").addEventListener("drop", (e) => takeFile(e.dataTransfer.files[0]));
 /* ---------- play / seek ---------- */
 let actx = null, node = null, t0 = 0, raf = 0;
-const videos = (t = S.t) => [...new Set([...sources(), ...Object.values(S.slots), ...(S.tpl === 23 ? ubVideos(t) : []), ...(S.tpl === 24 ? lqVideos(t) : [])])].filter((m) => m.video);
-const vt = (m, t) => (m.ub ? ubAt(t).va : m.lq ? lqAt(t).va : m === S.main ? Math.min(t, m.dur - 0.05) : t % Math.max(0.1, m.dur - 0.05));
+const videos = (t = S.t) => [...new Set([...sources(), ...Object.values(S.slots), ...(S.tpl === 23 ? ubVideos(t) : []), ...(S.tpl === 24 ? lqVideos(t) : []), ...(S.tpl === 25 && wgBase() ? [wgBase().m] : [])])].filter((m) => m.video);
+const vt = (m, t) => (m.wg ? Math.min(t, m.dur - 0.05) : m.ub ? ubAt(t).va : m.lq ? lqAt(t).va : m === S.main ? Math.min(t, m.dur - 0.05) : t % Math.max(0.1, m.dur - 0.05));
 function stop() { if (!S.playing) return; S.playing = false; cancelAnimationFrame(raf); node?.stop(); node = null; videos().forEach((m) => m.el.pause()); Object.values(ubVids).forEach((m) => m.el.pause()); Object.values(lqVids).forEach((m) => m.el.pause()); paint(); $('[data-a="play"]', stage).textContent = "▶"; }
 function play() {
-  if (!S.buf) return toast(T("ارفع مقطعاً أولاً", "Upload a clip first")); if (S.t >= S.dur - 0.1) S.t = 0;
-  actx ||= new AudioContext(); actx.resume(); node = actx.createBufferSource(); node.buffer = S.buf; node.connect(actx.destination); node.start(0, S.t); t0 = actx.currentTime - S.t; S.playing = true; $('[data-a="play"]', stage).textContent = "❚❚";
-  videos().forEach((m) => { m.el.loop = m !== S.main; m.el.currentTime = vt(m, S.t); m.el.play().catch(() => {}); });
+  if (!clipBuf()) return toast(T("ارفع مقطعاً أولاً", "Upload a clip first")); if (S.t >= S.dur - 0.1) S.t = 0;
+  actx ||= new AudioContext(); actx.resume(); node = actx.createBufferSource(); node.buffer = clipBuf(); node.connect(actx.destination); node.start(0, S.t); t0 = actx.currentTime - S.t; S.playing = true; $('[data-a="play"]', stage).textContent = "❚❚";
+  videos().forEach((m) => { m.el.loop = m !== S.main && !m.wg; m.el.currentTime = vt(m, S.t); m.el.play().catch(() => {}); });
   const tick = () => { if (!S.playing) return; S.t = Math.min(S.dur, actx.currentTime - t0); paint(); if (S.t >= S.dur) return stop(); raf = requestAnimationFrame(tick); }; tick();
 }
 const seekVideo = (m, t) => new Promise((ok) => { const v = m.el, x = vt(m, t); if (Math.abs(v.currentTime - x) < 0.001 && v.readyState >= 2) return ok(); const done = () => { clearTimeout(h); v.removeEventListener("seeked", done); ok(); }, h = setTimeout(done, 1500); v.addEventListener("seeked", done); v.currentTime = x; });
@@ -3543,9 +3573,9 @@ let cancel = false;
 function modal(on, step = "", q = 0) { const o = $("#rov"); o.hidden = !on; if (!on) return; $("#rttl").textContent = T("جارٍ تصدير الفيديو", "Rendering your video"); $("#rstep").textContent = step; $("#rpct").textContent = Math.round(q * 100) + "%"; $("#rfg").setAttribute("stroke-dashoffset", String(402.1 * (1 - q))); $("#rcancel").textContent = T("إلغاء", "Cancel"); }
 $("#rcancel").addEventListener("click", () => (cancel = true));
 async function exportMp4() {
-  if (!S.buf || S.busy) return; stop(); S.busy = true; cancel = false; ui(); modal(true, T("تحميل المحرك…", "Loading the encoder…"));
+  if (!clipBuf() || S.busy) return; stop(); S.busy = true; cancel = false; ui(); modal(true, T("تحميل المحرك…", "Loading the encoder…"));
   try {
-    await fonts(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10 || S.tpl === 25) await podFonts(); if (S.tpl === 14) await montFonts(); if (S.tpl === 15) await libreFonts(); if (S.tpl === 16) await podShowFonts(); if (S.tpl === 17) await reelFonts(); if (S.tpl === 18) await otModel(); if (S.tpl === 19) await retroFonts(); if (S.tpl === 20) await bentoFonts(); if (S.tpl === 21) await pickleFonts(); if (S.tpl === 22) await fashionFonts(); if (S.tpl === 23) { await urbanFonts(); await ubAll(); } if (S.tpl === 24) { await liquidFonts(); await lqAll(); }
+    await fonts(); if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10 || S.tpl === 25) await podFonts(); if (S.tpl === 25) await wgLoad(); if (S.tpl === 14) await montFonts(); if (S.tpl === 15) await libreFonts(); if (S.tpl === 16) await podShowFonts(); if (S.tpl === 17) await reelFonts(); if (S.tpl === 18) await otModel(); if (S.tpl === 19) await retroFonts(); if (S.tpl === 20) await bentoFonts(); if (S.tpl === 21) await pickleFonts(); if (S.tpl === 22) await fashionFonts(); if (S.tpl === 23) { await urbanFonts(); await ubAll(); } if (S.tpl === 24) { await liquidFonts(); await lqAll(); }
     const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, canEncodeVideo, canEncodeAudio } = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm");
     let vc = null; for (const c of ["avc", "vp9", "av1"]) if (await canEncodeVideo(c, { width: W, height: H })) { vc = c; break; } if (!vc) throw new Error(T("المتصفح لا يدعم ترميز الفيديو", "This browser can't encode video"));
     let ac = null; for (const c of ["aac", "opus"]) if (await canEncodeAudio(c)) { ac = c; break; } if (!ac) throw new Error(T("المتصفح لا يدعم ترميز الصوت", "This browser can't encode audio"));
@@ -3553,8 +3583,8 @@ async function exportMp4() {
     const o = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() }); const vs = new CanvasSource(c, { codec: vc, quality: QUALITY_HIGH }), as = new AudioBufferSource({ codec: ac, quality: QUALITY_HIGH }); o.addVideoTrack(vs, { frameRate: 30 }); o.addAudioTrack(as); await o.start();
     const N = Math.ceil(S.dur * 30);
     for (let i = 0; i < N; i++) { if (cancel) { await o.cancel?.(); throw new Error(T("أُلغي التصدير", "Export cancelled")); } const t = i / 30; await Promise.all(videos(t).map((m) => seekVideo(m, t))); draw(g, t); await vs.add(t, 1 / 30); if (i % 5 === 0) { modal(true, `${i + 1} / ${N}`, (i / N) * 0.97); await new Promise((r) => setTimeout(r, 0)); } }
-    await as.add(S.buf); await o.finalize();
-    const blob = new Blob([o.target.buffer], { type: "video/mp4" }), name = (S.file?.name || "story").replace(/\.[^.]+$/, "") + "-story.mp4";
+    await as.add(clipBuf()); await o.finalize();
+    const blob = new Blob([o.target.buffer], { type: "video/mp4" }), name = ((S.tpl === 25 ? wgBase().name : S.file?.name) || "story").replace(/\.[^.]+$/, "") + "-story.mp4";
     if (parent !== window) parent.postMessage({ type: "fx-save", data: blob, filename: name }, "*"); else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); }
     window.__tplLast = blob; toast(T("تم التصدير ✓", "Exported ✓"));
   } catch (e) { toast(T("تعذّر التصدير: ", "Export failed: ") + (e?.message || e), true); }
