@@ -15,3 +15,4 @@ File `lab-loader-canvas.html` (yang di-upload ke Canvas) mengambil dua file ini 
   `https://cdn.jsdelivr.net/gh/arobdesign/lab-efek-test@main/studio-arab/studio.html`.
 - Loader selalu ngambil commit terbaru dari GitHub, jadi nggak kena cache. Kalau tetap kelihatan versi lama, buka `https://purge.jsdelivr.net/gh/arobdesign/lab-efek-test@main/studio-arab/studio.html`.
 - Template "Bento" (٢١): 20 file MOGRT "Bento 001–020" jadi satu template. Datanya dibaca `studio-arab/template/bento_extract.py` dari project After Effects di dalam MOGRT (butuh `py_aep`), pemutarnya ada di `template/tpl.js`. Kartu di Efek di video dibuat `template/bentocard.py`.
+- Template "Pickleball" (٢٢): 4 file MOGRT "Pickleball Sport 1–4" jadi satu template. Datanya dibaca `studio-arab/template/pickle_extract.py`, pemutarnya ada di `template/tpl.js`, gambarnya di `studio-arab/pickle/`. Font Bernoru tidak dibawa (diganti Unbounded). Kartu di Efek di video dibuat `template/picklecard.py`.
