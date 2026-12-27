@@ -406,7 +406,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </style>
 <style>
 body.homelt {background:radial-gradient(circle at 0 0,#74e8f929,transparent 42%),radial-gradient(circle at 100% 100%,#b5e63624,transparent 42%),#060a11!important}
-body.homelt::before,body.homelt>.top{display:none}
+body.homelt::before{display:none}
 body #home{margin:0;max-width:none;padding:0;background:none;font:16px/1.5 "Instrument Sans",Tahoma,sans-serif;color:#e6eef8}
 #home *{border:0 solid #263345;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1}
 #home :is(h1,h2,h3,p,button){margin:0;padding:0;font:inherit;color:inherit}
@@ -9789,11 +9789,11 @@ body[data-view]:not(.homelt){background-color:#060a11!important;background-repea
     navHome: ["\u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", "Home"],
     navStudio: ["\u0627\u0644\u0627\u0633\u062A\u0648\u062F\u064A\u0648", "Studio"],
     navBrand: ["\u{1F3F7}\uFE0F \u0639\u0644\u0627\u0645\u062A\u064A", "\u{1F3F7}\uFE0F My brand"],
-    homeLabel: ["الرئيسية", "Home"],
-    navToon: ["\u0627\u0633\u062A\u0648\u062F\u064A\u0648 \u0627\u0644\u0631\u0633\u0648\u0645", "Cartoon studio"],
-    navFx: ["\u0645\u0624\u062B\u0631\u0627\u062A \u0627\u0644\u0641\u064A\u062F\u064A\u0648", "Video effects"],
-    navWd: ["\u062D\u0648\u0651\u0644 \u0643\u0644\u0627\u0645\u0643 \u0644\u0643\u0631\u062A\u0648\u0646", "Talk to cartoon"],
-    navTpl: ["\u0627\u0644\u0642\u0648\u0627\u0644\u0628", "Templates"],
+    homeLabel: ["الرئيسية", "Dashboard"],
+    navToon: ["استوديو الرسوم", "Cartoon Studio"],
+    navFx: ["مؤثرات الفيديو", "Video Effects"],
+    navWd: ["تحويل لكرتون", "Clip to Cartoon"],
+    navTpl: ["القوالب", "Templates"],
     wdLoad: ["\u062C\u0627\u0631\u064D \u0641\u062A\u062D \xAB\u062D\u0648\u0651\u0644 \u0643\u0644\u0627\u0645\u0643 \u0644\u0643\u0631\u062A\u0648\u0646\xBB\u2026", "Opening talk to cartoon\u2026"],
     tSet: ["\u0627\u0644\u0635\u0648\u062A", "Sound"],
     tBrand: ["\u0639\u0644\u0627\u0645\u062A\u064A", "My brand"],
@@ -9809,15 +9809,55 @@ body[data-view]:not(.homelt){background-color:#060a11!important;background-repea
   };
   var UI = "ar";
   var t = (ar, en) => UI === "en" ? en : ar;
+  // Satu header untuk semua halaman (termasuk iframe Efek video, Ubah omongan, Templates).
+  var SWH_CSS = '\nhtml body .top.swh{display:grid!important;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important;align-items:center!important;gap:12px!important;box-sizing:border-box;position:relative!important;top:auto!important;width:min(1408px,100% - 32px)!important;height:auto!important;min-height:66px!important;margin:16px auto 0!important;padding:10px 16px!important;border-radius:16px!important;border:1px solid #263345!important;background:#111722!important;backdrop-filter:none!important;color:#e6eef8;font:13px/1.4 "Instrument Sans",Changa,sans-serif!important}\nhtml body .top.swh [hidden],html body .top.swh .sep,html body .top.swh .sepv,html body .top.swh .sp,html body .top.swh .swsel,html body .top.swh #ver{display:none!important}\nhtml body .top.swh .swb{all:unset;grid-column:1;justify-self:start;cursor:pointer;display:flex;align-items:center;gap:10px;min-width:0}\nhtml body .top.swh .swb img{height:28px;width:auto;display:block}\nhtml body .top.swh .swt{display:flex!important;flex-direction:column;line-height:1.15;white-space:nowrap;text-align:start}\nhtml body .top.swh .swt b{font:700 17px/1.15 Changa,sans-serif;color:#e6eef8}\nhtml body .top.swh .swt small{font:600 10px/1.4 "Instrument Sans",Changa,sans-serif;color:#38bdf8;text-transform:uppercase;letter-spacing:.12em}\nhtml[dir=rtl] body .top.swh .swt small{letter-spacing:0}\nhtml body .top.swh .modesw{grid-column:2;grid-row:1;display:flex!important;flex-wrap:nowrap!important;gap:4px!important;margin:0!important;padding:4px!important;width:auto!important;max-width:100%;order:0!important;border-radius:999px!important;background:#161e2b!important;border:1px solid #263345!important}\nhtml body .top.swh .modesw button{all:unset;box-sizing:border-box;flex:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;font:600 12px/1.4 "Instrument Sans",Changa,sans-serif;color:#a3b8c9;white-space:nowrap}\nhtml body .top.swh .modesw button:hover{color:#e6eef8;background:#1f2838}\nhtml body .top.swh .modesw button.on,html body .top.swh .modesw button[aria-current]{background:#38bdf8;color:#002b3d}\nhtml body .top.swh .modesw svg{width:14px;height:14px;flex:none;fill:currentColor;stroke:none}\nhtml body .top.swh .modesw button span{display:inline;margin:0;padding:0;min-height:0;border:0;border-radius:0;background:none;color:inherit;font:inherit}\nhtml body .top.swh .swr{grid-column:3;grid-row:1;justify-self:end;display:flex;align-items:center;gap:8px}\nhtml body .top.swh .swr .btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;min-height:34px;min-width:34px;width:auto;margin:0;padding:0 10px;border-radius:999px;font:600 13px/1 "Instrument Sans",Changa,sans-serif;background:#161e2b!important;border:1px solid #263345!important;color:#e6eef8!important;white-space:nowrap;cursor:pointer}\nhtml body .top.swh .swr .btn svg{width:16px;height:16px;flex:none}\nhtml body .top.swh .swr .btn:disabled{opacity:.45;cursor:default}\nhtml body .top.swh .swr .swexp{background:#b5e636!important;border-color:transparent!important;color:#1b2800!important;font-weight:700;padding:0 16px}\nhtml body .top.swh .swr .swexp svg{display:none}\nhtml body .top.swh .swr .swexp::before{content:"";width:16px;height:16px;flex:none;background:currentColor;-webkit-mask:var(--swh-exp) center/contain no-repeat;mask:var(--swh-exp) center/contain no-repeat}\nhtml body .top.swh .swr .tplexp,html body.tplmode .top.swh .swr #exp{display:none}\nhtml body.tplmode .top.swh .swr .tplexp{display:inline-flex}\nhtml body .top.swh .swico .swx,html body .top.swh .saved span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}\nhtml body .top.swh .saved:not([hidden]){display:inline-flex!important;align-items:center;color:#5fd38a;margin:0}\nhtml body .top.swh .saved svg{width:18px;height:18px}\nhtml body .top.swh .swlang{display:inline-flex;padding:4px;gap:2px;border-radius:999px;background:#161e2b;border:1px solid #263345}\nhtml body .top.swh .swlang button{all:unset;cursor:pointer;padding:0 10px;line-height:24px;border-radius:999px;font:600 12px/24px "Instrument Sans",Changa,sans-serif;color:#bdd0e0;white-space:nowrap}\nhtml body .top.swh .swlang button[aria-pressed=true]{background:#38bdf8;color:#002b3d}\nhtml body .top.swh button:focus-visible{outline:2px solid #61d7e7;outline-offset:1px}\n@media(max-width:1340px){html body .top.swh .modesw svg{display:none}}\n@media(max-width:1180px){\n html body .top.swh{grid-template-columns:auto minmax(0,1fr)!important;row-gap:8px!important}\n html body .top.swh .swr{grid-column:2}\n html body .top.swh .modesw{grid-column:1/-1;grid-row:2;justify-self:center}\n}\n@media(max-width:1180px) and (min-width:901px){html body #studio.wrap{height:calc(100dvh - 124px)}}\n@media(max-width:600px){\n html body .top.swh{width:calc(100% - 20px)!important;margin-top:10px!important;padding:10px!important;column-gap:6px!important}\n html body .top.swh .swb{gap:6px}\n html body .top.swh .swb img{height:21px}\n html body .top.swh .swt b{font-size:14px}\n html body .top.swh .swt small,html body .top.swh .saved{display:none!important}\n html body .top.swh .swr{gap:4px}\n html body .top.swh .swr .swexp{width:34px;padding:0;font-size:0!important;gap:0}\n html body .top.swh .swlang button{padding:0 7px}\n html body .top.swh .modesw{justify-self:stretch;flex-wrap:wrap!important;justify-content:center;border-radius:18px!important}\n html body .top.swh .modesw button{flex:1 0 auto;padding:0 9px;font-size:11px}\n}\n';
+  var SWH_ICO = { home: '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 24 24"><path d="m12 5.69 5 4.5V18h-2v-6H9v6H7v-7.81l5-4.5M12 3 2 12h3v8h6v-6h2v6h6v-8h3L12 3z"></path></svg>', studio: '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 24 24"><circle cx="19" cy="6.5" r="1"></circle><circle cx="15" cy="6.5" r="1"></circle><path d="M16.99 9c-1.38 0-2.5.84-2.5 1.88h5c0-1.04-1.12-1.88-2.5-1.88zM1 16c0 3.31 2.69 6 6 6s6-2.69 6-6V9H1v7zm2-5h8v5c0 2.21-1.79 4-4 4s-4-1.79-4-4v-5z"></path><path d="M11 2v5.5h2V4h8v5c0 2.21-1.79 4-4 4-.95 0-1.81-.35-2.5-.9v2.35c.76.35 1.61.55 2.5.55 3.31 0 6-2.69 6-6V2H11z"></path><circle cx="5" cy="13.5" r="1"></circle><circle cx="9" cy="13.5" r="1"></circle><path d="M7 17.88c1.38 0 2.5-.84 2.5-1.88h-5c0 1.04 1.12 1.88 2.5 1.88z"></path></svg>', fx: '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 24 24"><path d="M4 6.47 5.76 10H20v8H4V6.47M22 4h-4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4z"></path></svg>', wd: '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 24 24"><path d="m19 9 1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25zm0 6-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25zm-7.5-5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zm-1.51 3.49L9 15.17l-.99-2.18L5.83 12l2.18-.99L9 8.83l.99 2.18 2.18.99-2.18.99z"></path></svg>', tpl: '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 24 24"><path d="m2.53 19.65 1.34.56v-9.03l-2.43 5.86c-.41 1.02.08 2.19 1.09 2.61zm19.5-3.7L17.07 3.98a2.013 2.013 0 0 0-1.81-1.23c-.26 0-.53.04-.79.15L7.1 5.95a1.999 1.999 0 0 0-1.08 2.6l4.96 11.97a1.998 1.998 0 0 0 2.6 1.08l7.36-3.05a1.994 1.994 0 0 0 1.09-2.6zm-9.2 3.8L7.87 7.79l7.35-3.04h.01l4.95 11.95-7.35 3.05z"></path><circle cx="11" cy="9" r="1"></circle><path d="M5.88 19.75c0 1.1.9 2 2 2h1.45l-3.45-8.34v6.34z"></path></svg>', exp: '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 24 24"><path d="m16 5-1.42 1.42-1.59-1.59V16h-1.98V4.83L9.42 6.42 8 5l4-4 4 4zm4 5v11c0 1.1-.9 2-2 2H6a2 2 0 0 1-2-2V10c0-1.11.89-2 2-2h3v2H6v11h12V10h-3V8h3a2 2 0 0 1 2 2z"></path></svg>', hist: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>' };
+  SWH_CSS += `html body .top.swh{--swh-exp:url("data:image/svg+xml,${encodeURIComponent(SWH_ICO.exp.replace('width="1em" height="1em"', 'width="24" height="24"'))}")}`;
+  var SWH_LANG = '<div class="swlang" role="group" aria-label="Language"><button type="button" data-swlang="ar">\u0627\u0644\u0639\u0631\u0628\u064A\u0629</button><button type="button" data-swlang="en">EN</button></div>';
+  function swhBrand() {
+    return `<img src="${SW_LOGO}" alt="Sawalef"><span class="swt"><b>Studio</b><small>${t("\u0627\u0633\u062A\u0648\u062F\u064A\u0648 \u0627\u0644\u0630\u0643\u0627\u0621", "AI Tech Studio")}</small></span>`;
+  }
+  function swhHistory(b) {
+    const label = t("\u0627\u0644\u0633\u062C\u0644\u0651", "History");
+    b.classList.add("swico");
+    b.innerHTML = `${SWH_ICO.hist}<span class="swx">${label}</span>`;
+    b.title = label;
+  }
+  function swhLang(top) {
+    top.querySelectorAll("[data-swlang]").forEach((b) => {
+      b.setAttribute("aria-pressed", b.dataset.swlang === UI);
+      b.onclick = () => setLang(b.dataset.swlang);
+    });
+  }
+  var swhStyle = document.createElement("style");
+  swhStyle.textContent = SWH_CSS;
+  document.head.append(swhStyle);
+  // Susun ulang header iframe jadi: merek, menu, lalu tombol-tombol di kanan.
+  function swhBuild(doc, brand, actions, exports) {
+    const top = brand.closest(".top");
+    const style = doc.createElement("style");
+    style.textContent = SWH_CSS;
+    doc.head.append(style);
+    top.classList.add("swh");
+    brand.className = "swb";
+    const right = doc.createElement("div");
+    right.className = "swr";
+    right.append(...actions.filter(Boolean));
+    right.insertAdjacentHTML("beforeend", SWH_LANG);
+    right.append(...exports.filter(Boolean));
+    exports.forEach((b) => b?.classList.add("swexp"));
+    top.append(right);
+    swhLang(top);
+  }
   document.body.innerHTML = `
-<div class="top"><button class="logo" id="logo" aria-label="Sawalef"><img class="slogo" src="${SW_LOGO}" alt="Sawalef"><span class="proj">Studio</span></button>
-<nav class="modesw"><button data-go="home" data-i="homeLabel"></button><button data-go="studio" data-i="navToon"></button><button data-go="fx" data-i="navFx"></button><button data-go="wd" data-i="navWd"></button><button data-go="tpl" data-i="navTpl"></button></nav><button class="btn sm" id="histBtn" type="button"></button>
-<div class="sepv"></div>
-<div class="sp"></div>
-<select id="langsel" class="lsel" aria-label="Language"><option value="ar">\u0627\u0644\u0639\u0631\u0628\u064A\u0629</option><option value="en">English</option></select>
+<div class="top swh"><button class="swb" id="logo" aria-label="Sawalef"></button>
+<nav class="modesw"><button data-go="home">${SWH_ICO.home}<span data-i="homeLabel"></span></button><button data-go="studio">${SWH_ICO.studio}<span data-i="navToon"></span></button><button data-go="fx">${SWH_ICO.fx}<span data-i="navFx"></span></button><button data-go="wd">${SWH_ICO.wd}<span data-i="navWd"></span></button><button data-go="tpl">${SWH_ICO.tpl}<span data-i="navTpl"></span></button></nav>
+<div class="swr"><button class="btn swico" id="histBtn" type="button"></button>
+<button class="btn swico" id="prevbtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg><span class="swx" data-i="preview"></span></button>
 <span class="saved" id="tstat"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg><span id="tstatx"></span></span>
-<button class="btn" id="prevbtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg><span data-i="preview"></span></button>
-<button class="btn pri" id="mp4top"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span data-i="exp2"></span></button></div>
+<select id="langsel" class="lsel swsel" aria-label="Language"><option value="ar">\u0627\u0644\u0639\u0631\u0628\u064A\u0629</option><option value="en">English</option></select>
+${SWH_LANG}
+<button class="btn swexp" id="mp4top">${SWH_ICO.exp}<span data-i="exp2"></span></button></div></div>
 <div id="home"></div><div id="brandv" hidden></div>
 <div class="wrap" id="studio" hidden><div class="work"><aside class="card side">
 <div class="tabs"><button data-tab="tpl" class="on"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M9 10v10"/></svg><span data-i="tTpl"></span></button><button data-tab="ai"><svg class="i" viewBox="0 0 24 24"><path d="M5 19L15 9M14 4v3M19 9h-3M17.5 5.5l-2 2"/><path d="M8 4l.7 1.8L10.5 6.5l-1.8.7L8 9l-.7-1.8L5.5 6.5l1.8-.7z"/></svg><span data-i="tAi"></span></button><button data-tab="ed"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg><span data-i="tEd"></span></button><button data-tab="set"><svg class="i" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 8a5 5 0 010 8"/></svg><span data-i="tSet"></span></button><button data-tab="brand"><svg class="i" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span data-i="tBrand"></span></button></div>
@@ -9902,53 +9942,6 @@ body[data-view]:not(.homelt){background-color:#060a11!important;background-repea
     };
     home.innerHTML = `<div class="w-full max-w-[1440px] mx-auto p-gutter-lg flex flex-col gap-gutter-lg">
 
-    <!-- Unified Studio Header -->
-    <header class="bg-surface-container-low border border-outline-variant rounded-xl px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md">
-      <div class="flex items-center gap-gutter-md">
-        <button class="flex items-center gap-gutter-sm" data-action="home">
-          <span class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-gradient-to-br from-secondary to-primary-container text-on-primary-container">
-            <span class="text-title-lg" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 24 24"><path d="M4 6.47 5.76 10H20v8H4V6.47M22 4h-4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4z"></path></svg></span>
-          </span>
-          <div class="flex flex-col">
-            <span class="font-headline text-title-lg text-on-surface leading-none">${t("سوالف Studio", "Sawalef Studio")}</span>
-            <span class="font-label text-label-sm text-primary tracking-widest uppercase">${t("استوديو الذكاء", "AI TECH STUDIO")}</span>
-          </div>
-        </button>
-
-      </div>
-
-      <nav aria-label="Studio Navigation" class="flex items-center gap-gutter-xs p-gutter-xs rounded-full bg-surface-container border border-outline-variant">
-        <button aria-current="page" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-primary-container text-on-primary-container font-label text-label-sm" data-action="home">
-          <span class="text-body-md" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 24 24"><path d="m12 5.69 5 4.5V18h-2v-6H9v6H7v-7.81l5-4.5M12 3 2 12h3v8h6v-6h2v6h6v-8h3L12 3z"></path></svg></span>
-          <span>${t("الرئيسية", "Dashboard")}</span>
-        </button>
-        <button class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full text-on-surface-variant hover:text-on-surface font-label text-label-sm" data-action="studio">
-          <span class="text-body-md" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 24 24"><circle cx="19" cy="6.5" r="1"></circle><circle cx="15" cy="6.5" r="1"></circle><path d="M16.99 9c-1.38 0-2.5.84-2.5 1.88h5c0-1.04-1.12-1.88-2.5-1.88zM1 16c0 3.31 2.69 6 6 6s6-2.69 6-6V9H1v7zm2-5h8v5c0 2.21-1.79 4-4 4s-4-1.79-4-4v-5z"></path><path d="M11 2v5.5h2V4h8v5c0 2.21-1.79 4-4 4-.95 0-1.81-.35-2.5-.9v2.35c.76.35 1.61.55 2.5.55 3.31 0 6-2.69 6-6V2H11z"></path><circle cx="5" cy="13.5" r="1"></circle><circle cx="9" cy="13.5" r="1"></circle><path d="M7 17.88c1.38 0 2.5-.84 2.5-1.88h-5c0 1.04 1.12 1.88 2.5 1.88z"></path></svg></span>
-          <span>${t("استوديو الرسوم", "Cartoon Studio")}</span>
-        </button>
-        <button class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full text-on-surface-variant hover:text-on-surface font-label text-label-sm" data-action="wd">
-          <span class="text-body-md" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 24 24"><path d="m19 9 1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25zm0 6-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25zm-7.5-5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zm-1.51 3.49L9 15.17l-.99-2.18L5.83 12l2.18-.99L9 8.83l.99 2.18 2.18.99-2.18.99z"></path></svg></span>
-          <span>${t("تحويل لكرتون", "Clip to Cartoon")}</span>
-        </button>
-        <button class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full text-on-surface-variant hover:text-on-surface font-label text-label-sm" data-action="tpl">
-          <span class="text-body-md" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 24 24"><path d="m2.53 19.65 1.34.56v-9.03l-2.43 5.86c-.41 1.02.08 2.19 1.09 2.61zm19.5-3.7L17.07 3.98a2.013 2.013 0 0 0-1.81-1.23c-.26 0-.53.04-.79.15L7.1 5.95a1.999 1.999 0 0 0-1.08 2.6l4.96 11.97a1.998 1.998 0 0 0 2.6 1.08l7.36-3.05a1.994 1.994 0 0 0 1.09-2.6zm-9.2 3.8L7.87 7.79l7.35-3.04h.01l4.95 11.95-7.35 3.05z"></path><circle cx="11" cy="9" r="1"></circle><path d="M5.88 19.75c0 1.1.9 2 2 2h1.45l-3.45-8.34v6.34z"></path></svg></span>
-          <span>${t("القوالب", "Templates")}</span>
-        </button>
-      </nav>
-
-      <div class="flex items-center gap-gutter-sm">
-        <div role="group" aria-label="Language Switcher" class="inline-flex items-center p-gutter-xs rounded-full bg-surface-container border border-outline-variant">
-          <button type="button" data-lang-btn="ar" class="px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm">العربية</button>
-          <button type="button" data-lang-btn="en" class="px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm">EN</button>
-        </div>
-
-
-        <button type="button" class="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-full bg-tertiary text-on-tertiary font-label text-label-lg hover:opacity-95" data-action="export">
-          <span class="text-title-md" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 24 24"><path d="m16 5-1.42 1.42-1.59-1.59V16h-1.98V4.83L9.42 6.42 8 5l4-4 4 4zm4 5v11c0 1.1-.9 2-2 2H6a2 2 0 0 1-2-2V10c0-1.11.89-2 2-2h3v2H6v11h12V10h-3V8h3a2 2 0 0 1 2 2z"></path></svg></span>
-          <span>${t("تصدير", "Export")}</span>
-        </button>
-      </div>
-    </header>
 
     <!-- Main Dashboard Content -->
     <main class="flex flex-col gap-gutter-lg flex-1">
@@ -10328,7 +10321,7 @@ body[data-view]:not(.homelt){background-color:#060a11!important;background-repea
       wdView();
     }
     if (v === "brand") renderBrand();
-    $("#mp4top").hidden = v !== "studio" && v !== "brand";
+    $("#mp4top").hidden = v !== "studio" && v !== "brand" && v !== "home";
     $("#prevbtn").hidden = v !== "studio";
     $("#tstat").hidden = v !== "studio";
     $(".ttl").hidden = v !== "studio";
@@ -10348,6 +10341,8 @@ body[data-view]:not(.homelt){background-color:#060a11!important;background-repea
     if (VIEW === "lock" && LOCKED_V) setTimeout(() => lockView(LOCKED_V), 0);
     document.documentElement.lang = UI;
     document.documentElement.dir = UI === "en" ? "ltr" : "rtl";
+    $("#logo").innerHTML = swhBrand();
+    swhLang($(".top.swh"));
     $$("[data-i]").forEach((e) => {
       const v = I18N[e.dataset.i];
       if (v) e.textContent = t(v[0], v[1]);
@@ -11257,7 +11252,7 @@ body[data-view]:not(.homelt){background-color:#060a11!important;background-repea
     seek(TNOW);
   }
   $("#mp4top").onclick = () => {
-    if (VIEW === "brand") go("studio");
+    if (VIEW === "brand" || VIEW === "home") go("studio");
     if (VIEW === "studio") exportMp4();
   };
   $("#prevbtn").onclick = () => {
@@ -11422,7 +11417,7 @@ body .seg textarea, body .seg select, .tplmode .tplc input[type=text], body .tpl
 .wd-track:empty {display:none}
 .wd-track button {min-width:90px; text-align:start; background:#144668; color:#e6eef8; font-variant-numeric:tabular-nums}
 .wd-track button[aria-current] {border-color:var(--lime)}
-html body.tplmode .wrap {grid-template-columns:repeat(2,minmax(0,1fr)); max-width:none}
+html body.tplmode .wrap {grid-template-columns:minmax(0,35fr) minmax(0,65fr); max-width:none}
 html body.tplmode .wrap>div:first-child {top:16px}
 html body.tplmode .wrap>div:last-child {padding:16px; background:var(--panel); border:1px solid var(--ln); border-radius:24px}
 body.tplmode .tpltabs {gap:6px; margin-bottom:16px}
@@ -11435,7 +11430,7 @@ body .tplcard:hover {border-color:var(--ac2)}
 body .tplcard.on {border-color:var(--lime)}
 body .tplcard span {padding:8px; white-space:normal}
 body .tplstage {background:radial-gradient(ellipse at center,#193648,transparent 72%),var(--panel)}
-body .tplstage canvas {min-width:0; width:min(100%,350px,calc((100dvh - 225px)*.5625))}
+body .tplstage canvas {min-width:0; width:min(100%,520px,calc((100dvh - 230px)*.5625))}
 body :focus-visible {outline:2px solid var(--ac2); outline-offset:2px}
 @media(max-width:1100px) {
   body .top {flex-wrap:wrap}
@@ -11463,6 +11458,8 @@ body.tplmode .wd-preview {padding:0; background:none; border:0}
 ${$("#aiLoadingStyles").textContent}
 </style>`;
     return withTalkAnalysisPopup(html).replace("</head>", () => theme + "</head>")
+      .replaceAll('"Export MP4"', '"Export"').replaceAll('\\u062A\\u0635\\u062F\\u064A\\u0631 MP4', '\\u062A\\u0635\\u062F\\u064A\\u0631')
+      .replaceAll('تصدير MP4"', 'تصدير"')
       .replace("window.SWTPL = { S, draw, seek, setMode,", "window.SWTPL = { S, draw, seek, stop, setMode,")
       .replace('<div class="wrap"><div><div class="stage">', '<div class="wrap"><div class="wd-preview"><div class="wd-preview-well"><div class="stage">')
       .replace('height="960"></canvas></div>', 'height="960"></canvas></div></div>')
@@ -11475,7 +11472,13 @@ ${$("#aiLoadingStyles").textContent}
     const nav = doc?.querySelector(".modesw");
     if (!nav) return;
     fillWorkspaceNav(nav, VIEW === "tpl" ? "tpl" : "wd");
-    doc.getElementById("wdHistory").textContent = t("السجلّ", "History");
+    doc.getElementById("back").innerHTML = swhBrand();
+    swhHistory(doc.getElementById("wdHistory"));
+    swhLang(doc.querySelector(".top"));
+    doc.querySelectorAll(".top > .tplexp").forEach((b) => {
+      b.classList.add("swexp");
+      doc.querySelector(".top .swr").append(b);
+    });
     const lang = doc.getElementById("wdLang");
     lang.value = UI;
     lang.setAttribute("aria-label", t("اللغة", "Language"));
@@ -11493,7 +11496,6 @@ ${$("#aiLoadingStyles").textContent}
   }
   function setupTalkHeader(doc) {
     const back = doc.getElementById("back");
-    back.innerHTML = `<img src="${SW_LOGO}" alt="Sawalef"><span>Studio</span>`;
     const nav = doc.createElement("nav");
     nav.className = "modesw";
     const history = doc.createElement("button");
@@ -11504,7 +11506,9 @@ ${$("#aiLoadingStyles").textContent}
     lang.id = "wdLang";
     lang.innerHTML = '<option value="ar">العربية</option><option value="en">English</option>';
     lang.onchange = () => setLang(lang.value);
-    back.after(nav, history, lang);
+    lang.className = "swsel";
+    back.after(nav);
+    swhBuild(doc, back, [history, lang], [...doc.querySelectorAll("#exp, .tplexp")]);
     doc.querySelector(".wd-inputs").insertAdjacentHTML("afterbegin", '<h2 class="wd-heading wd-input-title"></h2>');
     doc.querySelector(".wd-preview-well").insertAdjacentHTML("beforebegin", '<h2 class="wd-heading"><span class="wd-preview-title"></span><small>9:16</small></h2>');
     const track = doc.querySelector(".wd-track");
@@ -11656,6 +11660,8 @@ canvas#stage{border-radius:16px;box-shadow:0 12px 32px #0006,0 0 0 1px #3c5268}
     nav.replaceChildren();
     for (const source of $$(".top .modesw [data-go]")) {
       const button = source.cloneNode(true);
+      button.classList.remove("on");
+      button.querySelector("[data-i]")?.removeAttribute("data-i");
       if (source.dataset.go === current) button.setAttribute("aria-current", "page");
       button.onclick = () => source.click();
       nav.append(button);
@@ -11666,17 +11672,22 @@ canvas#stage{border-radius:16px;box-shadow:0 12px 32px #0006,0 0 0 1px #3c5268}
     const nav = doc?.querySelector(".modesw");
     if (!nav) return;
     fillWorkspaceNav(nav, "fx");
-    doc.getElementById("fxHistory").textContent = t("السجلّ", "History");
+    doc.getElementById("gohome").innerHTML = swhBrand();
+    swhHistory(doc.getElementById("fxHistory"));
+    swhLang(doc.querySelector(".top.swh"));
   }
   function setupFxHeader(doc) {
     const logo = doc.getElementById("gohome");
-    logo.innerHTML = `<img src="${SW_LOGO}" alt="Sawalef"><span>Studio</span>`;
     const history = doc.createElement("button");
     history.id = "fxHistory";
     history.className = "btn";
     history.onclick = histOpen;
-    doc.querySelector(".modesw").after(history);
     doc.querySelector(".ph-h").append(doc.querySelector(".ttl"));
+    doc.getElementById("uiLang")?.classList.add("swsel");
+    const preview = doc.getElementById("preview");
+    preview.classList.add("swico");
+    preview.querySelector("span")?.classList.add("swx");
+    swhBuild(doc, logo, [history, preview, doc.getElementById("saved"), doc.getElementById("uiLang")], [doc.getElementById("export")]);
     const captions = doc.getElementById("capAuto");
     const generateCaptions = captions.onclick;
     captions.onclick = async () => {
@@ -12283,7 +12294,7 @@ ${shown.length ? `<div class="hgrid">${shown.map((p) => `<div class="hit"><div c
   function histLabel() {
     const b = $("#histBtn");
     if (b) {
-      b.textContent = t("\u0627\u0644\u0633\u062C\u0644\u0651", "History");
+      swhHistory(b);
       b.title = t("\u0645\u0634\u0627\u0631\u064A\u0639\u0643 \u0627\u0644\u0645\u062D\u0641\u0648\u0638\u0629", "Your saved projects");
     }
     const el = $("#histv");
