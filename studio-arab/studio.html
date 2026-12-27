@@ -11654,7 +11654,10 @@ canvas#stage{border-radius:16px;box-shadow:0 12px 32px #0006,0 0 0 1px #3c5268}
     // Motion effects add overlay canvases. Only the base thumbnails map to the effects list.
     return withEffectsAnalysisPopup(txt).replaceAll("#gallery canvas", "#gallery canvas:not(.sc-anim)")
       .replace("</head>", () => theme + "</head>")
-      .replace('<option value="id">Bahasa Indonesia</option>', "");
+      .replace('<option value="id">Bahasa Indonesia</option>', "")
+      // Bahasa caption tanpa Indonesia; proyek lama yang tersimpan "id" kembali ke bahasa asli.
+      .replace('<button data-v="id">Indonesia</button>', "")
+      .replace("lang:st.caps.lang||O.lang", 'lang:st.caps.lang==="id"?"asli":st.caps.lang||O.lang');
   }
   function fillWorkspaceNav(nav, current) {
     nav.replaceChildren();
