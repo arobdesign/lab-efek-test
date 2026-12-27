@@ -2308,6 +2308,7 @@ function lqAt(t) {
   const len = Math.max(1, P[pi].b - P[pi].a), rate = 10 / len;
   return { pi, sc: LQ_DATA[lqScene(pi)], va: Math.max(0, Math.min(9.96, (t - P[pi].a) * rate)), rate };
 }
+const lqBack = () => S.slots["24:bg"] || (S.lqBg ? [S.main, ...S.extra].find((m) => m && (m.video ? m.el.videoWidth : m.el.width)) || null : null);
 const lqVideos = (t) => [lqVideo(lqAt(t).sc.n)];
 const lqAll = () => Promise.all(LQ_DATA.map((sc) => lqVideo(sc.n).ready));
 let lqGL = null;
@@ -2361,6 +2362,10 @@ function lqArt(G, st, n, str, color) {
   return a;
 }
 let lqOwn = null;
+function lqBgRow() {
+  const own = S.slots["24:bg"], clip = [S.main, ...S.extra].some(Boolean);
+  return `<h2>${T("الخلفية", "Background")}</h2><label class="btn pri" style="display:block;text-align:center;margin-bottom:8px">${T("⬆️ ارفع صورة أو فيديو للخلفية", "⬆️ Upload a picture or video for the background")}<input type="file" data-lqf accept="image/*,video/*" hidden></label>${own ? `<div class="mu" style="margin-bottom:8px">✓ ${esc(own.name || "")}</div>` : ""}<div class="tplrow" style="margin-bottom:12px"><button class="btn ${!own && !S.lqBg ? "pri" : ""}" data-lb="0">${T("الخلفية الأصلية", "Original background")}</button>${clip ? `<button class="btn ${!own && S.lqBg ? "pri" : ""}" data-lb="1">${T("مقطعي خلفية", "My clip as background")}</button>` : ""}</div>`;
+}
 function liquidPages(g, t) {
   const { pi, sc, va, rate } = lqAt(t), color = S.pals[24][0];
   const V = lqVideo(sc.n);
@@ -2371,13 +2376,13 @@ function liquidPages(g, t) {
   }
   g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
   g.fillStyle = "#2b0a4a"; g.fillRect(0, 0, W, H);
-  const G = lqGl(), ready = V.el.readyState >= 2, src = sources(), own0 = S.lqBg ? S.slots["24:bg" + sc.n] || src[pi % src.length] : null, tf = g.getTransform(), marks = [];
+  const G = lqGl(), ready = V.el.readyState >= 2, own0 = lqBack(), tf = g.getTransform(), marks = [];
   if (ready && G) {
     const { gl } = G; gl.viewport(0, 0, 1080, 1920); gl.disable(gl.BLEND);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.atlas); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, V.el);
     if (own0) {
       const c = (lqOwn ||= document.createElement("canvas")); c.width = 540; c.height = 960; const cg = c.getContext("2d");
-      drawMedia(cg, own0, 0, 0, 540, 960, ZOOM[0], 1.08 - 0.08 * ez(va / 10));
+      const pan = S.pan["24:bg"], z = pan ? [ZOOM[0][0] * pan.k, pan.x, pan.y] : ZOOM[0]; drawMedia(cg, own0, 0, 0, 540, 960, z, 1.08 - 0.08 * ez(va / 10));
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.own); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, c);
     }
     const deg = Math.PI / 180;
@@ -2409,7 +2414,9 @@ function liquidPages(g, t) {
       const a = Math.max(0, Math.min(...seen, 1)), b = Math.min(1, Math.max(...seen, 0)); if (b - a < 0.02) continue;
       TXT.push({ key, q: [[a, 0], [b, 0], [b, 1], [a, 1]].map(([x, y]) => { const [u2, v2] = ubMap(m, x, y), p = tf.transformPoint(new DOMPoint(u2, v2)); return [p.x, p.y]; }) });
     }
-    if (S.lqBg && own0) HITS.push({ key: "24:bg" + sc.n, w: W, h: H, use: own0, z: ZOOM[0], base: ZOOM[0][0], push: 1, q: [[0, 0], [W, 0], [W, H], [0, H]].map(([x, y]) => { const p = tf.transformPoint(new DOMPoint(x, y)); return [p.x, p.y]; }) });
+    /* a tap anywhere on the background picks a picture or a video for it; with one there, a drag moves it */
+    const pan = S.pan["24:bg"];
+    HITS.push({ key: "24:bg", w: W, h: H, use: own0, z: pan ? [ZOOM[0][0] * pan.k, pan.x, pan.y] : ZOOM[0], base: ZOOM[0][0], push: 1, q: [[0, 0], [W, 0], [W, H], [0, H]].map(([x, y]) => { const p = tf.transformPoint(new DOMPoint(x, y)); return [p.x, p.y]; }) });
   }
   const s = segAt(t);
   if (s && !S.capOff) {
@@ -3301,7 +3308,8 @@ function ui() {
   }
   if (S.tpl === 24) {
     cLook.querySelectorAll('[data-a="logoOn"], [data-a="tape1"], [data-a="tape2"]').forEach((e) => (e.closest(".tplrow") || e).remove());
-    cLook.insertAdjacentHTML("afterbegin", `<h2>${T("المشهد", "Scene")}</h2><div class="tplrow" style="margin-bottom:8px"><button class="btn ${S.lq < 0 ? "pri" : ""}" data-lq="-1">${T("الأربعة بالتناوب", "All four in turn")}</button>${LQ_DATA.map((_, i) => `<button class="btn ${S.lq === i ? "pri" : ""}" data-lq="${i}">${String(i + 1).padStart(2, "0")}</button>`).join("")}</div><div class="tplrow" style="margin-bottom:12px"><button class="btn ${S.lqBg ? "" : "pri"}" data-lb="0">${T("الخلفية الأصلية", "Original background")}</button><button class="btn ${S.lqBg ? "pri" : ""}" data-lb="1">${T("مقطعي خلفية", "My clip as background")}</button></div><h2>${T("تدوير اللون", "Colour shift")}</h2>${[T("الخلفية", "Background"), T("الأعمدة", "Blocks"), T("السائل", "Liquid")].map((n, i) => `<label class="mu" style="display:flex;gap:8px;align-items:center"><span style="min-width:72px">${n}</span><input type="range" min="-180" max="180" step="5" value="${S.lqH[i]}" data-lh="${i}" style="flex:1"></label>`).join("")}`);
+    cMedia.querySelector("h2").insertAdjacentHTML("beforebegin", lqBgRow());
+    cLook.insertAdjacentHTML("afterbegin", lqBgRow() + `<h2>${T("المشهد", "Scene")}</h2><div class="tplrow" style="margin-bottom:8px"><button class="btn ${S.lq < 0 ? "pri" : ""}" data-lq="-1">${T("الأربعة بالتناوب", "All four in turn")}</button>${LQ_DATA.map((_, i) => `<button class="btn ${S.lq === i ? "pri" : ""}" data-lq="${i}">${String(i + 1).padStart(2, "0")}</button>`).join("")}</div><h2>${T("تدوير اللون", "Colour shift")}</h2>${[T("الخلفية", "Background"), T("الأعمدة", "Blocks"), T("السائل", "Liquid")].map((n, i) => `<label class="mu" style="display:flex;gap:8px;align-items:center"><span style="min-width:72px">${n}</span><input type="range" min="-180" max="180" step="5" value="${S.lqH[i]}" data-lh="${i}" style="flex:1"></label>`).join("")}`);
   }
   if (S.tpl === 21) {
     cLook.insertAdjacentHTML("afterbegin", `<h2>${T("التصميم", "Design")}</h2><div class="tplrow" style="margin-bottom:12px"><button class="btn ${S.pickle < 0 ? "pri" : ""}" data-pk="-1">${T("الأربعة بالتناوب", "All four in turn")}</button>${PK_DATA.map((_, i) => `<button class="btn ${S.pickle === i ? "pri" : ""}" data-pk="${i}">${String(i + 1).padStart(2, "0")}</button>`).join("")}</div>`);
@@ -3325,7 +3333,8 @@ function ui() {
   on("[data-fs]", "onclick", (e) => { S.fash = +e.dataset.fs; closeEd(); bar.hidden = true; ui(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.6 * (p.b - p.a)); });
   on("[data-ub]", "onclick", (e) => { S.ub = +e.dataset.ub; closeEd(); bar.hidden = true; ui(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.5 * (p.b - p.a)); });
   on("[data-lq]", "onclick", (e) => { S.lq = +e.dataset.lq; closeEd(); bar.hidden = true; ui(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.3 * (p.b - p.a)); });
-  on("[data-lb]", "onclick", (e) => { S.lqBg = +e.dataset.lb; closeEd(); bar.hidden = true; ui(); seek(S.t); });
+  on("[data-lqf]", "onchange", async (e) => { const f = e.files[0]; if (!f) return; try { S.slots["24:bg"] = await loadMedia(f); delete S.pan["24:bg"]; } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); return; } ui(); seek(S.t); });
+  on("[data-lb]", "onclick", (e) => { delete S.slots["24:bg"]; delete S.pan["24:bg"]; S.lqBg = +e.dataset.lb; closeEd(); bar.hidden = true; ui(); seek(S.t); });
   on("[data-lh]", "oninput", (e) => { S.lqH[+e.dataset.lh] = +e.value; paint(); });
   on("[data-uf]", "onclick", (e) => { S.ubFill = +e.dataset.uf; ui(); paint(); });
   on("[data-pk]", "onclick", (e) => { S.pickle = +e.dataset.pk; closeEd(); bar.hidden = true; ui(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.6 * (p.b - p.a)); });
@@ -3354,7 +3363,7 @@ function fonts() { return (fontsP ||= Promise.all(["arabic", "latin"].map((sub) 
 /* ---------- the clip (the same upload box as the 3D tab) ---------- */
 let loadN = 0;
 async function takeFile(f) {
-  if (!f) return; const n = ++loadN; stop(); S.file = f; S.segs = []; S.buf = null; S.main = null; S.slots = {}; S.txt = {}; S.pos = {}; S.capK = {}; closeEd(); S.t = 0; ui();
+  if (!f) return; const n = ++loadN; stop(); S.file = f; S.segs = []; S.buf = null; S.main = null; S.slots = S.slots["24:bg"] ? { "24:bg": S.slots["24:bg"] } : {}; S.txt = {}; S.pos = {}; S.capK = {}; closeEd(); S.t = 0; ui();
   try { const ac = new AudioContext(); const buf = await ac.decodeAudioData(await f.arrayBuffer()); ac.close(); if (n !== loadN) return; S.buf = buf; S.dur = buf.duration; }
   catch { if (S.on) toast(T("تعذّر قراءة الصوت من هذا الملف", "Couldn't read audio from this file"), true); return; }
   if (f.type.startsWith("video/")) { try { const m = await loadMedia(f); if (n !== loadN) return; S.main = m; } catch {} }
