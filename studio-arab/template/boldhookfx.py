@@ -15,6 +15,8 @@ def sub(a,b):
 # each clip hands its own settings to the effect (and the gallery card its preview settings)
 sub('text:b.text||Sa(V[b.fx]),head:','text:b.text||Sa(V[b.fx]),opt:b.opt,head:')
 sub('text:Sa(d)};','text:Sa(d),opt:d.thumbOpt};')
+# switching the language back and forth: an untouched title follows, also when its default comes from text_<lang>
+sub('(Pt[t]&&Pt[t][o.id])??o.text','(Pt[t]&&Pt[t][o.id])??o["text_"+t]??o.text')
 # the settings in the clip's card
 sub('${S("Efek ini tanpa tulisan.")}</div>`}\n</div>`','${S("Efek ini tanpa tulisan.")}</div>`}\n${window.__saOpts?window.__saOpts(t,a):""}</div>`')
 sub('a.target.dataset.k&&!Kn&&(pa(),Kn=!0)','(a.target.dataset.k||a.target.dataset.o)&&!Kn&&(pa(),Kn=!0)')
