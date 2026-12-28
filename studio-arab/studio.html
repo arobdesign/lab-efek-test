@@ -2266,6 +2266,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       p.inkRing(drape, ow * 0.85, thick);
       return;
     }
+    if (o.longHair) for (const s2 of side ? [-1] : [-1, 1]) p.ell(cx + s2 * H.a * 0.86, hc + 0.28 * HH, 15 * u, 0.46 * HH, o.hair, ow * 0.85);
     if (o.hat === "sorban" && o.sorbanTail) {
       const col = o.sorban ?? "#fbfaf5", s = side ? -1 : -1;
       const x0 = cx + s * 36 * u, y0 = hc - 0.18 * HH;
@@ -2296,6 +2297,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       }
       return base;
     };
+    if (o.hat && o.hat.startsWith("mc_")) return mcHat(p, o, { cx, hc, u, HH, crown, ow, R, sag, light2, side });
     if (o.hat === "shako" || o.hat === "shako_tall") {
       const tall = o.hat === "shako_tall", yb = crown + 0.25 * HH, ht = (tall ? 0.66 : 0.56) * HH, wb = 46 * u, wt = 52 * u;
       const body = R([...sag(yb, wb).reverse(), [cx - wt, yb - ht], [cx + wt, yb - ht]]);
@@ -2424,7 +2426,8 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       }
       if (o.igal !== null && !hij) {
         const ig = o.igal ?? "#1c1a20", deg = a * 180 / Math.PI;
-        const ringW = 6.2 * u;
+        const ringW = 6.2 * u * (o.agal === "thin" ? 0.6 : o.agal === "thick" ? 1.55 : 1);
+        if (o.agal === "cords") for (const s2 of [-1, 1]) p.stroke(R([[cx + s2 * 44 * u, crown + 0.13 * HH], [cx + s2 * 54 * u, hc + 0.55 * HH]]), 2.6 * u, ig);
         for (const [dy, k] of [[0.13, 1], [0.055, 0.985]]) {
           const [rx0, ry0] = R([[cx + (side ? 4 * u : 0), crown + dy * HH]])[0];
           const rx = 51 * u * k, ry = 9 * u;
@@ -2727,9 +2730,11 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         p.clip(dp, () => {
           p.band([[300 - 30 * u, chin + 8 * u], [300 + 2 * u, chin + 38 * u], [300 + 30 * u, chin + 8 * u]], "#d9a441", 5 * u, 1.2 * u);
           if (o.sash) p.band([[300 - 44 * u, hipY - 0.2 * HH], [300 + 44 * u, hipY - 0.2 * HH]], o.sash, 0.1 * HH, 1.4 * u);
+          mcRobe(p, o, { chin, HH, u, sole: sole - robeHem * HH });
         });
       }
       p.inkRing(dp, ow, thick);
+      mcChest(p, o, { chin, HH, u });
       if (o.dress) {
         const Sw = { a: 0.37 * W, b: 0.3 * HH, nTop: 2.2, nBot: 2.4, egg: 0.1, asym: 0, rot: 0, noise: 6e-3, seed: seed + 8 };
         const sp = blobPts(300, chin + 0.12 * HH, Sw);
@@ -2783,6 +2788,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
             p.band([[tcx - 1.2 * T.a, ry], [tcx + 1.2 * T.a, ry]], "#f5f4d6", 0.065 * HH, 1.2 * u);
           }
         }
+        if (o.mc && o.torsoMode === "robe") mcRobe(p, o, { chin, HH, u, sole: torsoBot + 0.06 * HH });
         if (o.pocketWatch) p.arc(tcx + 8 * u, chin + 48 * u, 14 * u, 12 * u, 15, 165, 2 * u, "#f0c84b");
         for (let i = 0; i < 4; i++) {
           if (o.tie || o.overalls) break;
@@ -2799,6 +2805,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       if (xray) p.stroke([[tcx, chin + 6 * u], [tcx - 3 * u, chin + 32 * u], [tcx + 2 * u, hipY]], 7 * u, "#fff3a6");
       p.rimLight(tp, jacketCol, light2, 5 * u, 0.78, 0.18);
       p.inkRing(tp, ow, thick, 0.34);
+      mcChest(p, o, { chin, HH, u });
     }
     let didDualNewspaper = false;
     const propArm = arms[arms.length - 1];
@@ -2943,6 +2950,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       p.arc(hxC - 9 * u, hcC - 25 * u, 9 * u, 5 * u, 190, 350, 1.8 * u, INK);
       p.arc(hxC + 7 * u, hcC - 24 * u, 8 * u, 5 * u, 10, 170, 1.8 * u, INK);
     }
+    mcBeard(p, o, hxC, hcC, H2, false);
     faceFront(p, hxC, hcC, W, expr, facing, look, lid, brim, skin, o.moustache, o.build === "stout", o.glasses, o.stubble, mouthOpen, eyeLook, browLift);
     p.rot = null;
     p.xform = null;
@@ -3030,6 +3038,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       p.clip(skirt, () => {
         const mid = (front + back) / 2;
         p.stroke(curve([300 + 4 * u, hipY], [mid + 4 * u, (hipY + hemY) / 2], [mid, hemY]), 1.8 * u, "rgba(31,21,38,0.22)");
+        if (!(o.mc && o.mc.vest && !o.mc.bisht && !o.mc.coat)) mcSide(p, o, 300, topY, hemY + 20 * u, u);
       });
       p.inkRing(skirt, ow, thick);
       for (const L2 of legs) foot(L2);
@@ -3082,6 +3091,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     }
     p.gradFill(tp, o.jacket, mul(o.jacket, SH_CLOTH), light2);
     p.clip(tp, () => {
+      if (o.torsoMode === "robe") mcSide(p, o, tcx, chin - 0.3 * HH, torsoBot + 0.2 * HH, u);
       if (o.belt) p.band([[tcx - 0.65 * T.a, chin - 0.05 * HH], [tcx + 0.75 * T.a, torsoBot - 0.1 * HH]], o.belt, 5.5 * u, 1.8 * u);
       if (o.sash) p.band([[tcx - 1.3 * T.a, torsoBot - 0.32 * HH], [tcx + 1.3 * T.a, torsoBot - 0.32 * HH]], o.sash, 0.13 * HH, 1.8 * u);
       if (!o.dress) for (let i = 0; i < 3; i++) {
@@ -3104,6 +3114,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     p.inkRing(hp, ow, thick);
     hatOn(p, o, hp, H, hx, hc, light2, seed, 1, true);
     const brim = !!o.hat && o.hat !== "hair" && o.hat !== "bonnet" && o.hat !== "cap";
+    mcBeard(p, o, hx, hc, H, true);
     faceSide(p, hx, hc, W, expr, lid, brim, skin, o.moustache, o.build === "stout", mouthOpen);
     p.rot = null;
   };
@@ -6816,10 +6827,51 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       this.badge.visible = true;
     }
     headwear(d) {
-      const H = this.head;
-      if (d.head === "ghutra" || d.head === "shemagh") {
-        const cm = d.head === "shemagh" ? mat("#ffffff", 0.7, { map: checkTex() }) : mat(d.cloth || "#f4f2f6", 0.7);
-        const plain = mat(d.cloth || "#f4f2f6", 0.7), igal = mat("#1c1a1e", 0.45);
+      const H = this.head, c = d.mc;
+      if (c && c.glasses) {
+        const gm = mat("#2a2a32", 0.4);
+        for (const sx of [-1, 1]) mesh(new THREE2.TorusGeometry(0.062, 0.011, 8, 18), gm, H, sx * 0.095, 0.25, 0.232);
+        mesh(new THREE2.BoxGeometry(0.07, 0.013, 0.01), gm, H, 0, 0.26, 0.232);
+      }
+      if (d.head && d.head.startsWith("mc_")) {
+        const col = d.head === "mc_hair" ? d.hair : d.cloth, m = mat(col, 0.6);
+        if (d.head === "mc_hair" || d.head === "mc_fez" || d.head === "mc_chef") {
+          const hm = mat(d.hair, 0.8);
+          mesh(RB(0.5, 0.14, 0.46, 0.06), hm, H, 0, 0.43, -0.02);
+          mesh(RB(0.5, d.female ? 0.62 : 0.36, 0.08, 0.03), hm, H, 0, d.female ? 0.16 : 0.28, -0.22);
+          for (const sx of [-1, 1]) mesh(RB(0.06, d.female ? 0.56 : 0.26, 0.4, 0.02), hm, H, sx * 0.245, d.female ? 0.19 : 0.33, -0.03);
+        }
+        if (d.head === "mc_fez") mesh(new THREE2.CylinderGeometry(0.17, 0.21, 0.24, 20), m, H, 0, 0.6, -0.02);
+        if (d.head === "mc_chef") {
+          mesh(new THREE2.CylinderGeometry(0.22, 0.22, 0.2, 20), m, H, 0, 0.56, -0.02);
+          mesh(new THREE2.SphereGeometry(0.27, 16, 12), m, H, 0, 0.72, -0.02).scale.y = 0.6;
+        }
+        if (d.head === "mc_cap" || d.head === "mc_police") {
+          mesh(RB(0.52, 0.17, 0.48, 0.07), m, H, 0, 0.48, -0.01);
+          mesh(RB(0.34, 0.035, 0.2, 0.015), mat(d.head === "mc_police" ? "#14161c" : col, 0.5), H, 0, 0.43, 0.3);
+          if (d.head === "mc_police") mesh(new THREE2.SphereGeometry(0.04, 10, 8), mat("#e8c45a", 0.3, { metalness: 0.7 }), H, 0, 0.5, 0.235);
+        }
+        if (d.head === "mc_hardhat") {
+          mesh(new THREE2.SphereGeometry(0.31, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), m, H, 0, 0.42, -0.01);
+          mesh(new THREE2.CylinderGeometry(0.36, 0.36, 0.035, 24), m, H, 0, 0.43, -0.01);
+        }
+      } else if (d.head === "ghutra" || d.head === "shemagh") {
+        const cm = d.head === "shemagh" ? mat("#ffffff", 0.7, { map: c ? canvasTex(128, 128, (g) => {
+          g.fillStyle = "#f6f4f2";
+          g.fillRect(0, 0, 128, 128);
+          g.strokeStyle = c.check;
+          g.lineWidth = 3.4;
+          g.beginPath();
+          for (let k = -128; k <= 256; k += 16) {
+            g.moveTo(k, 0);
+            g.lineTo(k + 128, 128);
+            g.moveTo(k, 128);
+            g.lineTo(k + 128, 0);
+          }
+          g.stroke();
+        }) : checkTex() }) : mat(d.cloth || "#f4f2f6", 0.7);
+        const plain = mat(d.cloth || "#f4f2f6", 0.7), igal = mat(c && c.agal === "gold" ? "#d9a62e" : "#1c1a1e", 0.45);
+        if (c && c.agal === "cords") for (const sx of [-1, 1]) mesh(RB(0.025, 0.5, 0.025, 0.01), igal, H, sx * 0.2, 0.3, -0.31);
         mesh(RB(0.54, 0.17, 0.5, 0.07), cm, H, 0, 0.47, -0.01);
         for (let i = 0; i < 5; i++) {
           const f = mesh(new THREE2.CylinderGeometry(0.035, 0.035, 0.11, 8), cm, H, -0.2 + i * 0.1, 0.42, 0.225);
@@ -6831,8 +6883,8 @@ if(window.__studioStarted)return;window.__studioStarted=true;
         }
         const back = mesh(taper2(0.56, 0.08, 0.66, 0.1, 0.86), d.head === "shemagh" ? cm : plain, H, 0, 0.05, -0.25);
         back.rotation.x = 0.08;
-        for (const y of [0.5, 0.575]) {
-          const r = mesh(new THREE2.TorusGeometry(0.37, 0.032, 8, 4), igal, H, 0, y, -0.01);
+        for (const y of c && c.agal === "none" ? [] : [0.5, 0.575]) {
+          const r = mesh(new THREE2.TorusGeometry(0.37, c && c.agal === "thin" ? 0.02 : c && c.agal === "thick" ? 0.048 : 0.032, 8, 4), igal, H, 0, y, -0.01);
           r.rotation.set(Math.PI / 2, 0, Math.PI / 4);
           r.scale.set(1, 0.95, 1);
         }
@@ -6880,8 +6932,8 @@ if(window.__studioStarted)return;window.__studioStarted=true;
       }
       if (d.beard) {
         const bm2 = mat(d.beard, 0.8);
-        mesh(RB(0.44, 0.22, 0.14, 0.05), bm2, H, 0, 0.06, 0.17);
-        const tip = mesh(new THREE2.ConeGeometry(0.17, 0.3, 4), bm2, H, 0, -0.17, 0.17);
+        mesh(RB(0.44, d.mc ? 0.11 : 0.22, 0.14, 0.04), bm2, H, 0, d.mc ? 0 : 0.06, 0.17);
+        const tip = mesh(new THREE2.ConeGeometry(0.17, d.mc ? 0.2 : 0.3, 4), bm2, H, 0, d.mc ? -0.13 : -0.17, 0.17);
         tip.rotation.set(Math.PI, Math.PI / 4, 0);
         tip.scale.set(1.3, 1, 0.6);
       }
@@ -8404,6 +8456,442 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     { id: "anak", name: "\u064A\u0648\u0633\u0641", role: "\u0637\u0641\u0644 \xB7 \u0637\u0627\u0642\u064A\u0629", en: ["Yousef", "Kid \xB7 kufi cap"], outfit: { ...ANAK }, voice: "Leda", pitch: 1.45 }
   ];
   var castOf = (id) => CAST.find((c) => c.id === id) || CAST[0];
+  /*MYCHAR-START*/
+  // ===== My own characters ("Create your character"), up to 3 per user. Source: template/mychar.js =====
+  var MC_KEY = "sawalefMyChars", MC_MAX = 3;
+  var MC_SKINS = ["#fbe3cd", "#f1c8a2", "#dba67c", "#b97f57", "#8a5a3b"];
+  var MC_CLOTH = ["#f7f5ef", "#ece6d6", "#d9c7a3", "#9db4c8", "#8c8f96", "#6b4a35", "#2b3a55", "#2f6b52", "#7a2e3a", "#b5547a", "#6c4a8c", "#22202a"];
+  var MC_HEADC = ["#ffffff", "#efe6d2", "#c8343a", "#22202a", "#2f6b52", "#2b4d8c", "#b5547a", "#6c4a8c", "#e8b23a"];
+  var MC_HAIRC = ["#1e1410", "#3a2416", "#6b4226", "#8f8a86", "#eeece6"];
+  var MC_HEADS = [
+    ["ghutra", "غترة", "Ghutra"], ["shemagh", "شماغ", "Shemagh"], ["turban", "عمامة", "Turban"], ["kufi", "طاقية", "Kufi"],
+    ["fez", "طربوش", "Fez"], ["hijab", "حجاب", "Hijab"], ["hair", "بدون غطاء", "Hair only"], ["cap", "كاب", "Cap"],
+    ["police", "قبعة شرطة", "Police cap"], ["hardhat", "خوذة", "Hard hat"], ["chef", "قبعة طباخ", "Chef hat"]
+  ];
+  var MC_AGALS = [["classic", "أسود مزدوج", "Classic"], ["thin", "رفيع", "Thin"], ["thick", "عريض", "Thick"], ["gold", "ملكي ذهبي", "Royal gold"], ["cords", "بخيوط متدلية", "With cords"], ["none", "بدون", "None"]];
+  var MC_CHECKS = [["#c8343a", "أحمر", "Red"], ["#2b2730", "أسود", "Black"], ["#2f6b52", "أخضر", "Green"], ["#2b4d8c", "أزرق", "Blue"]];
+  var MC_BEARDS = [["none", "بدون", "None"], ["mustache", "شارب", "Moustache"], ["short", "لحية خفيفة", "Short beard"], ["full", "لحية كاملة", "Full beard"]];
+  var MC_AGES = [["kid", "طفل", "Child"], ["adult", "بالغ", "Adult"], ["elder", "كبير السن", "Elder"]];
+  var MC_BASE = { female: false, age: "adult", clothes: "thobe", robe: "#f7f5ef", head: "ghutra", headColor: "#ffffff", check: "#c8343a", agal: "classic", bisht: "", vest: "", coat: false, apron: "", tassel: false, steth: false, badge: false, beard: "mustache", glasses: false, skin: "#f1c8a2", hairColor: "#1e1410" };
+  // [id, group, Arabic, English, emoji, settings]
+  var MC_PRESETS = [
+    ["sa_man", "me", "سعودي · غترة", "Saudi · ghutra", "🇸🇦", {}],
+    ["sa_shemagh", "me", "سعودي · شماغ", "Saudi · shemagh", "🇸🇦", { head: "shemagh", beard: "short" }],
+    ["sa_bisht", "me", "بشت ملكي", "Bisht (formal)", "👑", { bisht: "#3b2a20", agal: "gold", beard: "full" }],
+    ["ae_man", "me", "إماراتي · كندورة", "Emirati · kandura", "🇦🇪", { tassel: true, agal: "cords", beard: "short" }],
+    ["om_man", "me", "عُماني · مصر", "Omani · mussar", "🇴🇲", { head: "turban", headColor: "#7a2e3a", robe: "#ece6d6", tassel: true, beard: "full" }],
+    ["jo_man", "me", "شامي · كوفية", "Levant · keffiyeh", "🇯🇴", { head: "shemagh", check: "#2b2730", agal: "thick", robe: "#6b4a35" }],
+    ["eg_man", "me", "مصري · جلابية", "Egyptian · galabeya", "🇪🇬", { head: "turban", headColor: "#efe6d2", robe: "#2b3a55" }],
+    ["ma_man", "me", "مغربي · جلابة", "Moroccan · djellaba", "🇲🇦", { head: "fez", headColor: "#c8343a", robe: "#d9c7a3" }],
+    ["sa_woman", "me", "عباءة وحجاب", "Abaya & hijab", "🧕", { female: true, robe: "#22202a", head: "hijab", headColor: "#22202a", beard: "none" }],
+    ["ae_woman", "me", "عباءة مطرزة", "Embroidered abaya", "🧕", { female: true, robe: "#2b3a55", head: "hijab", headColor: "#b5547a", beard: "none" }],
+    ["ma_woman", "me", "قفطان مغربي", "Moroccan kaftan", "🇲🇦", { female: true, robe: "#2f6b52", head: "hijab", headColor: "#e8b23a", beard: "none" }],
+    ["boy", "kid", "ولد · طاقية", "Boy · kufi", "👦", { age: "kid", head: "kufi", beard: "none" }],
+    ["boy_shemagh", "kid", "ولد · شماغ", "Boy · shemagh", "👦", { age: "kid", head: "shemagh", beard: "none" }],
+    ["girl", "kid", "بنت · فستان", "Girl · dress", "👧", { age: "kid", female: true, robe: "#b5547a", head: "hair", hairColor: "#3a2416", beard: "none" }],
+    ["girl_hijab", "kid", "بنت · حجاب", "Girl · hijab", "👧", { age: "kid", female: true, robe: "#6c4a8c", head: "hijab", headColor: "#efe6d2", beard: "none" }],
+    ["grandpa", "elder", "جدّ", "Grandfather", "👴", { age: "elder", head: "shemagh", beard: "full", hairColor: "#eeece6", glasses: true, bisht: "#6b4a35" }],
+    ["grandma", "elder", "جدّة", "Grandmother", "👵", { age: "elder", female: true, robe: "#6b4a35", head: "hijab", headColor: "#efe6d2", glasses: true, beard: "none" }],
+    ["police", "job", "شرطي", "Police officer", "👮", { clothes: "uniform", robe: "#6f7d52", head: "police", headColor: "#3d4a2c", badge: true }],
+    ["doctor", "job", "طبيب", "Doctor", "🩺", { coat: true, steth: true, glasses: true, head: "shemagh", beard: "short" }],
+    ["nurse", "job", "ممرضة", "Nurse", "💉", { female: true, clothes: "uniform", robe: "#9db4c8", head: "hijab", headColor: "#ffffff", steth: true, beard: "none" }],
+    ["qahwaji", "job", "قهوجي", "Coffee server", "☕", { robe: "#f7f5ef", head: "kufi", headColor: "#ffffff", vest: "#7a2e3a" }],
+    ["delivery", "job", "مندوب توصيل", "Delivery rider", "🛵", { clothes: "uniform", robe: "#2f6b52", head: "cap", headColor: "#e8b23a", vest: "#e8b23a" }],
+    ["engineer", "job", "مهندس موقع", "Site engineer", "👷", { head: "hardhat", headColor: "#ffffff", vest: "#f08a24", beard: "short" }],
+    ["worker", "job", "عامل بناء", "Construction worker", "🚧", { clothes: "uniform", robe: "#2b3a55", head: "hardhat", headColor: "#e8b23a", vest: "#c6e23a", skin: "#dba67c" }],
+    ["chef", "job", "طباخ", "Chef", "👨‍🍳", { clothes: "uniform", robe: "#f7f5ef", head: "chef", headColor: "#ffffff", apron: "#7a2e3a" }],
+    ["merchant", "job", "تاجر", "Merchant", "🛍️", { head: "shemagh", check: "#2b2730", vest: "#6b4a35", beard: "full" }],
+    ["teacher", "job", "معلّمة", "Teacher", "📚", { female: true, robe: "#2f6b52", head: "hijab", headColor: "#efe6d2", glasses: true, beard: "none" }],
+    ["pilot", "job", "طيّار", "Pilot", "✈️", { clothes: "uniform", robe: "#2b3a55", head: "police", headColor: "#1f2a44", badge: true }]
+  ];
+  var mcConfig = (preset) => ({ ...MC_BASE, ...(MC_PRESETS.find((x) => x[0] === preset) || MC_PRESETS[0])[5] });
+  var mcStored = [];
+  try {
+    const v = JSON.parse(localStorage.getItem(MC_KEY) || "[]");
+    if (Array.isArray(v)) mcStored = v.filter((c) => c && /^my[a-z0-9]+$/.test(c.id)).slice(0, MC_MAX);
+  } catch {
+  }
+  function mcOutfit(c) {
+    const uni = c.clothes === "uniform", robe = c.robe;
+    const o = { jacket: robe, pants: uni ? mul(robe, [0.6, 0.6, 0.65]) : robe, boots: c.female ? "#2a1f28" : "#6b4a2e", skin: c.skin, mc: c, collar: !uni ? !c.female : true };
+    if (!uni) o.torsoMode = "robe";
+    else {
+      if (c.vest) o.vest = c.vest;
+      o.waistBelt = true;
+    }
+    if (c.age === "kid") {
+      o.build = "kid";
+      o.blush = true;
+    }
+    if (c.female) o.blush = true;
+    if (c.head === "ghutra" || c.head === "shemagh") {
+      o.hat = "ghutra";
+      o.ghutra = c.head === "ghutra" ? c.headColor : "#ffffff";
+      if (c.head === "shemagh") o.ghutraCheck = c.check;
+      o.igal = c.agal === "none" ? null : c.agal === "gold" ? "#d9a62e" : "#1c1a20";
+      o.agal = c.agal;
+    } else if (c.head === "turban") {
+      o.hat = "sorban";
+      o.sorban = c.headColor;
+      o.sorbanCap = "#ffffff";
+      o.sorbanTail = true;
+    } else if (c.head === "kufi") {
+      o.hat = "kopiah";
+      o.sorbanCap = c.headColor;
+      o.cap = "#d9a441";
+    } else if (c.head === "hijab") {
+      o.hat = "hijab";
+      o.ghutra = c.headColor;
+    } else if (c.head === "cap") {
+      o.hat = "cap";
+      o.cap = c.headColor;
+    } else if (c.head === "hair") {
+      o.hat = "hair";
+      o.hair = c.hairColor;
+      o.longHair = c.female;
+    } else o.hat = "mc_" + c.head;
+    if (c.beard !== "none") o.moustache = c.hairColor;
+    if (c.glasses) o.glasses = "round";
+    return o;
+  }
+  function mcBlock(c) {
+    const uni = c.clothes === "uniform";
+    const d = { skin: c.skin, thobe: c.robe, shoes: "#3a2a24", scale: c.age === "kid" ? 0.74 : c.female ? 0.95 : 1.02, hair: c.hairColor, head: c.head === "police" ? "mc_police" : c.head === "hardhat" || c.head === "chef" || c.head === "fez" || c.head === "cap" || c.head === "hair" ? "mc_" + c.head : c.head, cloth: c.headColor, female: c.female, mc: c };
+    if (c.female) d.trim = "#d9a43a";
+    if (c.coat) d.coat = ["#ffffff", "#c9d2da"];
+    else if (c.bisht) d.coat = [c.bisht, "#d9a43a"];
+    if (c.vest) d.vest = c.vest;
+    if (c.beard === "full") d.beard = c.hairColor;
+    if (c.beard === "short") d.goatee = true;
+    if (c.beard !== "none") d.mustache = c.age === "elder" ? "white" : c.beard === "full" ? "big" : "thin";
+    if (c.age === "elder") d.brow = c.hairColor;
+    if (uni) d.sleeve = c.robe;
+    return d;
+  }
+  function mcVoice(c) {
+    if (c.age === "kid") return c.female ? ["Leda", 1.55] : ["Leda", 1.42];
+    if (c.female) return c.age === "elder" ? ["Aoede", 0.95] : ["Kore", 1.2];
+    if (c.age === "elder") return ["Charon", 0.75];
+    return c.beard === "full" ? ["Orus", 0.85] : ["Puck", 1];
+  }
+  function mcEntry(s) {
+    const c = { ...MC_BASE, ...s.cfg }, p = MC_PRESETS.find((x) => x[0] === s.preset) || MC_PRESETS[0], v = mcVoice(c);
+    return { id: s.id, name: s.name, role: "شخصيتي · " + p[2], en: [s.name, "My character · " + p[3]], outfit: mcOutfit(c), voice: v[0], pitch: v[1], mine: true };
+  }
+  function mcRegister() {
+    for (let i = CAST.length - 1; i >= 0; i--) if (CAST[i].mine) {
+      delete BLOCK[CAST[i].id];
+      CAST.splice(i, 1);
+    }
+    for (const s of mcStored) {
+      CAST.push(mcEntry(s));
+      BLOCK[s.id] = mcBlock({ ...MC_BASE, ...s.cfg });
+    }
+  }
+  mcRegister();
+
+  // ---- extra cartoon drawing: agal styles, bisht / coat / vest on the thobe, new hats, beard ----
+  function mcRobe(p, o, g) {
+    const c = o.mc, { chin, HH, u, sole } = g;
+    if (!c) return;
+    const bot = sole, top = chin - 0.1 * HH;
+    const panel = (s, inner, col) => p.poly([[300 + s * inner * u, top], [300 + s * 80 * u, top], [300 + s * 90 * u, bot], [300 + s * (inner + 7) * u, bot]], col, 0);
+    if (c.vest) {
+      for (const s of [-1, 1]) {
+        p.poly([[300 + s * 10 * u, top], [300 + s * 60 * u, top], [300 + s * 66 * u, chin + 0.62 * HH], [300 + s * 10 * u, chin + 0.62 * HH]], c.vest, 1.6 * u);
+      }
+      if (c.head === "hardhat" || c.head === "cap") for (const ry of [0.34, 0.5]) p.band([[300 - 64 * u, chin + ry * HH], [300 + 64 * u, chin + ry * HH]], "#f5f4d6", 0.055 * HH, 1.2 * u);
+    }
+    const coat = c.coat ? "#ffffff" : c.bisht;
+    if (coat) for (const s of [-1, 1]) {
+      panel(s, 17, coat);
+      p.stroke([[300 + s * 17 * u, top], [300 + s * 24 * u, bot]], c.coat ? 1.8 * u : 4.4 * u, c.coat ? INK : "#d9a43a");
+    }
+    if (c.apron) p.poly([[300 - 26 * u, chin + 0.3 * HH], [300 + 26 * u, chin + 0.3 * HH], [300 + 36 * u, bot - 0.25 * HH], [300 - 36 * u, bot - 0.25 * HH]], c.apron, 2 * u);
+    if (c.tassel) {
+      p.stroke([[300 + 3 * u, chin + 0.04 * HH], [300 + 8 * u, chin + 0.42 * HH]], 2.2 * u, "#b9b2a4");
+      p.ell(300 + 8 * u, chin + 0.47 * HH, 4 * u, 8 * u, "#efe9dc", 1.6 * u);
+    }
+    if (c.female) p.band([[300, chin + 0.1 * HH], [300, bot]], "#d9a43a", 5 * u, 1.2 * u);
+  }
+  // the same coat or vest seen from the side (walking)
+  function mcSide(p, o, x, y0, y1, u) {
+    const c = o.mc;
+    if (!c) return;
+    const col = c.coat ? "#ffffff" : c.bisht || c.vest;
+    if (!col) return;
+    p.poly([[x - 200 * u, y0], [x + 6 * u, y0], [x + 14 * u, y1], [x - 200 * u, y1]], col, 0);
+    p.stroke([[x + 6 * u, y0], [x + 14 * u, y1]], c.coat ? 1.8 * u : 4.4 * u, c.coat ? INK : "#d9a43a");
+  }
+  function mcChest(p, o, g) {
+    const c = o.mc, { chin, HH, u } = g;
+    if (!c) return;
+    if (c.steth) {
+      p.stroke([[300 - 14 * u, chin], [300 - 18 * u, chin + 0.24 * HH], [300, chin + 0.36 * HH], [300 + 18 * u, chin + 0.24 * HH], [300 + 14 * u, chin]], 3.2 * u, "#3a4152");
+      p.ell(300, chin + 0.39 * HH, 5.5 * u, 5.5 * u, "#c9ccd2", 2 * u);
+    }
+    if (c.badge) {
+      p.ell(300 + 22 * u, chin + 0.18 * HH, 6.5 * u, 7.5 * u, "#e8c45a", 2 * u);
+      p.dot(300 + 22 * u, chin + 0.18 * HH, 2.2 * u, "#8a6a1e");
+    }
+  }
+  function mcBeard(p, o, hx, hc, H, side) {
+    const c = o.mc;
+    if (!c || c.beard !== "full" && c.beard !== "short") return;
+    const full = c.beard === "full", u = H.a / 50, col = c.hairColor, pts = [];
+    const from = side ? 20 : 12, to = side ? 105 : 168;
+    for (let i = 0; i <= 16; i++) {
+      const a = (from + (to - from) * i / 16) * Math.PI / 180;
+      pts.push([hx + Math.cos(a) * H.a * 0.99, hc + Math.sin(a) * H.b * (full ? 1.2 : 1.03)]);
+    }
+    if (side) pts.push([hx + 4 * u, hc + 20 * u], [hx + 28 * u, hc + 26 * u]);
+    else pts.push([hx - 34 * u, hc + 16 * u], [hx - 17 * u, hc + 30 * u], [hx, hc + 33 * u], [hx + 17 * u, hc + 30 * u], [hx + 34 * u, hc + 16 * u]);
+    p.poly(pts, col, 2.4 * u);
+  }
+  function mcHat(p, o, g) {
+    const { cx, hc, u, HH, crown, ow, R, sag, light2, side } = g;
+    const col = o.mc.headColor, dark = mul(col, [0.62, 0.62, 0.68]);
+    const dome = (yb, w, h) => R([...sag(yb, w).reverse(), ...ellPts(cx, yb - 4 * u, w, h, 180, 360, 0, 24)]);
+    if (o.hat === "mc_fez") {
+      const yb = crown + 0.27 * HH, body = R([...sag(yb, 34 * u).reverse(), [cx - 26 * u, yb - 0.4 * HH], [cx + 26 * u, yb - 0.4 * HH]]);
+      p.shadedFill(body, col, dark, light2, 34 * u, 0.35);
+      p.poly(body, null, ow);
+      p.stroke(R([[cx, yb - 0.4 * HH], [cx + 34 * u, yb - 0.3 * HH], [cx + 37 * u, yb - 0.08 * HH]]), 3 * u, "#1c1a20");
+    } else if (o.hat === "mc_hardhat") {
+      const yb = crown + 0.3 * HH, body = dome(yb, 52 * u, 0.4 * HH);
+      p.shadedFill(body, col, dark, light2, 52 * u, 0.35);
+      p.poly(body, null, ow);
+      p.band(R([[cx - 62 * u + (side ? 8 * u : 0), yb], [cx + 62 * u + (side ? 8 * u : 0), yb]]), col, 8 * u, 2.4 * u, "round");
+      p.stroke(R([[cx, yb - 0.4 * HH], [cx, yb - 6 * u]]), 5 * u, dark);
+    } else if (o.hat === "mc_chef") {
+      const yb = crown + 0.24 * HH;
+      for (const [dx, dy, r] of [[-30, 0.42, 26], [30, 0.42, 26], [0, 0.54, 31]]) p.ell(cx + dx * u, yb - dy * HH, r * u, r * u, col, ow * 0.8);
+      const band = R([[cx - 40 * u, yb], [cx + 40 * u, yb], [cx + 42 * u, yb - 0.36 * HH], [cx - 42 * u, yb - 0.36 * HH]]);
+      p.shadedFill(band, col, mul(col, SH_CLOTH), light2, 42 * u, 0.25);
+      p.poly(band, null, ow);
+    } else if (o.hat === "mc_police") {
+      const yb = crown + 0.28 * HH, top = R([...sag(yb, 46 * u).reverse(), [cx - 58 * u, yb - 0.34 * HH], [cx, yb - 0.42 * HH], [cx + 58 * u, yb - 0.34 * HH]]);
+      p.shadedFill(top, col, dark, light2, 56 * u, 0.4);
+      p.poly(top, null, ow);
+      p.band(R([[cx - 46 * u, yb - 4 * u], [cx + 46 * u, yb - 4 * u]]), "#151920", 0.1 * HH, 1.2 * u);
+      const [bx, by] = R([[cx, yb - 0.24 * HH]])[0];
+      p.ell(bx, by, 7 * u, 8 * u, "#e8c45a", 2 * u);
+      const [px, py] = R([[cx + (side ? 34 * u : 0), yb + 2 * u]])[0];
+      p.ell(px, py, (side ? 24 : 34) * u, 0.05 * HH, "#14161c", 2.8 * u, 0, 180, 0);
+    }
+  }
+  // ---- "Create your character" window. Source: template/mychar_ui.js ----
+  var mcDraft = null, mcTab = "me", mcView = "toon";
+  function mcForget(id) {
+    delete avatars[id];
+    delete avatars["toon" + id];
+    delete avatars["block" + id];
+    thumbs = {};
+    if (BAV[id]) {
+      scene3.remove(BAV[id].root);
+      delete BAV[id];
+    }
+    for (const c of cards) c.last = "";
+  }
+  function mcPersist() {
+    try {
+      localStorage.setItem(MC_KEY, JSON.stringify(mcStored));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function mcRefresh(id) {
+    mcRegister();
+    mcForget(id);
+    if (VIEW === "home") renderHome();
+    else if (P.scenes.length) changed();
+  }
+  function mcNew(preset) {
+    const p = MC_PRESETS.find((x) => x[0] === preset) || MC_PRESETS[0];
+    return { id: "", preset: p[0], name: "", cfg: mcConfig(p[0]) };
+  }
+  function mcSave() {
+    const d = mcDraft, p = MC_PRESETS.find((x) => x[0] === d.preset) || MC_PRESETS[0];
+    if (!d.id && mcStored.length >= MC_MAX) return mcNote(t("عندك ٣ شخصيات. احذف واحدة أولاً.", "You already have 3 characters. Delete one first."));
+    const rec = { id: d.id || "my" + Date.now().toString(36), preset: d.preset, name: d.name.trim().slice(0, 24) || t(p[2], p[3]), cfg: { ...d.cfg } };
+    const at = mcStored.findIndex((x) => x.id === rec.id);
+    if (at < 0) mcStored.push(rec);
+    else mcStored[at] = rec;
+    d.id = rec.id;
+    d.name = rec.name;
+    const ok = mcPersist();
+    mcRefresh(rec.id);
+    mcPaint();
+    mcNote(ok ? t("تم الحفظ ✓ تلقاها في «أضف شخصية» والذكاء الاصطناعي يستخدمها في القصص.", "Saved ✓ It is now under “Add a character”, and the AI script writer uses it.") : t("المتصفح ما يسمح بالحفظ، تبقى الشخصية لين تسكر الصفحة.", "This browser blocks saving, so the character lasts until you close the page."));
+  }
+  function mcDelete() {
+    const id = mcDraft.id;
+    if (!id) return;
+    mcStored = mcStored.filter((x) => x.id !== id);
+    mcPersist();
+    // scenes that used it fall back to the host
+    for (const s of P.scenes) {
+      const gone = s.cast.some((k) => k.who === id);
+      if (!gone) continue;
+      const to = s.cast.some((k) => k.who === "host") ? "" : "host";
+      for (const l of s.lines) if (l.who === id) {
+        l.who = to || "host";
+        l.voice = null;
+      }
+      s.cast = to ? s.cast.map((k) => k.who === id ? { ...k, who: to } : k) : s.cast.filter((k) => k.who !== id);
+    }
+    mcDraft = mcNew("sa_man");
+    mcRefresh(id);
+    mcPaint();
+  }
+  function mcNote(msg) {
+    const n = document.getElementById("mcNote");
+    if (n) n.textContent = msg;
+  }
+  function mcDrawToon(canvas, cfg, crop) {
+    const c = document.createElement("canvas");
+    c.width = 600;
+    c.height = 1120;
+    bodyFront(new Pen(c.getContext("2d")), mcOutfit(cfg), { soleY: 1080, mode: "stand", expr: "smile", seed: 3 });
+    const g = canvas.getContext("2d"), kid = cfg.age === "kid";
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    if (crop) {
+      const sz = kid ? 310 : 350, cy = kid ? 530 : 360;
+      g.drawImage(c, 300 - sz / 2, cy - sz / 2, sz, sz, 0, 0, canvas.width, canvas.height);
+    } else g.drawImage(c, 50, 100, 500, 1020, 0, 0, canvas.width, canvas.height);
+  }
+  function mcPreview() {
+    const box = document.getElementById("mcStage");
+    if (!box) return;
+    if (mcView === "block") {
+      const keep = BLOCK.__preview;
+      BLOCK.__preview = mcBlock(mcDraft.cfg);
+      const url = blockPortrait("__preview", "#f3d58a", 520, 5.4);
+      if (keep) BLOCK.__preview = keep;
+      else delete BLOCK.__preview;
+      box.innerHTML = `<img alt="" src="${url}">`;
+    } else {
+      box.innerHTML = `<canvas width="500" height="1020"></canvas>`;
+      mcDrawToon(box.firstChild, mcDraft.cfg, false);
+    }
+  }
+  function mcPaint() {
+    const root = document.getElementById("mcwin");
+    if (!root) return;
+    const d = mcDraft, c = d.cfg;
+    const chips = (key, list, val) => list.map(([v, ar, en]) => `<button class="mcchip${val === v ? " on" : ""}" data-set="${key}" data-val="${v}">${t(ar, en)}</button>`).join("");
+    const dots = (key, list, val, none) => (none ? `<button class="mcchip${!val ? " on" : ""}" data-set="${key}" data-val="">${t("بدون", "None")}</button>` : "") + list.map((v) => `<button class="mcdot${val === v ? " on" : ""}" style="background:${v}" data-set="${key}" data-val="${v}" aria-label="${v}"></button>`).join("");
+    const row = (label, html) => `<div class="mcrow"><div class="mclbl">${label}</div><div class="mcopts">${html}</div></div>`;
+    const cloth = c.head === "ghutra" || c.head === "shemagh";
+    const scroll = root.querySelector(".mcside")?.scrollTop || 0;
+    root.innerHTML = `<div class="mcbox" dir="${UI === "ar" ? "rtl" : "ltr"}">
+<div class="mchead"><b>✨ ${t("أنشئ شخصيتك", "Create your character")}</b>
+<div class="mcslots">${mcStored.map((s) => `<button class="mcslot${d.id === s.id ? " on" : ""}" data-slot="${s.id}"><canvas width="96" height="96" data-face="${s.id}"></canvas><span>${esc(s.name)}</span></button>`).join("")}${mcStored.length < MC_MAX ? `<button class="mcslot${!d.id ? " on" : ""}" data-new><i>＋</i><span>${t("جديدة", "New")}</span></button>` : ""}<em>${mcStored.length}/${MC_MAX}</em></div>
+<button class="mcx" data-close aria-label="close">✕</button></div>
+<div class="mcbody">
+<div class="mcleft"><div class="mcstage" id="mcStage"></div>${PLAN_BASIC ? "" : `<div class="mcopts mcviews">${chips("__view", [["toon", "كرتون", "Toon"], ["block", "مكعبات", "Block"]], mcView)}</div>`}</div>
+<div class="mcside">
+<div class="mcopts mctabs">${chips("__tab", [["me", "الشرق الأوسط", "Middle East"], ["kid", "أطفال", "Kids"], ["elder", "كبار السن", "Elders"], ["job", "المهن", "Jobs"]], mcTab)}</div>
+<div class="mcgrid">${MC_PRESETS.filter((p) => p[1] === mcTab).map((p) => `<button class="mcpre${d.preset === p[0] ? " on" : ""}" data-preset="${p[0]}"><i>${p[4]}</i><span>${t(p[2], p[3])}</span></button>`).join("")}</div>
+${row(t("الاسم", "Name"), `<input id="mcName" maxlength="24" value="${esc(d.name)}" placeholder="${t("مثلاً: أبو فهد", "e.g. Abu Fahad")}">`)}
+${row(t("العمر", "Age"), chips("age", MC_AGES, c.age))}
+${row(t("اللبس", "Outfit"), chips("clothes", [["thobe", "ثوب / عباءة", "Thobe / abaya"], ["uniform", "زي عمل", "Work uniform"]], c.clothes))}
+${row(t("لون اللبس", "Clothes colour"), dots("robe", MC_CLOTH, c.robe))}
+${row(t("غطاء الرأس", "Headwear"), chips("head", MC_HEADS, c.head))}
+${c.head === "shemagh" ? row(t("لون الشماغ", "Shemagh pattern"), chips("check", MC_CHECKS, c.check)) : c.head === "hair" ? "" : row(t("لون الغطاء", "Headwear colour"), dots("headColor", MC_HEADC, c.headColor))}
+${cloth ? row(t("العقال", "Agal"), chips("agal", MC_AGALS, c.agal)) : ""}
+${c.clothes === "thobe" ? row(t("البشت", "Bisht"), dots("bisht", ["#22202a", "#3b2a20", "#6b4a35", "#c8a36a", "#2b3a55"], c.bisht, true)) : ""}
+${row(t("صديري / سترة", "Vest"), dots("vest", ["#7a2e3a", "#6b4a35", "#f08a24", "#c6e23a", "#2b3a55"], c.vest, true))}
+${c.female ? "" : row(t("اللحية", "Beard"), chips("beard", MC_BEARDS, c.beard))}
+${row(t("لون الشعر", "Hair colour"), dots("hairColor", MC_HAIRC, c.hairColor))}
+${row(t("البشرة", "Skin"), dots("skin", MC_SKINS, c.skin))}
+${row(t("نظارة", "Glasses"), chips("glasses", [["", "بدون", "No"], ["1", "نظارة", "Yes"]], c.glasses ? "1" : ""))}
+</div></div>
+<div class="mcfoot"><span id="mcNote"></span>${d.id ? `<button class="mcbtn ghost" data-del>${t("حذف", "Delete")}</button>` : ""}<button class="mcbtn" data-save>${d.id ? t("حفظ التعديل", "Save changes") : t("احفظ الشخصية", "Save character")}</button></div></div>`;
+    root.querySelector(".mcside").scrollTop = scroll;
+    for (const cv of root.querySelectorAll("[data-face]")) {
+      const s = mcStored.find((x) => x.id === cv.dataset.face);
+      mcDrawToon(cv, { ...MC_BASE, ...s.cfg }, true);
+    }
+    root.querySelector("#mcName").oninput = (e) => d.name = e.target.value;
+    mcPreview();
+  }
+  function mcClick(e) {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const d = b.dataset;
+    if ("close" in d) return mcClose();
+    if ("save" in d) return mcSave();
+    if ("del" in d) {
+      if (b.dataset.sure) return mcDelete();
+      b.dataset.sure = "1";
+      b.textContent = t("اضغط مرة ثانية للحذف", "Tap again to delete");
+      return;
+    }
+    if ("new" in d) mcDraft = mcNew(mcDraft.preset);
+    else if (d.slot) {
+      const s = mcStored.find((x) => x.id === d.slot);
+      mcDraft = { id: s.id, preset: s.preset, name: s.name, cfg: { ...MC_BASE, ...s.cfg } };
+      mcTab = (MC_PRESETS.find((x) => x[0] === s.preset) || MC_PRESETS[0])[1];
+    } else if (d.preset) {
+      mcDraft.preset = d.preset;
+      mcDraft.cfg = mcConfig(d.preset);
+    } else if (d.set === "__view") mcView = d.val;
+    else if (d.set === "__tab") mcTab = d.val;
+    else if (d.set === "glasses") mcDraft.cfg.glasses = !!d.val;
+    else if (d.set) mcDraft.cfg[d.set] = d.val;
+    else return;
+    mcPaint();
+  }
+  function mcClose() {
+    document.getElementById("mcwin")?.remove();
+  }
+  function mcOpen() {
+    mcClose();
+    if (!document.getElementById("mccss")) {
+      const st = document.createElement("style");
+      st.id = "mccss";
+      st.textContent = `#mcwin{position:fixed;inset:0;z-index:2000;background:rgba(5,10,20,.72);display:flex;align-items:center;justify-content:center;padding:12px;color:#eef2f8;font-size:14px}
+#mcwin button{cursor:pointer;font:inherit;color:inherit;border:1px solid #33415c;background:#1b2437;border-radius:10px}
+#mcwin .mcbox{width:min(980px,100%);height:min(720px,100%);background:#111827;border:1px solid #2b3750;border-radius:16px;display:flex;flex-direction:column;overflow:hidden}
+#mcwin .mchead,#mcwin .mcfoot{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #2b3750;flex-wrap:wrap}
+#mcwin .mcfoot{border:0;border-top:1px solid #2b3750}
+#mcwin .mcslots{display:flex;gap:6px;align-items:center;flex:1;flex-wrap:wrap}
+#mcwin .mcslot{display:flex;align-items:center;gap:6px;padding:3px 10px 3px 3px}
+#mcwin .mcslot canvas,#mcwin .mcslot i{width:34px;height:34px;border-radius:8px;background:#f3d58a;color:#111827;display:flex;align-items:center;justify-content:center;font-style:normal}
+#mcwin em{font-style:normal;opacity:.65}
+#mcwin .mcx{width:34px;height:34px}
+#mcwin .mcbody{flex:1;display:flex;min-height:0}
+#mcwin .mcleft{width:40%;display:flex;flex-direction:column;gap:8px;padding:12px;min-height:0}
+#mcwin .mcstage{flex:1;min-height:0;border-radius:14px;background:linear-gradient(#f3d58a,#f3d58a 80%,#d9a94f 80%);display:flex;align-items:center;justify-content:center;overflow:hidden}
+#mcwin .mcstage canvas,#mcwin .mcstage img{max-width:100%;max-height:100%;object-fit:contain}
+#mcwin .mcviews{justify-content:center}
+#mcwin .mcside{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
+#mcwin .mcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;flex:none}
+#mcwin .mcpre{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;font-size:12px}
+#mcwin .mcpre i{font-style:normal;font-size:22px}
+#mcwin .mcrow{display:flex;gap:8px;align-items:flex-start}
+#mcwin .mclbl{width:96px;flex:none;opacity:.7;padding-top:5px;font-size:12px}
+#mcwin .mcopts{display:flex;flex-wrap:wrap;gap:6px}
+#mcwin .mcchip{padding:4px 10px}
+#mcwin .mcdot{width:28px;height:28px;border-radius:50%}
+#mcwin .on{border-color:#38bdf8;box-shadow:0 0 0 2px #38bdf8}
+#mcwin input{background:#1b2437;border:1px solid #33415c;border-radius:10px;padding:6px 10px;color:inherit;font:inherit;width:220px;max-width:100%}
+#mcwin #mcNote{flex:1;font-size:12px;color:#86efac}
+#mcwin .mcbtn{padding:8px 18px;background:#38bdf8;border-color:#38bdf8;color:#06202e;font-weight:700}
+#mcwin .mcbtn.ghost{background:transparent;color:#fca5a5;border-color:#7f3b45}
+@media (max-width:700px){#mcwin{padding:0}#mcwin .mcbox{height:100%;border-radius:0}#mcwin .mcbody{flex-direction:column}#mcwin .mcleft{width:auto;height:38%;flex:none}#mcwin .mclbl{width:70px}}`;
+      document.head.appendChild(st);
+    }
+    const el = document.createElement("div");
+    el.id = "mcwin";
+    el.onclick = mcClick;
+    document.body.appendChild(el);
+    if (!mcDraft || mcDraft.id && !mcStored.some((s) => s.id === mcDraft.id)) mcDraft = mcNew("sa_man");
+    mcPaint();
+  }
+  /*MYCHAR-END*/
   var FPS = 30;
   var GAP = 0.22;
   var TAIL = 0.8;
@@ -8859,7 +9347,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
   var cards = [new Card(), new Card(), new Card(), new Card()];
   var BRANDV = 0;
   function stampBadge(g, id, sit) {
-    const kid = id === "anak", x = kid ? 405 : 385, y = (kid ? 1340 : 1015) + (sit ? kid ? 150 : 240 : 0), s = kid ? 92 : 118;
+    const kid = castOf(id).outfit.build === "kid", x = kid ? 405 : 385, y = (kid ? 1340 : 1015) + (sit ? kid ? 150 : 240 : 0), s = kid ? 92 : 118;
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.shadowColor = "rgba(0,0,0,.25)";
@@ -9737,7 +10225,7 @@ ${L2.text}` }] }], generationConfig: { responseModalities: ["AUDIO"], speechConf
     const nScenes = secs <= 15 ? 1 : secs <= 30 ? 2 : secs <= 45 ? 3 : 4;
     const nLines = Math.max(3, Math.round((secs - nScenes * 2.6) / 2.8));
     const envList = envsFor().map((e) => `${e.id}: ${e.name.en}. Good for: ${e.tags || e.name.en}. Spots: ${e.spots.map((s, i) => `${i}=${s.sit ? "sitting" : "standing"}`).join(", ")}`).join("\n");
-    const castList = CAST.map((c) => `${c.id} = ${c.name}, ${c.role}`).join("\n");
+    const castList = CAST.map((c) => `${c.id} = ${c.name}, ${c.role}`).join("\n") + (CAST.some((c) => c.mine) ? "\nThe characters whose id starts with \"my\" were created by the user: make them the main characters unless the idea names others." : "");
     const schema = { type: "OBJECT", properties: { judul: { type: "STRING" }, adegan: { type: "ARRAY", items: { type: "OBJECT", properties: { env: { type: "STRING", enum: envsFor().map((e) => e.id) }, pemeran: { type: "ARRAY", items: { type: "OBJECT", properties: { who: { type: "STRING", enum: CAST.map((c) => c.id) }, spot: { type: "NUMBER" }, masuk: { type: "BOOLEAN" } }, required: ["who", "spot", "masuk"] } }, dialog: { type: "ARRAY", items: { type: "OBJECT", properties: { who: { type: "STRING", enum: CAST.map((c) => c.id) }, text: { type: "STRING" }, mood: { type: "STRING", enum: MOODS }, el: { type: "STRING" } }, required: ["who", "text", "mood"] } } }, required: ["env", "pemeran", "dialog"] } } }, required: ["judul", "adegan"] };
     const prompt = `You write short, warm, funny 9:16 cartoon scripts with Arab characters for a Middle East audience.
 Story idea: ${idea}
@@ -10503,6 +10991,7 @@ ${SWH_LANG}
           </div>
 
           <div class="flex items-center gap-gutter-md">
+            <button class="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-md rounded-full bg-tertiary text-on-tertiary font-label text-label-lg hover:opacity-95" data-action="mychar">✨ ${t("أنشئ شخصيتك", "Create your character")}</button>
             <button class="inline-flex items-center gap-gutter-sm px-gutter-xl py-gutter-md rounded-full bg-tertiary text-on-tertiary font-label text-label-lg hover:opacity-95" data-action="new">
               <span class="text-title-md" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"></path></svg></span>
               <span>${t("ابدأ فيديو جديد", "Start New Video")}</span>
@@ -10685,6 +11174,7 @@ ${SWH_LANG}
       const action = button.dataset.action;
       button.onclick = () => {
         if (action === "history") return histOpen();
+        if (action === "mychar") return mcOpen();
         if (action === "new") return go("studio", "tpl");
         if (action === "export") {
           go("studio");
@@ -10961,8 +11451,8 @@ ${SWH_LANG}
     a.width = 160;
     a.height = 160;
     const ag = a.getContext("2d");
-    const isKid = id === "anak";
-    const cy = isKid ? 640 : 520, sz = isKid ? 430 : 520;
+    const isKid = castOf(id).outfit.build === "kid";
+    const cy = isKid ? castOf(id).mine ? 800 : 640 : 520, sz = isKid ? 430 : 520;
     ag.drawImage(c, 450 - sz / 2, cy - sz / 2, sz, sz, 0, 0, 160, 160);
     return avatars[id] = a.toDataURL("image/png");
   }
@@ -11295,7 +11785,7 @@ ${SWH_LANG}
   <div class="spots">${env.spots.map((sp, k) => `<button data-spot="${i}:${k}" class="${k === c.spot ? "on" : ""}">${sp.sit ? "\u{1FA91}" : "\u{1F9CD}"} ${AR(k + 1)}</button>`).join("")}</div></div>
   <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><label class="tog"><input type="checkbox" data-enter="${i}" ${c.enter ? "checked" : ""} ${env.spots[c.spot]?.sit ? "disabled" : ""}> ${t("\u064A\u062F\u062E\u0644 \u0645\u0627\u0634\u064A\u0627\u064B", "Walks in")}</label><button class="btn sm ghost" data-cdel="${i}">${t("\u0625\u0632\u0627\u0644\u0629", "Remove")}</button></div></div>`;
     }).join("")}
-  </div>${s.cast.length < 4 ? `<div class="lbl" style="margin-top:10px">${t("\u0623\u0636\u0641 \u0634\u062E\u0635\u064A\u0629", "Add a character")}</div><div class="addcast">${CAST.filter((c) => !s.cast.some((k) => k.who === c.id)).map((c) => `<button data-add="${c.id}" title="${cName(c.id)}"><div class="av"><img src="${avatar(c.id)}"></div></button>`).join("")}</div>` : ""}</div>
+  </div>${s.cast.length < 4 ? `<div class="lbl" style="margin-top:10px">${t("\u0623\u0636\u0641 \u0634\u062E\u0635\u064A\u0629", "Add a character")}</div><button class="btn sm" data-mychar style="margin-bottom:6px">✨ ${t("أنشئ شخصيتك", "Create your character")}</button><div class="addcast">${CAST.filter((c) => !s.cast.some((k) => k.who === c.id)).map((c) => `<button data-add="${c.id}" title="${cName(c.id)}"><div class="av"><img src="${avatar(c.id)}"></div></button>`).join("")}</div>` : ""}</div>
   <div class="box"><div class="h">${t("\u0627\u0644\u062D\u0648\u0627\u0631", "Dialogue")} <span class="lbl" style="margin:0">${t("(\u0627\u0646\u0642\u0631 \u0627\u0644\u0635\u0648\u0631\u0629 \u0644\u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u0645\u062A\u062D\u062F\u062B)", "(click the face to change speaker)")}</span></div><div style="display:flex;flex-direction:column;gap:8px">
   ${s.lines.map((L2, i) => `<div class="line" data-li="${i}"><div class="who" data-who="${i}"><div class="av"><img src="${avatar(L2.who)}"></div><small>${cName(L2.who)}</small></div>
   <textarea dir="auto" data-text="${i}" rows="2">${esc(L2.text)}</textarea>
@@ -11323,6 +11813,7 @@ ${SWH_LANG}
       s.lines = s.lines.filter((L2) => L2.who !== c.who);
       changed();
     });
+    $$("[data-mychar]").forEach((b) => b.onclick = () => mcOpen());
     $$("[data-add]").forEach((b) => b.onclick = () => {
       const used = new Set(s.cast.map((c) => c.spot));
       const free = env.spots.findIndex((_, i) => !used.has(i));
