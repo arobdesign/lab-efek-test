@@ -111,7 +111,7 @@ function mkTL(){
   let bar=pe("#play")&&pe("#play").parentNode;if(!bar||pe("#mktl"))return;
   let box=document.createElement("div"),cv=document.createElement("canvas"),drag=null;
   box.id="mktl";box.dir="ltr";box.style.cssText="margin-top:10px;overflow-x:auto;border:1px solid var(--ln);border-radius:12px;background:#0f0c20;display:none;width:100%;min-width:0;max-width:100%;contain:inline-size;box-sizing:border-box";
-  cv.style.cssText="display:block;height:128px;touch-action:pan-y;cursor:pointer";box.appendChild(cv);bar.after(box);
+  cv.style.cssText="display:block;height:128px;touch-action:pan-y;cursor:pointer";box.appendChild(cv);mkArrange(box,bar);
   let pps=()=>Math.max(box.clientWidth/Ue,38),
       at=ev=>{let r=cv.getBoundingClientRect();return[Math.max(0,Math.min(Ue,(ev.clientX-r.left)/pps())),ev.clientY-r.top]},
       edge=(t,y)=>y>22&&y<84?Be.findIndex((s,i)=>i&&Math.abs(s.start-t)*pps()<9):-1;
@@ -155,4 +155,16 @@ function mkTL(){
     if(Ct&&(px<box.scrollLeft+40||px>box.scrollLeft+box.clientWidth-60))box.scrollLeft=px-box.clientWidth*.3
   };
   paint()
+}
+/* editor layout: preview | upload, AI, subtitle style, timeline | scenes on their own on the right */
+function mkArrange(tl,bar){
+  let wrap=document.querySelector(".wrap"),segs=pe("#segs"),cap=pe("#capset"),ai=pe("#ai");
+  if(!wrap||!segs||!cap||!ai){bar.after(tl);return}
+  let mid=segs.closest(".card").parentNode,scenes=segs.closest(".card"),style=cap.closest(".card"),aiCard=ai.closest(".card"),
+      right=document.createElement("div"),css=document.createElement("style");
+  if(style!==aiCard){let h=pe("#hc");h.style.marginTop="16px";h.style.paddingTop="14px";h.style.borderTop="1px solid var(--ln)";aiCard.append(h,cap);style.remove()}
+  tl.style.marginTop="0";tl.style.marginBottom="14px";mid.appendChild(tl);
+  right.className="mkscenes";right.appendChild(scenes);wrap.appendChild(right);
+  css.textContent="@media(min-width:1080px){.wrap{grid-template-columns:minmax(250px,340px) minmax(0,1fr) minmax(360px,440px);max-width:1600px;align-items:start}.mkscenes{position:sticky;top:12px}.mkscenes .segs{max-height:calc(100vh - 170px)}}@media(max-width:1079px) and (min-width:821px){.mkscenes{grid-column:2}}.wrap>div{min-width:0}";
+  document.head.appendChild(css)
 }
