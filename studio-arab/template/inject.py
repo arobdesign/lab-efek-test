@@ -13,6 +13,13 @@ js='const go=()=>window.READY?'+'start():setTimeout(go,100);\nfunction start(){'
 # Paper & ink draws the studio's 3D objects on this page too
 page=re.sub(r'<script data-swel>.*?</script>','',page,flags=re.S)
 if 'window.SAEL = {' not in page: i=page.rindex('</body>'); page=page[:i]+'<script data-swel>'+(here/'elements.js').read_text()+'</script>'+page[i:]
+# AI B-roll: its own script, drawn by the templates' draw() and by Talk to cartoon's frame function
+page=re.sub(r'<script data-swbr>.*?</script>','',page,flags=re.S)
+if 'function Yt0(' not in page:
+    h='function Yt(e,t=Ho.width,n=Ho.height,a=oi){'; assert page.count(h)==1, 'cartoon frame function moved'
+    page=page.replace(h,'function Yt(e,t=Ho.width,n=Ho.height,a=oi){let r=Yt0(e,t,n,a);return window.SWBR?.draw(a,e),r}function Yt0(e,t,n,a){')
+br=(here/'broll.js').read_text(); assert '</script' not in br
+i=page.rindex('</body>'); page=page[:i]+'<script data-swbr>'+br+'</script>'+page[i:]
 i=page.rindex('</body>'); page=page[:i]+'<script type="module" data-swtpl>'+js+'</script>'+page[i:]
 b=base64.b64encode(gzip.compress(page.encode(),9,mtime=0)).decode()
 open(dst,'w',encoding='utf-8',newline='').write(s[:m.start(1)]+b+s[m.end(1):])
