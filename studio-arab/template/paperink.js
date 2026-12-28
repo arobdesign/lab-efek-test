@@ -127,11 +127,10 @@ function piLine2(g, t, str0, from, count, say, y, maxW, px0, color, font, glow) 
   ws.forEach((w, j) => {
     if (rtl) x -= ww[j];
     const said = say.at[from + Math.min(count - 1, Math.floor((j * count) / ws.length))] ?? 0, q = out((t - said + 0.08) / 0.32);
-    if (q > 0) {
-      g.save(); g.globalAlpha *= q; if (q < 0.98) g.filter = `blur(${((1 - q) * 18 * g.canvas.width) / W}px)`;
-      if (glow) { g.shadowColor = glow; g.shadowBlur = (34 * g.canvas.width) / W; }
-      g.fillStyle = color; g.fillText(w, x, y + (1 - q) * 34); g.restore();
-    }
+    /* a word not said yet sits faintly in its place: no hole in the layout, and nothing that looks out of focus */
+    g.save(); g.globalAlpha *= 0.14 + 0.86 * q;
+    if (glow && q > 0) { g.shadowColor = glow; g.shadowBlur = (34 * g.canvas.width) / W; }
+    g.fillStyle = color; g.fillText(w, x, y + (1 - q) * 18); g.restore();
     x += rtl ? -sp : ww[j] + sp;
   });
   release(g);
@@ -149,7 +148,7 @@ function piStack(g, t, say, y, o) {
 function piGhost(g, a, say, y, col, alpha) {
   g.save(); g.globalAlpha *= alpha * out(a / 0.8); g.direction = rtlOf(say.big) ? "rtl" : "ltr"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = piBold(560);
   const w = g.measureText(say.big).width; if (w < 1300) g.font = piBold((560 * 1300) / w);
-  g.fillStyle = col; g.filter = `blur(${(6 * g.canvas.width) / W}px)`; g.fillText(say.big, 540 + (a - 1.5) * 26, y); g.restore();
+  g.fillStyle = col; g.fillText(say.big, 540 + (a - 1.5) * 26, y); g.restore();
 }
 
 /* ---- the speaker ---- */
@@ -201,7 +200,9 @@ function piCut(m) {
       const px = sx.getImageData(0, 0, sw, sh).data, I = new Float32Array(sw * sh);
       for (let i = 0; i < I.length; i++) I[i] = (px[i * 4] * 0.299 + px[i * 4 + 1] * 0.587 + px[i * 4 + 2] * 0.114) / 255;
       const q = piRefine(I, p, sw, sh, Math.max(3, Math.round(sw / 60)), 0.0006), img = new ImageData(sw, sh);
-      for (let i = 0; i < q.length; i++) img.data[i * 4 + 3] = 255 * ez((q[i] - 0.4) / 0.3) * ez(p[i] / 0.2);
+      /* where the camera frame itself cuts through the person, fade out instead of ending in a straight edge */
+      const fade = Math.max(2, sw * 0.09), foot = Math.max(2, sh * 0.04);
+      for (let i = 0; i < q.length; i++) { const px_ = i % sw, py = (i / sw) | 0; img.data[i * 4 + 3] = 255 * ez((q[i] - 0.4) / 0.3) * ez(p[i] / 0.2) * ez(Math.min(px_, sw - 1 - px_) / fade) * ez(py / foot); }
       mask.width = sw; mask.height = sh; mask.getContext("2d").putImageData(img, 0, 0);
       c.width = w; c.height = h; const x = c.getContext("2d"); x.drawImage(m.el, 0, 0, w, h); x.globalCompositeOperation = "destination-in"; x.imageSmoothingQuality = "high"; x.drawImage(mask, 0, 0, w, h); el = c;
     }
@@ -262,18 +263,8 @@ const PI_IDEA = [
 ];
 const piNorm = (s) => String(s || "").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").toLowerCase();
 /* up to four objects for a scene, each with the word that brings it in: the AI's own choice first, then the words the studio knows, then the ideas list */
-function piEls(say) {
-  const found = [], add = (id, word) => { if (found.length < 4 && window.SAEL && SAEL.IDS.includes(id) && !found.some((f) => f.id === id || f.word === word)) found.push({ id, word }); };
-  let from = 0;
-  for (const s of say.segs) {
-    const ws = words(s).map(piBare).filter(Boolean), n = ws.length;
-    (s.els || []).forEach((id, j) => add(id, from + Math.min(n - 1, Math.floor(((j + 0.3) * n) / s.els.length))));
-    if (window.SAEL) for (let i = 0; i < n; i += 3) SAEL.match(ws.slice(i, i + 3).join(" ")).forEach((f) => add(f.id, from + i + f.word));
-    ws.forEach((w, i) => { const v = piNorm(w).replace(/^(و|ف|ب|ل)?ال/, ""); const hit = PI_IDEA.find(([re]) => re.test(v)); if (hit) add(hit[1], from + i); });
-    from += n;
-  }
-  return found.sort((a, b) => a.word - b.word);
-}
+/* no 3D stickers over real footage: outlined cartoon objects do not belong on it. Pictures come from B-roll instead. */
+const piEls = () => [];
 /* one object: pops in as its word is said, turns into view and floats */
 function piEl(g, t, say, el, x, y, size, tilt = 0) {
   if (!window.THREE || !window.SAEL || !el) return;

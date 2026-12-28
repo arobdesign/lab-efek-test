@@ -1,11 +1,34 @@
-/* AI B-roll, one layer for every template and for Talk to cartoon: a card at the top or bottom of the frame that
-   shows a picture of what is being said, at the moment it is said. Pictures come from Gemini (one call each, at most
+/* AI B-roll, one layer for every template and for Talk to cartoon: a cinematic cutaway (full screen, or the top or
+   bottom half) that shows what is being said, at the moment it is said. Pictures come from Gemini (one call each, at most
    BR_MAX a clip, kept and reused); the studio's own 3D objects stand in when there is no picture, at no cost. */
 (() => {
 if (window.SWBR) return;
 const BR_MAX = 6, BR_MODELS = ["gemini-3.1-flash-lite-image", "gemini-3.1-flash-image", "gemini-2.5-flash-image"];
 const L = (ar, en) => (document.documentElement.lang === "en" ? en : ar);
-const B = { on: false, pos: "top", src: "ai", busy: false, note: "", calls: 0 };
+/* one art direction per topic: [id, Arabic, English, accent, how its pictures look, words that give it away] */
+const CATS = [
+  ["history", "تاريخ", "History", "#c8913a", "aged parchment, antique maps, old manuscripts and artefacts, warm sepia with amber light", /تاريخ|قديم|زمان|حضار|دولة العثم|الأندلس|خليفة|ملوك|history|ancient|empire|century/gi],
+  ["politics", "سياسة", "Politics", "#d0342c", "a lone podium, chess pieces, stacked newspapers, stone government halls, deep navy with red", /سياس|حكومة|انتخاب|رئيس|وزير|برلمان|حرب|politic|government|election|president/gi],
+  ["finance", "مال", "Finance", "#d9a92e", "gold coins, banknotes, a vault, a growing stack as a physical object, deep green with gold", /مال|فلوس|ريال|دولار|استثمار|راتب|دين|ادخار|سهم|أسهم|ربح|money|invest|salary|saving|stock/gi],
+  ["business", "أعمال", "Business", "#e8702a", "a desk at night, a handshake, a small shopfront, a meeting table, charcoal with warm orange", /مشروع|شركة|تجارة|عملاء|زبون|تسويق|مبيعات|موظف|إدارة|business|startup|customer|market|sales/gi],
+  ["tech", "تقنية", "Tech", "#2bb8d6", "glowing screens, circuit boards, modern devices, server lights, dark blue with cyan", /تقني|برمج|ذكاء اصطناع|تطبيق|جوال|إنترنت|حاسوب|روبوت|tech|software|app|computer|robot| ai /gi],
+  ["science", "علوم", "Science", "#2fc4a0", "laboratory glassware, a microscope, planets and deep space, cool teal light", /علمي|العلوم|تجربة|فضاء|كوكب|فيزياء|كيمياء|دراسة تقول|science|research|space|physics/gi],
+  ["health", "صحة", "Health", "#4fbf6a", "fresh food, running shoes, a stethoscope, morning light, clean green tones", /صحة|صحي|مرض|طبيب|دكتور|رياضة|نوم|أكل|غذاء|قلب|health|doctor|sleep|food|exercise/gi],
+  ["education", "تعليم", "Education", "#b57a44", "old books, a chalkboard, a library aisle, a desk lamp, warm brown", /مدرسة|جامعة|طالب|معلم|تعليم|اختبار|كتاب|درس|school|student|teacher|learn|study/gi],
+  ["self", "تطوير الذات", "Self-improvement", "#f0a330", "a sunrise, a long staircase, a mountain path, an open journal, amber light", /نجاح|هدف|عادة|عادات|صبر|نجتهد|طموح|ثقة|خوف|فشل|success|habit|goal|discipline|confidence/gi],
+  ["faith", "ديني", "Faith", "#d4af55", "a mosque silhouette, a prayer rug under a beam of light, prayer beads, a dawn sky, deep blue with gold; never depict God or any prophet", /الله|ربنا|ربي|صلاة|صليت|سجد|دعاء|قرآن|رمضان|مسجد|الفجر|allah|pray|quran|mosque/gi],
+  ["other", "أخرى", "Other", "#c41e30", "one clear symbolic object, near-black background, black and white with one deep red accent", /$^/g],
+];
+const transcript = () => segsNow().map((s) => said(s) + " " + (s.en || "")).join(" ");
+/* "let the AI listen": the topic whose words turn up most in what was said */
+function catNow() {
+  if (B.cat !== "auto") return CATS.find((c) => c[0] === B.cat);
+  const all = " " + transcript() + " ";
+  let best = CATS[CATS.length - 1], n = 0;
+  for (const c of CATS) { const hits = (all.match(c[5]) || []).length; if (hits > n) { n = hits; best = c; } }
+  return best;
+}
+const B = { on: false, cat: "auto", pos: "full", src: "ai", busy: false, note: "", calls: 0 };
 const PICS = new Map(); /* what is described -> the finished picture, so it is never paid for twice */
 const toonMode = () => !document.body.classList.contains("tplmode");
 const segsNow = () => (toonMode() ? window.WADH?.SEGS : window.SWTPL?.S.segs) || [];
@@ -31,58 +54,137 @@ function plan(segs) {
   return planned.sort((x, y) => x.a - y.a);
 }
 
-/* ---------- drawing ---------- */
+/* ---------- drawing: the look of the reference reels (spotlit scene, slow push, zoom-blur in and out, big key word) ---------- */
 const clamp = (v) => Math.max(0, Math.min(1, v)), ease = (v) => 1 - Math.pow(1 - clamp(v), 3), back = (v) => { v = clamp(v) - 1; return 1 + 2.4 * v * v * v + 1.4 * v * v; };
+const IN = 0.42, OUT = 0.3;
+const picKey = (s) => (toonMode() ? "toon|" : "photo|") + catNow()[0] + "|" + desc(s);
+const active = (t) => (B.on ? plan(segsNow()).find((p) => t >= p.a && t < p.b) : null);
+/* how far the cutaway is in: 0 away, 1 settled */
+const amount = (it, t) => Math.min(ease((t - it.a) / IN), ease((it.b - t) / OUT));
 const objs = new WeakMap();
 function objectsFor(s) {
   const key = said(s) + "|" + desc(s);
   let c = objs.get(s);
   if (!c || c.key !== key) {
     let ids = [...new Set([...window.SAEL.match(said(s)), ...window.SAEL.match(desc(s))].map((x) => x.id))].slice(0, 3);
-    if (!ids.length) ids = ["bulb", "star", "idea"].filter((i) => window.SAEL.IDS.includes(i)).slice(0, 1);
-    if (!ids.length) ids = [window.SAEL.IDS[0]];
+    if (!ids.length) ids = [window.SAEL.IDS.includes("bulb") ? "bulb" : window.SAEL.IDS[0]];
     objs.set(s, (c = { key, ids }));
   }
   return c.ids;
 }
-function draw(g, t) {
-  if (!B.on) return;
-  const it = plan(segsNow()).find((p) => t >= p.a && t < p.b);
-  if (!it) return;
-  const cw = g.canvas.width, ch = g.canvas.height, wide = cw > ch;
-  const k = (wide ? ch : cw) / 1080, fw = cw / k, fh = ch / k;
-  const w = wide ? fw * 0.46 : fw - 96, h = wide ? fh * 0.46 : 640, x = (fw - w) / 2, top = B.pos === "top", y = top ? (wide ? 50 : 120) : fh - h - (wide ? 50 : 140);
-  const into = t - it.a, left = it.b - t, inK = back(into / 0.42), alpha = Math.min(clamp(into / 0.14), clamp(left / 0.22));
-  const slide = (1 - inK) * (top ? -1 : 1) * 190 + (1 - ease(left / 0.26)) * (top ? -1 : 1) * 120;
-  g.save();
-  g.setTransform(k, 0, 0, k, 0, 0); g.filter = "none"; g.globalCompositeOperation = "source-over"; g.globalAlpha = alpha;
-  g.translate(x + w / 2, y + h / 2 + slide); g.scale(0.9 + 0.1 * inK, 0.9 + 0.1 * inK); g.rotate((1 - ease(into / 0.5)) * (top ? -0.035 : 0.035));
-  g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 46; g.shadowOffsetY = 18;
-  g.fillStyle = "#fbf7ef"; g.beginPath(); g.roundRect(-w / 2 - 12, -h / 2 - 12, w + 24, h + 24, 54); g.fill();
-  g.shadowColor = "transparent"; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, 44); g.clip();
-  const pic = PICS.get(desc(it.s));
+let layer = null, soft = null;
+/* the scene itself, on its own canvas at the size of the area it fills */
+function scene(it, t, w, h, k) {
+  layer ||= document.createElement("canvas");
+  const lw = Math.round(w * k), lh = Math.round(h * k);
+  if (layer.width !== lw || layer.height !== lh) { layer.width = lw; layer.height = lh; }
+  const g = layer.getContext("2d");
+  g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+  const into = t - it.a, q = clamp(into / Math.max(1, it.b - it.a));
+  const bg = g.createRadialGradient(w / 2, h * 0.45, 40, w / 2, h * 0.45, Math.max(w, h) * 0.75);
+  bg.addColorStop(0, catNow()[3] + "55"); bg.addColorStop(1, "#08070a");
+  g.fillStyle = "#08070a"; g.fillRect(0, 0, w, h); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  const pic = PICS.get(picKey(it.s));
   if (pic) {
-    /* a slow move over the picture, the other way every other time */
-    const q = clamp(into / Math.max(1, it.b - it.a)), dir = Math.round(it.s.start) % 2 ? 1 : -1;
-    const z = Math.max(w / pic.width, h / pic.height) * (1.06 + 0.1 * q), pw = pic.width * z, ph = pic.height * z;
-    g.drawImage(pic, -pw / 2 + dir * (q - 0.5) * (pw - w) * 0.7, -ph / 2, pw, ph);
-  } else {
-    const gr = g.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); gr.addColorStop(0, "#26324a"); gr.addColorStop(1, "#10151f");
-    g.fillStyle = gr; g.fillRect(-w / 2, -h / 2, w, h);
-    g.save(); g.rotate(t * 0.12); g.fillStyle = "rgba(255,255,255,.05)";
-    for (let i = 0; i < 10; i++) { g.rotate(Math.PI / 5); g.beginPath(); g.moveTo(0, 0); g.lineTo(w, -70); g.lineTo(w, 70); g.fill(); }
-    g.restore();
-    if (window.SAEL?.ready()) {
-      const ids = objectsFor(it.s), size = Math.min(h * 0.82, (w * 1.05) / ids.length);
-      ids.forEach((id, i) => {
-        const age = into - i * 0.16;
-        if (age < 0) return;
-        const s = size * back(age / 0.4), px = (i - (ids.length - 1) / 2) * (w / (ids.length + 0.15));
-        g.drawImage(window.SAEL.render3d(id, age, i % 2 ? -0.3 : 0.2), px - s / 2, -s / 2 + Math.sin(age * 2.6 + i) * 12, s, s);
-      });
-    }
+    const z = Math.max(w / pic.width, h / pic.height) * (1.02 + 0.13 * q), pw = pic.width * z, ph = pic.height * z;
+    g.drawImage(pic, (w - pw) / 2 + (Math.round(it.s.start) % 2 ? 1 : -1) * (q - 0.5) * 30, (h - ph) / 2, pw, ph);
+  } else if (toonMode() && window.SAEL?.ready()) {
+    /* no picture, in the cartoon: the studio's own objects, standing in the spotlight (never over real footage) */
+    const ids = objectsFor(it.s), size = Math.min(h * 0.5, (w * 0.95) / Math.max(1.4, ids.length)) * (1 + 0.1 * q);
+    g.fillStyle = "rgba(196,30,48,.9)"; g.beginPath(); g.arc(w / 2, h * 0.52, size * 0.62 * back(into / 0.5), 0, 7); g.fill();
+    ids.forEach((id, i) => {
+      const age = into - i * 0.18;
+      if (age < 0) return;
+      const main = !i, s = size * back(age / 0.45) * (main ? 1.15 : 0.62);
+      const px = w / 2 + (main ? 0 : (i === 1 ? -1 : 1) * size * 0.78), py = h * (main ? 0.52 : 0.66) + Math.sin(age * 2.4 + i * 2) * 14;
+      g.drawImage(window.SAEL.render3d(id, age, i % 2 ? -0.3 : 0.2), px - s / 2, py - s / 2, s, s);
+    });
   }
+  /* a beam of light from above, dust in it, and dark corners */
+  g.globalCompositeOperation = "screen";
+  const beam = g.createLinearGradient(0, 0, 0, h * 0.8); beam.addColorStop(0, "rgba(255,240,220,.26)"); beam.addColorStop(1, "rgba(255,240,220,0)");
+  g.fillStyle = beam; g.beginPath(); g.moveTo(w * 0.42, 0); g.lineTo(w * 0.58, 0); g.lineTo(w * 0.86, h * 0.8); g.lineTo(w * 0.14, h * 0.8); g.fill();
+  g.fillStyle = "rgba(255,235,210,.4)";
+  for (let i = 0; i < 46; i++) {
+    const x = ((i * 397.3) % w) + Math.sin(t * 0.7 + i) * 18, y = (((i * 613.7) % h) - t * (14 + (i % 5) * 7)) % h;
+    g.beginPath(); g.arc(x, y < 0 ? y + h : y, 1.2 + (i % 4) * 0.9, 0, 7); g.fill();
+  }
+  g.globalCompositeOperation = "source-over";
+  const v = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.72);
+  v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.6)");
+  g.fillStyle = v; g.fillRect(0, 0, w, h);
+  return layer;
+}
+/* puts the cutaway on a frame: full screen, or half of it with a soft seam (no card, no border) */
+function paintShot(g, t, it) {
+  const cw = g.canvas.width, ch = g.canvas.height, k = cw / 1080, fw = 1080, fh = ch / k;
+  const full = B.pos === "full", top = B.pos === "top", h = full ? fh : Math.round(fh * 0.5), y = full ? 0 : top ? 0 : fh - h;
+  const into = t - it.a, left = it.b - t, p = amount(it, t), blur = Math.max(1 - ease(into / IN), 1 - ease(left / OUT));
+  let img = scene(it, t, fw, h, k);
+  if (!full) {
+    soft ||= document.createElement("canvas");
+    if (soft.width !== img.width || soft.height !== img.height) { soft.width = img.width; soft.height = img.height; }
+    const s = soft.getContext("2d"), H = img.height, f = H * 0.16;
+    s.globalCompositeOperation = "source-over"; s.clearRect(0, 0, img.width, H); s.drawImage(img, 0, 0);
+    const m = s.createLinearGradient(0, top ? H : 0, 0, top ? H - f : f); m.addColorStop(0, "rgba(0,0,0,1)"); m.addColorStop(1, "rgba(0,0,0,0)");
+    s.globalCompositeOperation = "destination-out"; s.fillStyle = m; s.fillRect(0, top ? H - f : 0, img.width, f);
+    img = soft;
+  }
+  g.save();
+  g.setTransform(k, 0, 0, k, 0, 0); g.filter = "none"; g.globalCompositeOperation = "source-over";
+  const slide = full ? 0 : (1 - p) * (top ? -1 : 1) * h * 0.55;
+  const put = (zoom, alpha) => { g.globalAlpha = alpha; g.drawImage(img, fw / 2 - (fw * zoom) / 2, y + h / 2 - (h * zoom) / 2 + slide, fw * zoom, h * zoom); };
+  put(1 + blur * 0.35, clamp(p * 1.5));
+  if (blur > 0.02) for (let i = 1; i <= 5; i++) put(1 + blur * (0.35 + i * 0.07), (p * 0.6) / (i + 1));
+  /* a quick warm flash on the cut */
+  if (full && into < 0.16) { g.globalAlpha = (1 - into / 0.16) * 0.35; g.fillStyle = "#ffe9d6"; g.fillRect(0, 0, fw, fh); }
   g.restore();
+}
+/* the words over the cutaway, for the templates (Talk to cartoon draws its own captions on top) */
+function words(g, t, it, captions) {
+  const s = it.s, all = said(s).split(/\s+/).filter(Boolean);
+  if (!all.length) return;
+  const cw = g.canvas.width, k = cw / 1080, fh = g.canvas.height / k;
+  const kw = String(s.kw || s.kw_ar || ""), at = Math.max(0, all.findIndex((x) => kw && x.includes(kw)));
+  const big = all[at], rest = all.filter((_, i) => i !== at), lead = rest.join(" ");
+  /* over a picture the words keep clear of the subject; with no picture they are the subject */
+  const bare = !PICS.get(picKey(s)), mid = B.pos === "full" ? 0.5 : B.pos === "top" ? 0.25 : 0.75;
+  const cy = fh * (bare ? mid : B.pos === "full" ? 0.2 : B.pos === "top" ? 0.4 : 0.88);
+  const into = t - it.a, out = clamp((it.b - t) / OUT);
+  g.save();
+  g.setTransform(k, 0, 0, k, 0, 0); g.direction = /[\u0600-\u06FF]/.test(big) ? "rtl" : "ltr"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.shadowColor = "rgba(0,0,0,.75)"; g.shadowBlur = 24; g.shadowOffsetY = 6;
+  const line = (text, y, px, color, delay, font) => {
+    const e = ease((into - delay) / 0.35);
+    if (!text || e <= 0) return;
+    g.font = `${px}px ${font}`;
+    const fit = Math.min(1, 960 / g.measureText(text).width);
+    g.font = `${px * fit}px ${font}`;
+    g.globalAlpha = e * out; g.filter = e < 0.95 ? `blur(${(1 - e) * 14}px)` : "none"; g.fillStyle = color;
+    g.fillText(text, 540, y + (1 - e) * 40);
+  };
+  line(captions ? lead : "", cy - 105, 58, "#ffffff", 0.1, "PiBold, SwLalezar, sans-serif");
+  line(big, cy + 15, 168, "#ffffff", 0.24, "SwLalezar, PiBold, sans-serif");
+  if (into > 0.45) { g.shadowColor = "transparent"; g.filter = "none"; g.globalAlpha = out; g.fillStyle = catNow()[3]; const w = 300 * ease((into - 0.45) / 0.35); g.fillRect(540 - w / 2, cy + 118, w, 12); }
+  g.restore();
+}
+/* templates: the whole frame is drawn, then this goes on top */
+function draw(g, t, captions) {
+  const it = active(t);
+  if (!it) return;
+  paintShot(g, t, it);
+  if (captions || !PICS.get(picKey(it.s))) words(g, t, it, captions);
+}
+/* Talk to cartoon: the cutaway sits between the 3D picture and the captions */
+function under(g, t) { const it = active(t); if (it) paintShot(g, t, it); }
+/* ...and with half a screen the camera moves the character into the other half */
+function reframe(cam, t, w, h) {
+  const it = active(t);
+  if (!it || B.pos === "full") return;
+  const dy = (B.pos === "top" ? -0.2 : 0.17) * amount(it, t), v = cam.view?.enabled ? cam.view : null;
+  if (v) cam.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX, v.offsetY + dy * v.height, v.width, v.height);
+  else cam.setViewOffset(w, h, 0, dy * h, w, h);
+  cam.updateProjectionMatrix();
 }
 
 /* ---------- pictures from Gemini, through the studio page ---------- */
@@ -95,15 +197,21 @@ const post = (url, body) => new Promise((ok, no) => {
   parent.postMessage({ type: "gk-fetch", id, url, opts: { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } }, "*");
 });
 let good = null; /* the model that answered last, tried first from then on */
-async function picture(what) {
+const ARAB = "Any people are Arabs from the Gulf in a Middle Eastern setting: men in a white thobe with a shemagh or ghutra, women in an abaya and hijab.";
+async function picture(what, ref) {
   if (parent === window) throw new Error(L("افتح الصفحة من داخل الاستوديو", "open this page from inside the studio"));
-  const text = `A realistic cinematic B-roll photograph that illustrates this: "${what}". One clear subject, natural light, shallow depth of field, landscape framing. No text, letters, captions, logos or watermarks anywhere in the image.`;
+  const look = ref
+    ? `A frame from a stylised 3D cartoon. The attached image is the art style and character design to keep: the same simple rounded toy-like 3D shapes, the same cartoon faces with small dot eyes, the same materials and warm colours. Draw a NEW scene in exactly that style, never a photograph and never a realistic person. Cinematic: one clear subject, a single spotlight from above, darker surroundings.`
+    : `A cinematic B-roll still in the style of a premium Arabic documentary reel: one clear symbolic object or subject, a single spotlight from above, dark background, shallow depth of field, photorealistic.`;
+  const c = catNow(), art = ` The talk is about ${c[2]}. Art direction for this topic: ${c[4]}.`;
+  const text = `${look}${art} The scene illustrates: "${what}". ${ARAB} Vertical framing with the subject in the middle and room around it. No text, letters, numbers, captions, logos, borders or watermarks anywhere in the image.`;
+  const parts = [{ text }, ...(ref ? [{ inlineData: { mimeType: "image/jpeg", data: ref } }] : [])];
   let why = "";
   for (const m of good ? [good, ...BR_MODELS.filter((x) => x !== good)] : BR_MODELS) {
     for (const shaped of [true, false]) {
-      const cfg = { responseModalities: ["TEXT", "IMAGE"], ...(shaped ? { imageConfig: { aspectRatio: "4:3" } } : {}) };
+      const cfg = { responseModalities: ["TEXT", "IMAGE"], ...(shaped ? { imageConfig: { aspectRatio: "9:16" } } : {}) };
       B.calls++;
-      const r = await post(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=`, { contents: [{ role: "user", parts: [{ text }] }], generationConfig: cfg });
+      const r = await post(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=`, { contents: [{ role: "user", parts }], generationConfig: cfg });
       if (r.status < 200 || r.status >= 300) { why = m + ": " + r.status; if (r.status === 400 && shaped) continue; break; }
       const part = (JSON.parse(r.text).candidates?.[0]?.content?.parts || []).find((p) => p.inlineData?.data);
       if (!part) { why = m + ": " + L("لا صورة", "no picture"); break; }
@@ -120,6 +228,15 @@ function show() {
   const t = p.a + 1;
   if (toonMode()) window.WADH?.seek(t); else window.SWTPL?.seek(t);
 }
+/* a still of the cartoon at that moment, without B-roll, so the picture comes back in the same style */
+function reference(t) {
+  const c = document.createElement("canvas"); c.width = 432; c.height = 768;
+  const was = B.on;
+  B.on = false;
+  try { window.WADH.frame(t, c.width, c.height, c.getContext("2d")); return c.toDataURL("image/jpeg", 0.85).split(",")[1]; }
+  catch (e) { console.warn("b-roll reference", e); return null; }
+  finally { B.on = was; }
+}
 async function make() {
   if (B.busy) return;
   const items = plan(segsNow());
@@ -128,13 +245,14 @@ async function make() {
   try {
     window.THREE ||= await import("three").catch(() => null);
     if (B.src === "ai") {
-      const need = [...new Set(items.map((p) => desc(p.s)))].filter((d) => !PICS.has(d));
+      const need = [...new Map(items.map((p) => [picKey(p.s), p])).entries()].filter(([k]) => !PICS.has(k));
       for (let i = 0; i < need.length; i++) {
+        const [key, item] = need[i];
         B.note = L("يرسم الصورة", "Making picture") + ` ${i + 1}/${need.length}…`; ui();
-        try { PICS.set(need[i], await picture(need[i])); show(); }
+        try { PICS.set(key, await picture(desc(item.s), toonMode() ? reference(item.a) : null)); show(); }
         catch (e) {
           /* if the very first one fails, the rest would too: stop paying for tries and use the 3D objects */
-          B.note = L("تعذّرت صور Gemini، فاستُعملت مجسّمات الاستوديو", "Gemini pictures failed, using the studio's 3D objects") + " (" + (e?.message || e) + ")";
+          B.note = L("تعذّرت صور Gemini، فاستُعمل البديل المجاني", "Gemini pictures failed, using the free look") + " (" + (e?.message || e) + ")";
           if (!i) break;
         }
       }
@@ -153,9 +271,11 @@ document.head.appendChild(css);
 const box = document.createElement("div"); box.className = "swbr";
 function ui() {
   const btn = (k, v, label) => `<button type="button" data-k="${k}" data-v="${v}" class="${B[k] === v ? "on" : ""}">${label}</button>`;
+  const auto = B.cat === "auto" && segsNow().length ? " · " + L(catNow()[1], catNow()[2]) : "";
   box.innerHTML = `<b>🎬 ${L("لقطات B-roll تلقائية", "Automatic B-roll")}</b>
-  <div class="r"><span>${L("المكان", "Place")}</span>${btn("pos", "top", L("فوق", "Top"))}${btn("pos", "bottom", L("تحت", "Bottom"))}</div>
-  <div class="r"><span>${L("الصور", "Pictures")}</span>${btn("src", "ai", "Gemini")}${btn("src", "3d", L("مجسّمات الاستوديو (مجاناً)", "Studio 3D (free)"))}</div>
+  <div class="r"><span>${L("الموضوع", "Topic")}</span>${btn("cat", "auto", L("خلّ الذكاء يسمع", "Let the AI listen") + auto)}${CATS.map((c) => btn("cat", c[0], L(c[1], c[2]))).join("")}</div>
+  <div class="r"><span>${L("المكان", "Place")}</span>${btn("pos", "full", L("ملء الشاشة", "Full screen"))}${btn("pos", "top", L("فوق", "Top"))}${btn("pos", "bottom", L("تحت", "Bottom"))}</div>
+  <div class="r"><span>${L("الصور", "Pictures")}</span>${btn("src", "ai", "Gemini")}${btn("src", "3d", toonMode() ? L("مجسّمات الاستوديو (مجاناً)", "Studio 3D (free)") : L("كلام سينمائي بلا صور (مجاناً)", "Cinematic words, no pictures (free)"))}</div>
   <div class="r"><button type="button" class="on" data-go ${B.busy ? "disabled" : ""}>✨ ${L("ركّب B-roll", "Add B-roll")}</button>${B.on && !B.busy ? `<button type="button" data-off>${L("إزالة", "Remove")}</button>` : ""}</div>
   <small>${B.note || L(`صورة لكل فكرة، ${BR_MAX} كحدّ أقصى للمقطع`, `One picture per idea, at most ${BR_MAX} a clip`)}</small>`;
 }
@@ -174,6 +294,8 @@ function mount() {
 }
 new MutationObserver(() => { mount(); ui(); }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 new MutationObserver(() => { mount(); ui(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+let heard = "";
+setInterval(() => { if (B.busy || B.cat !== "auto" || !segsNow().length) return; const c = catNow()[0]; if (c !== heard) { heard = c; ui(); } }, 1500);
 ui(); mount(); setTimeout(mount, 1500); setTimeout(mount, 6000);
-window.SWBR = { draw, plan: () => plan(segsNow()), state: B, pictures: PICS, make, mount };
+window.SWBR = { draw, under, reframe, active, plan: () => plan(segsNow()), state: B, pictures: PICS, make, mount };
 })();
