@@ -48,6 +48,14 @@ if 'mkCues(e)' not in page.split('/*>mk*/')[1]:
 if 'mkTL();Yt(0)' not in page:
     rep('G0();Yt(0);window.WADH=', 'G0();mkTL();Yt(0);window.WADH=')
 
+# no transition blur on a paused preview (export draws on its own canvas)
+if 'if(e===oi&&!Ct)return;' not in page:
+    rep('function Xo(e,t,n,a,o,c,l,r){', 'function Xo(e,t,n,a,o,c,l,r){if(e===oi&&!Ct)return;')
+    rep('vt.pause(),mkHush();', 'vt.pause(),mkHush(),mkStill();')
+
 b = base64.b64encode(gzip.compress(page.encode(), 9, mtime=0)).decode()
-open(dst, 'w', encoding='utf-8', newline='').write(s[:m.start(1)] + b + s[m.end(1):])
+out = s[:m.start(1)] + b + s[m.end(1):]
+# the upload column no longer holds the scenes
+out = out.replace('t("المقطع والمشاهد", "Clip & Scenes")', 't("المقطع", "Clip")')
+open(dst, 'w', encoding='utf-8', newline='').write(out)
 print('ok', len(s), '->', len(s) - len(m.group(1)) + len(b))

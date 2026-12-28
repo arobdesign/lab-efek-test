@@ -35,6 +35,7 @@ var mkOut=q=>1-Math.pow(1-Math.max(0,Math.min(1,q)),3),
     mkBack=q=>{q=Math.max(0,Math.min(1,q))-1;return 1+q*q*(2.4*q+1.4)};
 /* the 3D picture in a rounded card on a flat colour page, with the spoken words arriving one by one */
 function mkCard(g,W,H,o,r,s){
+  if(g===oi&&!Ct)s={...s,a:s.len};
   let u=W/1080,acc=ot.acc||mkAcc[0][0],
       th=[["#f3eee4","#17131a",acc],["#141117","#ffffff",acc],[acc,"#ffffff","#17131a"]][Math.floor(s.k/3)%3];
   mkBuf||(mkBuf=document.createElement("canvas"));mkBuf.width!==W&&(mkBuf.width=W,mkBuf.height=H);
@@ -110,7 +111,7 @@ var mkHue={},mkSig="";
 function mkTL(){
   let bar=pe("#play")&&pe("#play").parentNode;if(!bar||pe("#mktl"))return;
   let box=document.createElement("div"),cv=document.createElement("canvas"),drag=null;
-  box.id="mktl";box.dir="ltr";box.style.cssText="margin-top:10px;overflow-x:auto;border:1px solid var(--ln);border-radius:12px;background:#0f0c20;display:none;width:100%;min-width:0;max-width:100%;contain:inline-size;box-sizing:border-box";
+  box.id="mktl";box.dir="ltr";box.style.cssText="margin-top:10px;flex:none;overflow-x:auto;border:1px solid var(--ln);border-radius:12px;background:#0f0c20;display:none;width:100%;min-width:0;max-width:100%;contain:inline-size;box-sizing:border-box";
   cv.style.cssText="display:block;height:128px;touch-action:pan-y;cursor:pointer";box.appendChild(cv);mkArrange(box,bar);
   let pps=()=>Math.max(box.clientWidth/Ue,38),
       at=ev=>{let r=cv.getBoundingClientRect();return[Math.max(0,Math.min(Ue,(ev.clientX-r.left)/pps())),ev.clientY-r.top]},
@@ -156,16 +157,24 @@ function mkTL(){
   };
   paint()
 }
-/* editor layout: preview | upload, AI, subtitle style, timeline | scenes on their own on the right */
+/* a paused frame shows the settled picture, not the middle of a transition */
+function mkStill(){requestAnimationFrame(()=>{Ct||!Be.length||Yt(Re)})}
+/* editor layout: upload, AI and subtitle style | preview with the timeline under it | scenes */
 function mkArrange(tl,bar){
-  let wrap=document.querySelector(".wrap"),segs=pe("#segs"),cap=pe("#capset"),ai=pe("#ai");
-  if(!wrap||!segs||!cap||!ai){bar.after(tl);return}
-  let mid=segs.closest(".card").parentNode,scenes=segs.closest(".card"),style=cap.closest(".card"),aiCard=ai.closest(".card"),
-      right=document.createElement("div"),css=document.createElement("style");
+  bar.after(tl);
+  let segs=pe("#segs"),cap=pe("#capset"),ai=pe("#ai");
+  if(!segs||!cap||!ai)return;
+  let style=cap.closest(".card"),aiCard=ai.closest(".card"),css=document.createElement("style");
   if(style!==aiCard){let h=pe("#hc");h.style.marginTop="16px";h.style.paddingTop="14px";h.style.borderTop="1px solid var(--ln)";aiCard.append(h,cap);style.remove()}
-  tl.style.marginTop="0";tl.style.marginBottom="14px";mid.appendChild(tl);
-  /* the Templates tab takes .wrap>div:first-child and :last-child, so the new column goes in between and is ordered to the right */
-  right.className="mkscenes";right.appendChild(scenes);wrap.insertBefore(right,mid);
-  css.textContent=".mkscenes{order:3}.tplmode .mkscenes,.tplmode #mktl{display:none!important}@media(min-width:1080px){.wrap{grid-template-columns:minmax(250px,340px) minmax(0,1fr) minmax(360px,440px);max-width:1600px;align-items:start}.mkscenes{position:sticky;top:12px}.mkscenes .segs{max-height:calc(100vh - 170px)}}@media(max-width:1079px) and (min-width:821px){.mkscenes{grid-column:2}}.wrap>div{min-width:0}";
+  const E="html body:not(.tplmode)";
+  css.textContent=`.tplmode #mktl{display:none!important}${E} .wd-track{display:none}
+@media(min-width:901px){
+${E} .wrap{grid-template-columns:minmax(0,4fr) minmax(0,5fr) minmax(0,4fr);align-items:start}
+${E} .wd-inputs,${E} .wd-scenes,${E} .wd-preview{position:sticky;top:12px;box-sizing:border-box;max-height:calc(100dvh - 24px);overflow:auto}
+${E} .wd-preview{grid-column:2;grid-row:1}
+${E} .wd-scenes{grid-column:3;grid-row:1}
+${E} .wd-scenes .segs{max-height:none;grid-template-columns:minmax(0,1fr)}
+${E} .wd-preview .stage{width:min(100%,360px,max(190px,calc((100dvh - 390px)*.5625)))}
+}`;
   document.head.appendChild(css)
 }
