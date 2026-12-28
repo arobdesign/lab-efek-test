@@ -8,7 +8,7 @@ here = pathlib.Path(__file__).parent
 s = open(src, encoding='utf-8', newline='').read()
 m = re.search(r'window\.__WDGZ="([A-Za-z0-9+/=]+)"', s)
 page = gzip.decompress(base64.b64decode(m.group(1))).decode()
-helpers = '/*mk<*/' + (here / 'wdmotion.js').read_text(encoding='utf-8') + (here / 'wdstory.js').read_text(encoding='utf-8') + '/*>mk*/'
+helpers = '/*mk<*/' + (here / 'wdmotion.js').read_text(encoding='utf-8') + (here / 'wdstory.js').read_text(encoding='utf-8') + (here / 'wdfx.js').read_text(encoding='utf-8') + '/*>mk*/'
 assert '</script' not in helpers
 
 
@@ -49,7 +49,7 @@ if 'mkTL();Yt(0)' not in page:
     rep('G0();Yt(0);window.WADH=', 'G0();mkTL();Yt(0);window.WADH=')
 
 # no transition blur on a paused preview (export draws on its own canvas)
-if 'if(e===oi&&!Ct)return;' not in page:
+if 'mkStill();' not in page.split('/*>mk*/')[1]:
     rep('function Xo(e,t,n,a,o,c,l,r){', 'function Xo(e,t,n,a,o,c,l,r){if(e===oi&&!Ct)return;')
     rep('vt.pause(),mkHush();', 'vt.pause(),mkHush(),mkStill();')
 
@@ -60,6 +60,29 @@ if 'mkStage(c,o,e,r,h);D0=' not in page:
     rep('skip:n=>lt(n.act)||', 'skip:n=>n.story||lt(n.act)||')
     # a full-screen text card would hide the acted picture
     rep('Pt(l)&&g>=2.4&&!l.quran', 'Pt(l)&&g>=2.4&&!l.quran&&!(l.story&&l.story.kind!=="man")')
+
+# the Video Effects library (titles, hooks, captions, transitions), copied fresh from that page on every run
+fxm = re.search(r'window\.__FXGZ\s*=\s*"([A-Za-z0-9+/=]+)"', s)
+fxp = gzip.decompress(base64.b64decode(fxm.group(1))).decode()
+def script_with(mark):
+    x = fxp.rindex('<script', 0, fxp.index(mark) + 7)
+    return fxp[x:fxp.index('</script>', x) + 9]
+
+
+lib = '<!--mkfx<-->' + ''.join(map(script_with, ('looks, words, screens and transitions', '<script id="sa-hooks">', '<script id="sa-boldhooks">'))) + '<!--mkfx>-->'
+assert '</head>' not in lib and len(lib) > 100000
+if '<!--mkfx<-->' in page:
+    x, y = page.index('<!--mkfx<-->'), page.index('<!--mkfx>-->') + len('<!--mkfx>-->')
+    page = page[:x] + lib + page[y:]
+else:
+    x = page.rindex('<script', 0, page.index('/*mk<*/'))
+    page = page[:x] + lib + page[x:]
+if 'mkFx(a,t,n,o,e)' not in page:
+    rep('mkCut(a,t,n,o,e,A)}}', 'mkCut(a,t,n,o,e,A);mkFx(a,t,n,o,e)}}')
+    rep('mkV.size==="card"?mkCard(a,t,n,o,r,mkV):', 'mkFxWords(o)?0:mkV.size==="card"?mkCard(a,t,n,o,r,mkV):')
+    rep('if(e===oi&&!Ct)return;', 'if(e===oi&&!Ct||mkNearCut())return;')
+    rep('S=(mkV=mkShot(o,e),mkPose(o));', 'S=(mkNow=e,mkV=mkShot(o,e),mkPose(o));')
+    rep('mkCues(e).filter(', 'mkFxCues(mkCues(e)).filter(')
 
 b = base64.b64encode(gzip.compress(page.encode(), 9, mtime=0)).decode()
 out = s[:m.start(1)] + b + s[m.end(1):]
