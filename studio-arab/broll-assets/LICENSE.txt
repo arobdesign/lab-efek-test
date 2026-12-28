@@ -1,0 +1,1 @@
+Models from Poly Haven (https://polyhaven.com), licence CC0. Textures resized to 512 px and meshes simplified with gltfpack.
