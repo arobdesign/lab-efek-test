@@ -245,6 +245,7 @@ function mkProp(c,id){
 var mkDisc=null;
 /* put the beat on stage; runs after the camera is final so a cut-away can take it over */
 function mkStage(c,o,e,r,people){
+  mkDress(c);
   if(c.story)for(let k in c.story)c.story[k].holder.visible=!1;
   if(c.disc)c.disc.visible=!1;
   c.blob.visible=!c.env.lying;

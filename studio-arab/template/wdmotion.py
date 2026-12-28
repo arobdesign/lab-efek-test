@@ -8,7 +8,7 @@ here = pathlib.Path(__file__).parent
 s = open(src, encoding='utf-8', newline='').read()
 m = re.search(r'window\.__WDGZ="([A-Za-z0-9+/=]+)"', s)
 page = gzip.decompress(base64.b64decode(m.group(1))).decode()
-helpers = '/*mk<*/' + (here / 'wdmotion.js').read_text(encoding='utf-8') + (here / 'wdstory.js').read_text(encoding='utf-8') + (here / 'wdfx.js').read_text(encoding='utf-8') + '/*>mk*/'
+helpers = '/*mk<*/' + (here / 'wdmotion.js').read_text(encoding='utf-8') + (here / 'wdstory.js').read_text(encoding='utf-8') + (here / 'wdfx.js').read_text(encoding='utf-8') + (here / 'wdlook.js').read_text(encoding='utf-8') + '/*>mk*/'
 assert '</script' not in helpers
 
 
