@@ -3245,8 +3245,15 @@ const WG_AT = window.__WG_AT || "https://cdn.jsdelivr.net/gh/arobdesign/lab-efek
 let wgStock = null, wgStockP = null, wgOwn = null;
 const wgBase = () => wgOwn || wgStock;
 /* as in every template, the uploaded video sets the length and the sound; without one, the watch shot does */
-const clipBuf = () => (S.tpl === 25 ? S.buf || wgBase()?.buf : S.buf);
-function wgDur() { const b = clipBuf(); S.dur = !b ? 0 : S.tpl === 25 && !S.buf && !wgOwn ? Math.max(b.duration, S.wg.len) : b.duration; }
+/* a video in box 1 (the card that grows) is the voice of the piece: its sound plays, and the length is its length */
+const wgLead = () => { const m = S.slots["25:g0"]; return m?.video ? m : null; };
+function wgHear() {
+  const m = wgLead(); if (!m || m.buf !== undefined) return; m.buf = null;
+  (async () => { try { const ac = new AudioContext(), b = await (await fetch(m.url)).arrayBuffer(); try { m.buf = await ac.decodeAudioData(b); } finally { ac.close(); } } catch { m.buf = new AudioBuffer({ length: Math.ceil(48000 * m.dur), sampleRate: 48000 }); }
+    if (wgLead() === m && S.tpl === 25) { stop(); wgDur(); ui(); seek(S.t); } })();
+}
+const clipBuf = () => (S.tpl === 25 ? wgLead()?.buf || S.buf || wgBase()?.buf : S.buf);
+function wgDur() { const b = clipBuf(); S.dur = !b ? 0 : S.tpl !== 25 ? b.duration : wgLead()?.buf ? Math.max(6, b.duration) : S.buf || wgOwn ? b.duration : Math.max(b.duration, S.wg.len); }
 async function wgRead(f) {
   const m = await loadMedia(f); if (!m.video) throw new Error("not a video"); m.wg = true;
   let buf; try { const ac = new AudioContext(); buf = await ac.decodeAudioData(await f.arrayBuffer()); ac.close(); } catch { buf = new AudioBuffer({ length: Math.ceil(48000 * m.dur), sampleRate: 48000 }); }
@@ -3375,14 +3382,33 @@ function watchPages(g, t) {
   if (t > k.tap) { wgDrum(g, t, col, k); wgWidgets(g, t, col, k); }
   g.restore();
 }
+/* the design panel of this template: picture tiles, labelled sliders, a tidy grid of numbers, round swatches */
+const WG_CSS = `.wgp{display:grid;gap:12px}.wgs{border:1px solid var(--ln);border-radius:16px;background:rgba(255,255,255,.03);padding:14px}
+.wgh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}.wgh b{font-size:15px}.wgh small{color:var(--mu);font-size:12px}
+.wgh button{all:unset;cursor:pointer;color:var(--mu);font-size:12px;text-decoration:underline}
+.wgg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.wgt{position:relative;aspect-ratio:2/3;border-radius:12px;overflow:hidden;border:2px solid var(--ln);background:#0b1428}
+.wgt.mine{border-color:var(--ac)}.wgt label{position:absolute;inset:0;cursor:pointer}.wgt img{width:100%;height:100%;object-fit:cover;display:block}.wgt:not(.mine) img{opacity:.45}
+.wgt i,.wgt em{position:absolute;font-style:normal;font-size:11px;line-height:1;padding:5px 7px;border-radius:8px;background:rgba(0,0,0,.65);color:#fff;pointer-events:none}.wgt i{top:6px;inset-inline-start:6px}.wgt em{bottom:6px;left:50%;transform:translateX(-50%);white-space:nowrap}
+.wgt button{position:absolute;top:4px;inset-inline-end:4px;width:26px;height:26px;border:0;border-radius:50%;background:rgba(0,0,0,.7);color:#fff;cursor:pointer;font-size:15px;line-height:1}
+.wgn{margin-top:10px;color:var(--mu);font-size:12px;line-height:1.6}
+.wgr{display:block;margin-top:12px}.wgr:first-of-type{margin-top:0}.wgr span{display:flex;justify-content:space-between;font-size:13px;color:var(--mu);margin-bottom:4px}.wgr output{color:var(--tx);font-variant-numeric:tabular-nums}.wgr input{width:100%;margin:0;accent-color:var(--ac)}
+.wgf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.wgf label{display:grid;gap:5px;font-size:12px;color:var(--mu)}
+.wgp .wgf input{width:100%;min-height:42px;box-sizing:border-box;margin:0;height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--ln);background:rgba(0,0,0,.28);color:var(--tx);font:inherit;font-size:16px;text-align:center}
+.wgc{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.wgp .wgc button,.wgp .wgc input{flex:none;width:38px;min-width:38px;height:38px;min-height:38px;margin:0;border-radius:50%;border:2px solid transparent;padding:0;cursor:pointer;box-sizing:border-box}
+.wgc button.on{outline:2px solid var(--tx);outline-offset:2px}.wgp .wgc input{background:none;overflow:hidden}.wgc input::-webkit-color-swatch-wrapper{padding:0}.wgc input::-webkit-color-swatch{border:2px dashed var(--mu);border-radius:50%}.wgc input::-moz-color-swatch{border:2px dashed var(--mu);border-radius:50%}`;
+function wgThumb(i) { const c = document.createElement("canvas"); c.width = 120; c.height = 180; try { drawMedia(c.getContext("2d"), wgMedia(i), 0, 0, 120, 180, wgZoom(i), 1); return c.toDataURL("image/jpeg", 0.75); } catch { return ""; } }
+const wgShown = (key, v) => (key === "x" || key === "y" ? Math.round(v * 100) + "%" : (+v).toFixed(key === "tap" ? 2 : 1) + T(" ث", " s"));
 function wgLook() {
-  const v = S.wg, row = (key, label, min, max, step) => `<label class="mu" style="display:flex;gap:8px;align-items:center"><span style="min-width:96px">${label}</span><input type="range" data-wg="${key}" min="${min}" max="${max}" step="${step}" value="${v[key]}" style="flex:1"></label>`;
-  const box = (i) => `<label class="btn">${S.slots["25:g" + i] ? "✓ " : "⬆️ "}${T("صورة " + (i + 1), "Picture " + (i + 1))}<input type="file" data-box="25:g${i}" accept="image/*,video/*" hidden></label>`;
-  const field = (key, label, type) => `<label class="mu" style="display:flex;gap:8px;align-items:center"><span style="min-width:96px">${label}</span><input type="${type}" data-wg="${key}" value="${esc(String(v[key]))}" dir="ltr"></label>`;
-  return `<h2>${T("صور المعرض (صورة أو فيديو)", "Gallery (photos or videos)")}</h2><div class="tplrow">${[0, 1, 2, 3, 4, 5].map(box).join("")}</div><div class="mu" style="margin:6px 0 10px">${T("👆 اضغط أي كرت في الفيديو لتغيير صورته أو مقطعه، واسحبه لتحريكه. الصورة ١ هي التي تكبر في النهاية.", "👆 Tap any card in the preview to swap its photo or video, drag to move it. Picture 1 is the one that grows at the end.")}</div>
-  ${Object.keys(S.slots).some((x) => x.startsWith("25:")) ? `<div class="ctl"><button class="btn" data-a="unslot">${T("إفراغ الخانات", "Empty the boxes")}</button></div>` : ""}
-  <h2>${T("الساعة واللمسة", "Watch and tap")}</h2>${row("x", T("الساعة: يمين ويسار", "Watch: left/right"), 0.2, 0.8, 0.01)}${row("y", T("الساعة: فوق وتحت", "Watch: up/down"), 0.45, 0.8, 0.005)}${row("tap", T("لحظة اللمس (ث)", "Tap time (s)"), 0.2, 3.5, 0.05)}${S.buf || wgOwn ? "" : row("len", T("مدة الفيديو (ث)", "Video length (s)"), 7, 15, 0.5)}
-  <h2>${T("الأرقام", "Widgets")}</h2>${field("time", T("الوقت", "Time"), "text")}${field("bat", T("البطارية ٪", "Battery %"), "number")}${field("bpm", T("نبض القلب", "Heart rate"), "number")}${field("temp", T("الحرارة °", "Temperature °"), "number")}`;
+  const v = S.wg, pal = S.pals[25], mine = [0, 1, 2, 3, 4, 5].filter((i) => S.slots["25:g" + i]);
+  const tile = (i) => { const m = S.slots["25:g" + i]; return `<div class="wgt ${m ? "mine" : ""}"><label title="${T("صورة " + (i + 1), "Picture " + (i + 1))}"><img src="${wgThumb(i)}" alt=""><input type="file" data-box="25:g${i}" accept="image/*,video/*" hidden></label><i>${m?.video ? "▶ " : ""}${i + 1}</i>${m ? `<button type="button" data-wgx="${i}" aria-label="${T("إزالة", "Remove")}">×</button>` : `<em>${T("⬆ ارفع", "⬆ Upload")}</em>`}</div>`; };
+  const row = (key, label, min, max, step) => `<label class="wgr"><span>${label}<output>${wgShown(key, v[key])}</output></span><input type="range" ${key === "x" ? 'dir="ltr"' : ""} data-wg="${key}" min="${min}" max="${max}" step="${step}" value="${v[key]}"></label>`;
+  const field = (key, label, type) => `<label>${label}<input type="${type}" data-wg="${key}" value="${esc(String(v[key]))}" dir="ltr"></label>`;
+  const head = (title, side = "") => `<div class="wgh"><b>${title}</b>${side}</div>`;
+  return `<style>${WG_CSS}</style><div class="wgp">
+  <section class="wgs">${head(T("المعرض", "Gallery"), mine.length ? `<button type="button" data-a="wgclear">${T("إفراغ الكل", "Clear all")}</button>` : `<small>${T("صور أو فيديو", "Photos or videos")}</small>`)}<div class="wgg">${[0, 1, 2, 3, 4, 5].map(tile).join("")}</div><div class="wgn">${T("اضغط أي خانة هنا أو أي كرت في الفيديو لتغييره. رقم ١ هو الذي يكبر في النهاية، وإن كان فيديو فصوته ومدته هما صوت ومدة الناتج.", "Tap a tile here or a card in the preview to change it. Number 1 grows at the end; if it is a video, you hear its sound and the length follows it.")}</div></section>
+  <section class="wgs">${head(T("الساعة واللمسة", "Watch and tap"))}${row("x", T("يمين ويسار", "Left / right"), 0.2, 0.8, 0.01)}${row("y", T("فوق وتحت", "Up / down"), 0.45, 0.8, 0.005)}${row("tap", T("لحظة اللمس", "Tap time"), 0.2, 3.5, 0.05)}${wgLead() || S.buf || wgOwn ? `<div class="wgn">${wgLead() ? T("المدة والصوت من فيديو الخانة ١", "Length and sound come from the video in box 1") : T("مدة الفيديو تتبع مقطعك", "The length follows your video")}${S.dur ? ": " + wgShown("len", S.dur) : ""}</div>` : row("len", T("مدة الفيديو", "Video length"), 7, 15, 0.5)}</section>
+  <section class="wgs">${head(T("أرقام الأدوات", "Widgets"))}<div class="wgf">${field("time", T("الوقت", "Time"), "text")}${field("bat", T("البطارية ٪", "Battery %"), "number")}${field("bpm", T("نبض القلب", "Heart rate"), "number")}${field("temp", T("الحرارة °م", "Temperature °C"), "number")}</div></section>
+  <section class="wgs">${head(T("ضوء الهولوغرام", "Hologram light"))}<div class="wgc">${PAL26.map((c, i) => `<button type="button" class="${c[0] === pal[0] ? "on" : ""}" style="background:${c[0]}" data-p="${i}" aria-label="${c[0]}"></button>`).join("")}<input type="color" data-c="0" value="${pal[0]}" title="${T("لون آخر", "Custom colour")}"></div></section></div>`;
 }
 /* a small picture button on every box that takes the person's own photo or video (preview only, never exported) */
 function badges() {
@@ -3422,6 +3448,7 @@ function drawThumbs() {
 let toonTitle = null;
 function header() { const h = $("#ttl"); if (!h) return; if (S.on) { toonTitle ??= h.textContent; h.textContent = T("القوالب", "Templates"); } else if (toonTitle !== null) { h.textContent = toonTitle; toonTitle = null; } }
 function ui() {
+  if (S.tpl === 25) { wgHear(); wgDur(); }
   header();
   tabs.innerHTML = PANELS().map(([id, ic, label]) => `<button class="${S.panel === id ? "on" : ""}" data-panel="${id}"><i>${ic}</i>${label}</button>`).join("");
   [["pick", cPick], ["media", cMedia], ["look", cLook], ["text", cText]].forEach(([id, c]) => (c.style.display = S.panel === id ? "" : "none"));
@@ -3463,8 +3490,7 @@ function ui() {
     cLook.insertAdjacentHTML("afterbegin", lqBgRow() + `<h2>${T("المشهد", "Scene")}</h2><div class="tplrow" style="margin-bottom:8px"><button class="btn ${S.lq < 0 ? "pri" : ""}" data-lq="-1">${T("الأربعة بالتناوب", "All four in turn")}</button>${LQ_DATA.map((_, i) => `<button class="btn ${S.lq === i ? "pri" : ""}" data-lq="${i}">${String(i + 1).padStart(2, "0")}</button>`).join("")}</div><h2>${T("تدوير اللون", "Colour shift")}</h2>${[T("الخلفية", "Background"), T("الأعمدة", "Blocks"), T("السائل", "Liquid")].map((n, i) => `<label class="mu" style="display:flex;gap:8px;align-items:center"><span style="min-width:72px">${n}</span><input type="range" min="-180" max="180" step="5" value="${S.lqH[i]}" data-lh="${i}" style="flex:1"></label>`).join("")}`);
   }
   if (S.tpl === 25) {
-    cLook.querySelectorAll('[data-a="logoOn"], [data-a="tape1"], [data-a="tape2"]').forEach((e) => (e.closest(".tplrow") || e).remove());
-    cLook.insertAdjacentHTML("afterbegin", wgLook());
+    cLook.innerHTML = wgLook();
     cMedia.innerHTML = `<h2>${T("ارفع مقطعك", "Upload your clip")}</h2><button class="tpldrop" data-a="clip"><b>${S.file ? esc(S.file.name) : T("اختر فيديو أو صوتاً", "Choose a video or audio file")}</b><span>${T("مدة الفيديو الناتج وصوته من هذا المقطع", "The finished video takes its length and sound from this")}</span></button>
     <h2 style="margin-top:14px">${T("لقطة الساعة", "Watch shot")}</h2><label class="btn" style="display:block;text-align:center">${wgOwn ? "✓ " + esc(wgOwn.name) : T("⬆️ غيّر لقطة الساعة (الجاهزة مستعملة)", "⬆️ Change the watch shot (built-in in use)")}<input type="file" data-a="wgshot" accept="video/*" hidden></label>${wgOwn ? `<div class="ctl"><button class="btn" data-a="wgstock">${T("الرجوع للقطة الجاهزة", "Back to the built-in shot")}</button></div>` : ""}<div class="mu" style="margin-top:10px">${T("صور المعرض في «التصميم».", "Gallery pictures are under Design.")}</div>${nextB("look", T("التالي: التصميم", "Next: design"))}`;
   }
@@ -3498,7 +3524,9 @@ function ui() {
   on("[data-lh]", "oninput", (e) => { S.lqH[+e.dataset.lh] = +e.value; paint(); });
   on("[data-uf]", "onclick", (e) => { S.ubFill = +e.dataset.uf; ui(); paint(); });
   on("[data-pk]", "onclick", (e) => { S.pickle = +e.dataset.pk; closeEd(); bar.hidden = true; ui(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.6 * (p.b - p.a)); });
-  on("[data-wg]", "oninput", (e) => { const key = e.dataset.wg; if (key === "time") S.wg.time = e.value; else if (e.value !== "") S.wg[key] = +e.value; if (key === "len") wgDur(); if (key === "tap" || key === "len") seek(Math.min(S.dur || S.wg.len, S.wg.tap + 2)); else paint(); });
+  on("[data-wgx]", "onclick", (e) => { const k = "25:g" + e.dataset.wgx; delete S.slots[k]; delete S.pan[k]; bar.hidden = true; ui(); seek(S.t); });
+  on('[data-a="wgclear"]', "onclick", () => { for (const o of [S.slots, S.pan]) for (const k of Object.keys(o)) if (k.startsWith("25:g")) delete o[k]; bar.hidden = true; ui(); seek(S.t); });
+  on("[data-wg]", "oninput", (e) => { const key = e.dataset.wg; if (e.type === "range") e.parentElement.querySelector("output").textContent = wgShown(key, e.value); if (key === "time") S.wg.time = e.value; else if (e.value !== "") S.wg[key] = +e.value; if (key === "len") wgDur(); if (key === "tap" || key === "len") seek(Math.min(S.dur || S.wg.len, S.wg.tap + 2)); else paint(); });
   on("[data-bt]", "onclick", (e) => { S.bento = +e.dataset.bt; closeEd(); bar.hidden = true; ui(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.6 * (p.b - p.a)); });
   on("[data-box]", "onchange", async (e) => { const f = e.files[0]; if (!f) return; try { S.slots[e.dataset.box] = await loadMedia(f); } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); return; } ui(); seek(S.t); });
   on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11, PAL12, PAL13, PAL14, PAL15, PAL16, PAL17, PAL18, PAL19, PAL20, PAL21, PAL22, PAL23, PAL24, PAL25, PAL26][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
@@ -3536,12 +3564,12 @@ $("#drop").addEventListener("drop", (e) => takeFile(e.dataTransfer.files[0]));
 /* ---------- play / seek ---------- */
 let actx = null, node = null, t0 = 0, raf = 0;
 const videos = (t = S.t) => [...new Set([...sources(), ...Object.values(S.slots), ...(S.tpl === 23 ? ubVideos(t) : []), ...(S.tpl === 24 ? lqVideos(t) : []), ...(S.tpl === 25 && wgBase() ? [wgBase().m] : [])])].filter((m) => m.video);
-const vt = (m, t) => (m.wg ? Math.min(t, m.dur - 0.05) : m.ub ? ubAt(t).va : m.lq ? lqAt(t).va : m === S.main ? Math.min(t, m.dur - 0.05) : t % Math.max(0.1, m.dur - 0.05));
+const vt = (m, t) => (m.wg || (S.tpl === 25 && m === wgLead()) ? Math.min(t, m.dur - 0.05) : m.ub ? ubAt(t).va : m.lq ? lqAt(t).va : m === S.main ? Math.min(t, m.dur - 0.05) : t % Math.max(0.1, m.dur - 0.05));
 function stop() { if (!S.playing) return; S.playing = false; cancelAnimationFrame(raf); node?.stop(); node = null; videos().forEach((m) => m.el.pause()); Object.values(ubVids).forEach((m) => m.el.pause()); Object.values(lqVids).forEach((m) => m.el.pause()); paint(); $('[data-a="play"]', stage).textContent = "▶"; }
 function play() {
   if (!clipBuf()) return toast(T("ارفع مقطعاً أولاً", "Upload a clip first")); if (S.t >= S.dur - 0.1) S.t = 0;
   actx ||= new AudioContext(); actx.resume(); node = actx.createBufferSource(); node.buffer = clipBuf(); node.connect(actx.destination); node.start(0, S.t); t0 = actx.currentTime - S.t; S.playing = true; $('[data-a="play"]', stage).textContent = "❚❚";
-  videos().forEach((m) => { m.el.loop = m !== S.main && !m.wg; m.el.currentTime = vt(m, S.t); m.el.play().catch(() => {}); });
+  videos().forEach((m) => { m.el.loop = m !== S.main && !m.wg && !(S.tpl === 25 && m === wgLead()); m.el.currentTime = vt(m, S.t); m.el.play().catch(() => {}); });
   const tick = () => { if (!S.playing) return; S.t = Math.min(S.dur, actx.currentTime - t0); paint(); if (S.t >= S.dur) return stop(); raf = requestAnimationFrame(tick); }; tick();
 }
 const seekVideo = (m, t) => new Promise((ok) => { const v = m.el, x = vt(m, t); if (Math.abs(v.currentTime - x) < 0.001 && v.readyState >= 2) return ok(); const done = () => { clearTimeout(h); v.removeEventListener("seeked", done); ok(); }, h = setTimeout(done, 1500); v.addEventListener("seeked", done); v.currentTime = x; });
