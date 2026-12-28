@@ -127,4 +127,4 @@ if '--video' in sys.argv:
         subprocess.run(['ffmpeg','-v','error','-y','-i',f'{A}/S0{n}.mp4','-an','-vf',vf+',format=yuv420p','-c:v','libx264','-preset','slow','-crf','28','-g','15','-movflags','+faststart',f'{OUT}/urban/s{n}.mp4'],check=True)
         if s['mask']:
             subprocess.run(['ffmpeg','-v','error','-y','-i',f'{A}/S0{n}.Mask.mp4','-an','-vf',vf.replace(f':{H}:',f':{H}:')+',format=gray,format=yuv420p','-c:v','libx264','-preset','slow','-crf','26','-g','15','-movflags','+faststart',f'{OUT}/urban/s{n}m.mp4'],check=True)
-    subprocess.run(['ffmpeg','-v','error','-y','-ss','3','-i',f'{OUT}/urban/s9.mp4','-frames:v','1','-vf','scale=-2:640','-q:v','5',f'{OUT}/urban/poster.jpg'],check=True)
+    for s in scenes: subprocess.run(['ffmpeg','-v','error','-y','-i',f"{OUT}/urban/s{s['n']}.mp4",'-frames:v','1','-vf','scale=-2:960','-q:v','5',f"{OUT}/urban/p{s['n']}.jpg"],check=True)

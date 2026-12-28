@@ -2115,16 +2115,29 @@ const UB_AR = {
 /* the originals' fonts that are free on the web; Belgiano, Universal Serif, Coolvetica and Barber Chop are stood in for */
 const UB_FONTS = { rb700: ["roboto", 700], rb900: ["roboto", 900], rb300i: ["roboto", 300, "italic"], mt400: ["montserrat", 400], mt500: ["montserrat", 500], mt700: ["montserrat", 700], mt400i: ["montserrat", 400, "italic"], pf400: ["playfair-display", 400], pf700: ["playfair-display", 700], bb400: ["bebas-neue", 400], in700: ["inter", 700], bc600: ["barlow-condensed", 600] };
 let ubFontP = null;
-const ubVids = {}, ubPoster = new Image();
+/* each shot is fetched whole and played from memory: a half-loaded video that is asked to seek every frame never gets a picture out */
+const ubVids = {}, ubPosters = [];
 function ubVideo(name) {
   if (ubVids[name]) return ubVids[name];
   const v = document.createElement("video"); v.crossOrigin = "anonymous"; v.muted = true; v.playsInline = true; v.loop = true; v.preload = "auto";
   const m = (ubVids[name] = { el: v, video: true, ub: true, dur: 8 });
-  m.ready = new Promise((ok) => { v.onloadeddata = () => { ok(); if (S.tpl === 23 && !S.playing) { thumbSig = ""; if (S.on) { paint(); if (S.panel === "pick") drawThumbs(); } } }; v.onerror = () => { delete ubVids[name]; ok(); }; });
-  v.src = UB_AT + name + ".mp4"; return m;
+  m.ready = new Promise((ok) => {
+    v.onloadeddata = () => { ok(); if (S.tpl === 23 && S.on && !S.playing) paint(); };
+    v.onerror = () => { delete ubVids[name]; ok(); };
+    fetch(UB_AT + name + ".mp4").then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then((b) => (v.src = URL.createObjectURL(b))).catch(() => (v.src = UB_AT + name + ".mp4"));
+  });
+  return m;
+}
+/* once the template is on screen the other buildings are fetched one after another, so no cut waits for the network */
+let ubPre = null;
+function ubPreload() { ubPre ||= UB_DATA.reduce((p, sc) => p.then(() => Promise.all([ubVideo("s" + sc.n).ready, sc.mask && ubVideo("s" + sc.n + "m").ready])), Promise.resolve()); }
+/* a still of each building's first frame, shown (with the screen filled) while its video is on the way */
+function ubPoster(n) {
+  if (ubPosters[n]) return ubPosters[n];
+  const i = (ubPosters[n] = new Image()); i.crossOrigin = "anonymous"; i.onload = () => { thumbSig = ""; if (S.on) { if (S.panel === "pick") drawThumbs(); if (S.tpl === 23 && !S.playing) paint(); } }; i.onerror = () => { ubPosters[n] = null; }; i.src = UB_AT + "p" + n + ".jpg"; return i;
 }
 function urbanFonts() {
-  if (!ubPoster.src) { ubPoster.crossOrigin = "anonymous"; ubPoster.onload = () => { thumbSig = ""; if (S.on && S.panel === "pick") drawThumbs(); }; ubPoster.src = UB_AT + "poster.jpg"; }
+  UB_DATA.forEach((sc) => ubPoster(sc.n));
   return (ubFontP ||= Promise.all([fonts(), ...Object.entries(UB_FONTS).map(([k, [f, w, st = "normal"]]) => new FontFace("Ub-" + k, `url(https://cdn.jsdelivr.net/npm/@fontsource/${f}@5/files/${f}-latin-${w}-${st}.woff2)`, { unicodeRange: "U+0000-00FF,U+2000-206F" }).load().then((x) => document.fonts.add(x)))]).catch((e) => { ubFontP = null; console.warn("urban billboard fonts", e); }));
 }
 const ubScene = (pi) => (S.ub >= 0 ? S.ub : pi % UB_DATA.length);
@@ -2185,36 +2198,65 @@ void main(){
   return (ubGL = { cv: cv2, gl, put, loc });
 }
 let ubArt = null, ubBlur = null;
+/* full screen: a board wider than the portrait frame is filmed on its biggest face, and the picture, words and logo are laid out on the part that stays in view */
+const ubFrames = new Map();
+function ubFull(sc) {
+  if (ubFrames.has(sc.n)) return ubFrames.get(sc.n);
+  const [cw, ch] = sc.csize, area = (q) => Math.abs([0, 1, 2, 3].reduce((a, i) => a + q[2 * i] * q[(2 * i + 3) % 8] - q[((2 * i + 2) % 8)] * q[2 * i + 1], 0)) / 2;
+  const main = sc.faces.reduce((a, f) => (area(f.dst[20]) > area(a.dst[20]) ? f : a));
+  const cx = sc.crop > 1300 ? sc.cx.map((_, i) => (main.dst[i][0] + main.dst[i][2] + main.dst[i][4] + main.dst[i][6]) / 4) : sc.cx;
+  const inside = (f, x, y) => { const xs = [f.src[0], f.src[2], f.src[4], f.src[6]], ys = [f.src[1], f.src[3], f.src[5], f.src[7]]; return x >= Math.min(...xs) && x <= Math.max(...xs) && y >= Math.min(...ys) && y <= Math.max(...ys); };
+  const maps = [3, 20, 37].map((k) => ({ x0: Math.max(sc.vx, Math.min(sc.vx + sc.vw - 1215, cx[k] - 607.5)), h: sc.faces.map((f) => ubHomography(f.src, f.dst[k])) }));
+  let best = [0, cw], len = -1, from = null;
+  for (let j = 0; j <= 201; j++) {
+    const x = (cw * Math.min(j, 200)) / 200;
+    /* a board that will be cut is laid out on its main face only, clear of the corner */
+    const only = sc.crop > 1300 && sc.faces.length > 1;
+    const seen = j <= 200 && maps.every(({ x0, h }) => sc.faces.some((f, n) => { if (!inside(f, x, ch / 2) || (only && (f !== main || sc.faces.some((o) => o !== main && inside(o, x, ch / 2))))) return false; const [u] = ubMap(h[n], x, ch / 2); return u >= x0 + 25 && u <= x0 + 1190; }));
+    if (seen && from === null) from = x;
+    if (!seen && from !== null) { const to = (cw * (j - 1)) / 200; if (to - from > len) { len = to - from; best = [from, to]; } from = null; }
+  }
+  const out = { cx, main, win: best, cut: best[1] - best[0] < cw * 0.92 };
+  ubFrames.set(sc.n, out); return out;
+}
 /* what shows on the board: the person's picture or clip, the words, the logo. Drawn flat, in the project's own screen size */
 function ubContent(sc, a, pi) {
   const [cw, ch] = sc.csize, k = Math.min(1, 2048 / Math.max(cw, ch)), pal = S.pals[23];
   const c = (ubArt ||= document.createElement("canvas")); if (c.width !== Math.round(cw * k) || c.height !== Math.round(ch * k)) { c.width = Math.round(cw * k); c.height = Math.round(ch * k); }
   const g = c.getContext("2d"); g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; g.fillStyle = "#111318"; g.fillRect(0, 0, cw, ch);
   /* a very wide wrap-around board takes one picture on each of its two faces */
-  const parts = cw / ch > 3 ? [[0, 2602], [2602, cw - 2602]] : [[0, cw]], src = sources();
+  const full = S.ubFill ? ubFull(sc) : null, win = full?.cut ? full.win : null, got = sources(), src = got.length ? got : [demo()]; /* a sound-only upload has no picture: the board must not go dark */
+  const parts = win ? [[win[0], win[1] - win[0]]] : cw / ch > 3 ? [[0, 2602], [2602, cw - 2602]] : [[0, cw]];
+  if (win) { const m = S.slots["23:u" + sc.n + "-0"] || src[pi % src.length]; if (m) { drawMedia(g, m, 0, 0, cw, ch, ZOOM[0], 1); g.fillStyle = "rgba(10,12,18,.45)"; g.fillRect(0, 0, cw, ch); } } /* the board past the frame's edge */
   const boxes = parts.map(([x, w], i) => {
     const key = "23:u" + sc.n + "-" + i, m = S.slots[key] || src[(pi + i) % src.length], base = ZOOM[Math.floor(i / src.length) % 4], p = S.pan[key], zz = p ? [base[0] * p.k, p.x, p.y] : base, push = 1.12 - 0.12 * ez(a / 8);
     if (m) drawMedia(g, m, x, 0, w, ch, zz, push);
-    return { key, w, h: ch, use: m, z: zz, base: base[0], push, x };
+    return { key, w, h: ch, use: m, z: zz, base: base[0], push, x: win ? 0 : x };
   });
   const shade = g.createLinearGradient(0, 0, 0, ch); shade.addColorStop(0, "rgba(0,0,0,.28)"); shade.addColorStop(0.5, "rgba(0,0,0,.12)"); shade.addColorStop(1, "rgba(0,0,0,.34)"); g.fillStyle = shade; g.fillRect(0, 0, cw, ch);
-  const marks = [], fade = ([f0, f1]) => (f1 > f0 ? ez((a - f0) / (f1 - f0)) : 1);
+  const marks = [], fade = ([f0, f1]) => (f1 > f0 ? ez((a - f0) / (f1 - f0)) : 1), pad = ch * 0.05;
+  const upper = win && sc.items.filter((it) => it.k === "t").sort((p, q) => p.y - q.y)[0];
   for (const it of sc.items) {
     const q = fade(it.fade);
     if (it.k === "l") {
       if (!S.logoOn || !S.logo) continue;
-      const f = Math.min(it.w / S.logo.width, it.h / S.logo.height), lw = S.logo.width * f, lh = S.logo.height * f; g.globalAlpha = q; g.drawImage(S.logo, it.cx - lw / 2, it.cy - lh / 2, lw, lh); g.globalAlpha = 1; continue;
+      const f = Math.min(it.w / S.logo.width, it.h / S.logo.height, win ? Math.min(((win[1] - win[0]) * 0.3) / S.logo.width, (ch * 0.22) / S.logo.height) : 9e9), lw = S.logo.width * f, lh = S.logo.height * f;
+      const lx = win ? win[1] - pad - lw / 2 : it.cx, ly = win ? pad + lh / 2 : it.cy; g.globalAlpha = q; g.drawImage(S.logo, lx - lw / 2, ly - lh / 2, lw, lh); g.globalAlpha = 1; continue;
     }
     const orig = it.text, { key, str, k: grow } = own(T(UB_AR[orig] || orig, orig)), lines = str.split("|").map((s) => s.trim()), rtl = rtlOf(str);
     let size = it.size * grow * 1.06; const face = () => `${Math.round(size)}px "Ub-${it.font}", "SwLalezar", "IBM Plex Sans Arabic", sans-serif`;
-    const [bx, , bw] = it.box, max = (it.al === "left" ? bx + bw - it.x : it.al === "right" ? it.x - bx : 2 * Math.min(it.x - bx, bx + bw - it.x)) * Math.max(1, grow);
-    g.font = face(); g.direction = rtl ? "rtl" : "ltr"; g.textBaseline = "alphabetic"; g.textAlign = it.al;
+    let al = it.al, ax = it.x, ay = it.y; const [bx, , bw] = it.box;
+    let max = (al === "left" ? bx + bw - ax : al === "right" ? ax - bx : 2 * Math.min(ax - bx, bx + bw - ax)) * Math.max(1, grow);
+    if (win) { /* one block at the top, the other at the bottom of what is in view */
+      size = Math.min(size, ((ch * 0.4) / (lines.length * 1.18)) * grow); al = "left"; ax = win[0] + pad; max = (win[1] - win[0]) * (it === upper ? 0.62 : 0.9) - pad; ay = it === upper ? pad + size : ch - pad - size * (1.18 * (lines.length - 1) + 0.25);
+    }
+    g.font = face(); g.direction = rtl ? "rtl" : "ltr"; g.textBaseline = "alphabetic"; g.textAlign = al;
     let wide = Math.max(1, ...lines.map((s) => g.measureText(s).width)); if (wide > max) { size *= max / wide; g.font = face(); wide = max; }
-    const lh = size * 1.18, x0 = it.al === "left" ? it.x : it.al === "right" ? it.x - wide : it.x - wide / 2, high = lh * (lines.length - 1) + size;
-    let y = Math.max(size, Math.min(it.y, ch - lh * (lines.length - 1) - size * 0.3));
+    const lh = size * 1.18, x0 = al === "left" ? ax : al === "right" ? ax - wide : ax - wide / 2, high = lh * (lines.length - 1) + size;
+    let y = Math.max(size, Math.min(ay, ch - lh * (lines.length - 1) - size * 0.3));
     const moved = posOf(key) || [0, 0], dx = moved[0] * W * (sc.crop / 1080) * (cw / 2000), dy = moved[1] * H * (sc.crop / 1080) * (cw / 2000);
     g.globalAlpha = q; g.fillStyle = pal[it.i === 1 ? 0 : 1]; g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = size * k * 0.25;
-    lines.forEach((s, i) => g.fillText(s, it.x + dx, y + i * lh + dy + (1 - q) * size * 0.3));
+    lines.forEach((s, i) => g.fillText(s, ax + dx, y + i * lh + dy + (1 - q) * size * 0.3));
     g.globalAlpha = 1; g.shadowBlur = 0;
     if (q > 0.15) marks.push({ key, x: x0 + dx, y: y - size * 0.9 + dy, w: wide, h: high });
   }
@@ -2223,24 +2265,32 @@ function ubContent(sc, a, pi) {
 function urbanPages(g, t) {
   const { pi, sc, va, rate } = ubAt(t), pal = S.pals[23];
   const [bgV, mkV] = [ubVideo("s" + sc.n), sc.mask ? ubVideo("s" + sc.n + "m") : null];
-  if (g.canvas === cv) for (const m of Object.values(ubVids)) {
-    const on = m === bgV || m === mkV;
-    if (!S.playing || !on) { if (!m.el.paused) m.el.pause(); continue; }
-    m.el.playbackRate = Math.max(0.25, Math.min(4, rate));
-    if (m.el.paused) { m.el.currentTime = va; m.el.play().catch(() => {}); } else if (Math.abs(m.el.currentTime - va) > 0.25) m.el.currentTime = va;
+  if (g.canvas === cv) {
+    ubPreload();
+    for (const m of Object.values(ubVids)) {
+      const v = m.el;
+      if (!S.playing || (m !== bgV && m !== mkV)) { if (!v.paused) v.pause(); continue; }
+      v.playbackRate = Math.max(0.25, Math.min(4, rate));
+      if (v.readyState < 2 || v.seeking) continue;
+      if (v.paused) { v.currentTime = va; v.play().catch(() => {}); } else if (Math.abs(v.currentTime - va) > 0.4) v.currentTime = va;
+    }
   }
   /* camera: the whole board in view (the original is a wide frame), or a full-screen portrait cut that follows it */
-  const f = Math.min(sc.cx.length - 1.001, va * 5), i = Math.floor(f), u = f - i, mix = (x, y) => x + (y - x) * u;
+  const G = ubGl(), loaded = bgV.el.readyState >= 2 && (!mkV || mkV.el.readyState >= 2), poster = ubPoster(sc.n), tag = sc.n + ":" + (S.ubFill ? 1 : 0);
+  const hold = !loaded && G && G.tag === tag; /* a seek in progress: keep the last frame */
+  const posterOk = !loaded && !hold && poster.complete && poster.naturalWidth > 0, ready = loaded || posterOk;
+  const full = S.ubFill ? ubFull(sc) : null, track = full ? full.cx : sc.cx;
+  const f = posterOk ? 0 : Math.min(sc.cx.length - 1.001, va * 5), i = Math.floor(f), u = f - i, mix = (x, y) => x + (y - x) * u;
   const crop = S.ubFill ? 1215 : sc.crop, z = 1080 / crop, h = Math.round(2160 * z), oy = Math.round((H - h) * 0.4);
-  const x0 = Math.max(sc.vx, Math.min(sc.vx + sc.vw - crop, mix(sc.cx[i], sc.cx[i + 1]) - crop / 2));
+  const x0 = Math.max(sc.vx, Math.min(sc.vx + sc.vw - crop, mix(track[i], track[i + 1]) - crop / 2));
   g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
   g.fillStyle = pal[2]; g.fillRect(0, 0, W, H);
-  const ready = bgV.el.readyState >= 2 && (!mkV || mkV.el.readyState >= 2), still = ready ? bgV.el : ubPoster.complete && ubPoster.naturalWidth ? ubPoster : null;
+  const still = loaded ? bgV.el : poster.complete && poster.naturalWidth ? poster : null;
   if (still && h < H) { /* above and below the wide shot: the same shot, blurred and darkened */
     const b = (ubBlur ||= document.createElement("canvas")); b.width = 27; b.height = 48; const bc = b.getContext("2d"), sw = still.videoWidth || still.width, sh = still.videoHeight || still.height, cut = Math.min(sw, (sh * 9) / 16);
     bc.drawImage(still, (sw - cut) / 2, 0, cut, sh, 0, 0, 27, 48); g.imageSmoothingQuality = "high"; g.drawImage(b, 0, 0, W, H); g.fillStyle = hexA(pal[2], 0.62); g.fillRect(0, 0, W, H);
   }
-  const art = ubContent(sc, va, pi), G = ubGl(), Hs = [], inv = [], rects = [];
+  const art = ubContent(sc, va, pi), Hs = [], inv = [], rects = [];
   for (const face of sc.faces) {
     const dst = face.dst[i].map((v, j) => mix(v, face.dst[i + 1][j])), s = face.src.map((v) => v * art.k);
     Hs.push({ face, to: ubHomography(face.src, dst), dst }); inv.push(ubHomography(dst, s));
@@ -2248,14 +2298,13 @@ function urbanPages(g, t) {
   }
   if (ready && G) {
     const { gl } = G; if (G.cv.width !== 1080 || G.cv.height !== h) { G.cv.width = 1080; G.cv.height = h; gl.viewport(0, 0, 1080, h); }
-    G.put(0, bgV.el); if (mkV) G.put(1, mkV.el); G.put(2, art.c);
+    G.put(0, still); if (mkV && loaded) G.put(1, mkV.el); G.put(2, art.c); G.tag = loaded ? tag : "";
     inv.forEach((m, j) => gl.uniformMatrix3fv(G.loc(`H[${j}]`), false, [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]]));
-    gl.uniform4fv(G.loc("R"), rects.concat(Array(12 - rects.length).fill(0))); gl.uniform1i(G.loc("n"), sc.faces.length); gl.uniform1i(G.loc("hasMask"), mkV ? 1 : 0);
+    gl.uniform4fv(G.loc("R"), rects.concat(Array(12 - rects.length).fill(0))); gl.uniform1i(G.loc("n"), sc.faces.length); gl.uniform1i(G.loc("hasMask"), mkV && loaded ? 1 : 0);
     gl.uniform4f(G.loc("view"), x0, 0, z, z); gl.uniform2f(G.loc("vid"), sc.vx, sc.vw); gl.uniform1f(G.loc("outH"), h); gl.uniform2f(G.loc("artSize"), art.c.width, art.c.height); gl.uniform1f(G.loc("cell"), Math.max(4, art.c.height / 95));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     g.drawImage(G.cv, 0, oy);
-  } else if (still && still !== ubPoster) g.drawImage(still, (x0 - sc.vx) / sc.vw * still.videoWidth, 0, (crop / sc.vw) * still.videoWidth, still.videoHeight, 0, oy, 1080, h);
-  else if (still) g.drawImage(still, (W - (H * still.width) / still.height) / 2, 0, (H * still.width) / still.height, H);
+  } else if (hold) g.drawImage(G.cv, 0, oy);
   else { g.fillStyle = "#ffffff"; g.textAlign = "center"; g.font = F(44); g.fillText(T("جارٍ تحميل المبنى…", "Loading the building…"), 540, 960); }
   if (h < H) for (const [y0, y1] of [[oy, oy + 70], [oy + h, oy + h - 70]]) { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, hexA(pal[2], 0.85)); gr.addColorStop(1, hexA(pal[2], 0)); g.fillStyle = gr; g.fillRect(0, Math.min(y0, y1), W, 70); }
   /* taps: the words and pictures on the board, at the places they show on screen */
@@ -2266,8 +2315,11 @@ function urbanPages(g, t) {
     if (g.canvas === cv) { const tf = g.getTransform(); TXT.push({ key: m.key, q: q.map(([x, y]) => { const p = tf.transformPoint(new DOMPoint(x, y)); return [p.x, p.y]; }) }); }
   }
   if (g.canvas === cv) { /* one tap area per face of the board: a tap swaps the picture, a drag moves it */
-    const tf = g.getTransform();
-    for (const { face, dst } of Hs) {
+    const tf = g.getTransform(), put = (pts) => pts.map(([u2, v2]) => { const p = tf.transformPoint(new DOMPoint(u2, v2)); return [p.x, p.y]; });
+    if (full?.cut) { /* one area: the part of the board in view */
+      const to = Hs[sc.faces.indexOf(full.main)].to, [a0, a1] = full.win, ch = sc.csize[1], { x, ...hit } = art.boxes[0];
+      HITS.push({ ...hit, q: put([[a0, 0], [a1, 0], [a1, ch], [a0, ch]].map(([px, py]) => onScreen(...ubMap(to, px, py)))) });
+    } else for (const { face, dst } of Hs) {
       const mid = (face.src[0] + face.src[2] + face.src[4] + face.src[6]) / 4, { x, ...hit } = art.boxes.filter((b) => mid >= b.x).pop();
       HITS.push({ ...hit, q: [0, 1, 2, 3].map((n) => { const [u2, v2] = onScreen(dst[2 * n], dst[2 * n + 1]), p = tf.transformPoint(new DOMPoint(u2, v2)); return [p.x, p.y]; }) });
     }
@@ -3725,7 +3777,7 @@ function ui() {
     cLook.insertAdjacentHTML("afterbegin", `<h2>${T("المشهد", "Scene")}</h2><div class="tplrow" style="margin-bottom:12px"><button class="btn ${S.fash < 0 ? "pri" : ""}" data-fs="-1">${T("الستة بالتناوب", "All six in turn")}</button>${FS_DATA.map((_, i) => `<button class="btn ${S.fash === i ? "pri" : ""}" data-fs="${i}">${String(i + 1).padStart(2, "0")}</button>`).join("")}</div>`);
   }
   if (S.tpl === 23) {
-    cLook.insertAdjacentHTML("afterbegin", `<h2>${T("المبنى", "Building")}</h2><div class="tplrow" style="margin-bottom:8px"><button class="btn ${S.ub < 0 ? "pri" : ""}" data-ub="-1">${T("التسعة بالتناوب", "All nine in turn")}</button>${UB_DATA.map((_, i) => `<button class="btn ${S.ub === i ? "pri" : ""}" data-ub="${i}">${String(i + 1).padStart(2, "0")}</button>`).join("")}</div><div class="tplrow" style="margin-bottom:12px"><button class="btn ${S.ubFill ? "" : "pri"}" data-uf="0">${T("اللوحة كاملة", "Whole billboard")}</button><button class="btn ${S.ubFill ? "pri" : ""}" data-uf="1">${T("ملء الشاشة", "Fill the screen")}</button></div>`);
+    cLook.insertAdjacentHTML("afterbegin", `<h2>${T("المبنى", "Building")}</h2><div class="tplrow" style="margin-bottom:8px"><button class="btn ${S.ub < 0 ? "pri" : ""}" data-ub="-1">${T("التسعة بالتناوب", "All nine in turn")}</button>${UB_DATA.map((_, i) => `<button class="btn ${S.ub === i ? "pri" : ""}" data-ub="${i}">${String(i + 1).padStart(2, "0")}</button>`).join("")}</div><div class="tplrow" style="margin-bottom:12px"><button class="btn ${S.ubFill ? "pri" : ""}" data-uf="1">${T("ملء الشاشة", "Fill the screen")}</button><button class="btn ${S.ubFill ? "" : "pri"}" data-uf="0">${T("اللوحة كاملة", "Whole billboard")}</button></div>`);
   }
   if (S.tpl === 24) {
     cLook.querySelectorAll('[data-a="logoOn"], [data-a="tape1"], [data-a="tape2"]').forEach((e) => (e.closest(".tplrow") || e).remove());
@@ -3873,7 +3925,7 @@ async function exportMp4() {
   } catch (e) { toast(T("تعذّر التصدير: ", "Export failed: ") + (e?.message || e), true); }
   S.busy = false; modal(false); ui(); seek(S.t);
 }
-S.pals[26] = PAL27[0].slice(); S.p3 ??= { move: "auto", power: 1, secs: 5, fx: "dust", amount: 1, look: 0, blur: false, light: true }; S.pals[25] = PAL26[0].slice(); S.wg ??= { x: 0.48, y: 0.585, tap: 1.05, len: 10, grow: 0, time: "13:15", bat: 75, bpm: 72, temp: 25 }; S.pals[24] = PAL25[0].slice(); S.lq ??= -1; S.lqBg ??= 0; S.lqH ??= [0, 0, 0]; S.pals[23] = PAL24[0].slice(); S.ub ??= -1; S.ubFill ??= 0; S.pals[22] = PAL23[0].slice(); S.fash ??= -1; S.pals[21] = PAL22[0].slice(); S.pickle ??= -1; S.pals[20] = PAL21[0].slice(); S.bento ??= -1; S.pals[17] = PAL18[0].slice(); S.pals[19] = PAL20[0].slice(); S.pals[18] = PAL19[0].slice(); S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); S.pals[9] = PAL10[0].slice(); S.pals[10] = PAL11[0].slice(); S.pals[11] = PAL12[0].slice(); S.pals[12] = PAL13[0].slice(); S.pals[13] = PAL14[0].slice(); S.pals[14] = PAL15[0].slice(); S.pals[15] = PAL16[0].slice(); S.pals[16] = PAL17[0].slice(); ui();
+S.pals[26] = PAL27[0].slice(); S.p3 ??= { move: "auto", power: 1, secs: 5, fx: "dust", amount: 1, look: 0, blur: false, light: true }; S.pals[25] = PAL26[0].slice(); S.wg ??= { x: 0.48, y: 0.585, tap: 1.05, len: 10, grow: 0, time: "13:15", bat: 75, bpm: 72, temp: 25 }; S.pals[24] = PAL25[0].slice(); S.lq ??= -1; S.lqBg ??= 0; S.lqH ??= [0, 0, 0]; S.pals[23] = PAL24[0].slice(); S.ub ??= -1; S.ubFill ??= 1; S.pals[22] = PAL23[0].slice(); S.fash ??= -1; S.pals[21] = PAL22[0].slice(); S.pickle ??= -1; S.pals[20] = PAL21[0].slice(); S.bento ??= -1; S.pals[17] = PAL18[0].slice(); S.pals[19] = PAL20[0].slice(); S.pals[18] = PAL19[0].slice(); S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); S.pals[9] = PAL10[0].slice(); S.pals[10] = PAL11[0].slice(); S.pals[11] = PAL12[0].slice(); S.pals[12] = PAL13[0].slice(); S.pals[13] = PAL14[0].slice(); S.pals[14] = PAL15[0].slice(); S.pals[15] = PAL16[0].slice(); S.pals[16] = PAL17[0].slice(); ui();
 if (parent !== window) parent.postMessage({ type: "tpl-ready" }, "*");
 window.SWTPL = { S, draw, seek, setMode, pages, hits: () => HITS, texts: () => TXT };
 })();
