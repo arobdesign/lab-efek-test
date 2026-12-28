@@ -1,4 +1,4 @@
-/* Conversation elements for Cartoon Studio: 104 animated 3D models, built from three.js primitives in code,
+/* Conversation elements for Cartoon Studio: 111 animated 3D models, built from three.js primitives in code,
    that pop up when a line talks about them. Injected into studio.html by template/elements.py. No asset files. */
 (() => {
 "use strict";
@@ -95,7 +95,39 @@ const cup = (c, liquid) => [Y(26, 20, 44, c, 0, -4), Y(22.5, 22.5, 2, liquid, 0,
 const glass = (c, top) => [Y(24, 19, 46, c, 0, -8), Y(27, 24.5, 16, top, 0, 23), rot(O(26, 1.8, W, 0, 31), PI / 2)];
 const badge = (c) => [rot(Y(44, 44, 16, c), PI / 2), O(44, 5, c, 0, 0, 0)];
 
+/* ---------- Middle Eastern animals: they stand in the frame, side on, facing +x ---------- */
+const ANIMALS = new Set(["camel", "donkey", "goat", "sheep", "horse", "cow", "rooster"]);
+const leg = (x, z, len, w, c, hoof, ph) => anim(G([B(w, len, w, c, 0, -len / 2, 0), B(w * 1.25, w * 0.8, w * 1.25, hoof, w * 0.12, -len, 0, 2)], x, 0, z), (t, o) => o.rotation.z = Math.sin(t * 9 + ph) * 0.3 * Math.max(0, 1 - t / 0.9));
+const legs = (dx, dz, y, len, w, c, hoof) => [[dx, dz, 0], [dx, -dz, PI], [-dx, dz, PI], [-dx, -dz, 0]].map(([x, z, ph]) => at(leg(0, 0, len, w, c, hoof, ph), x, y, z));
+const eyes = (x, y, z, r = 2.6) => [-1, 1].map((k) => anim(S(r, INK, x, y, k * z), (t, o) => o.scale.y = (t % 2.1) < 0.12 ? 0.15 : 1.15));
+const nod = (kids, x, y, amt = 0.09) => anim(G(kids, x, y, 0), (t, o) => o.rotation.z = Math.sin(t * 2.3) * amt);
+function beast(o) {
+  const { c, c2 = c, hoof = "#3a2a22", len = 62, h = 30, w = 28, legH = 30, legW = 8, neck = 24, lean = 0.6, hl = 24, hh = 18, ears = [14, 4.5], tail = 22 } = o;
+  const nx = Math.sin(lean) * neck, ny = Math.cos(lean) * neck;
+  const head = [
+    rot(B(legW * 1.6, neck + 12, legW * 1.7, c, nx / 2, ny / 2, 0), 0, 0, -lean),
+    B(hl, hh, hh, c, nx + hl * 0.28, ny + 2, 0), B(hl * 0.45, hh * 0.72, hh * 0.86, c2, nx + hl * 0.68, ny - 1, 0),
+    ...eyes(nx + hl * 0.34, ny + hh * 0.22, hh * 0.5),
+    ...[-1, 1].map((k) => rot(K(ears[1], ears[0], c, nx, ny + hh * 0.45 + ears[0] * 0.4, k * hh * 0.36, 10), k * 0.3, 0, 0.25)),
+    ...(o.head ? o.head(nx, ny, hl, hh) : [])
+  ];
+  return [
+    B(len, h, w, c, 0, 0, 0, h * 0.45),
+    ...legs(len * 0.34, w * 0.3, -h * 0.25, legH, legW, o.leg || c, hoof),
+    nod(head, len * 0.42, h * 0.18),
+    anim(G([LN([[0, 0, 0], [-tail * 0.5, -tail * 0.45, 0], [-tail * 0.6, -tail, 0]], 2.2, c), S(4.5, o.tuft || c, -tail * 0.6, -tail - 2, 0, 1, 1.4, 1)], -len * 0.48, h * 0.2, 0), (t, g) => g.rotation.z = Math.sin(t * 4) * 0.18),
+    ...(o.body ? o.body(len, h, w) : [])
+  ];
+}
+
 const ART = {
+  camel: () => beast({ c: "#d8ac72", c2: "#e8c690", len: 58, h: 30, w: 26, legH: 46, legW: 7.5, neck: 40, lean: 0.55, hl: 22, hh: 15, ears: [8, 3.5], tail: 24, body: (l, h, w) => [S(17, "#d8ac72", -4, h * 0.5, 0, 1.15, 1.2, 0.8), B(30, 8, w + 4, "#b8323c", -4, h * 0.56, 0), B(30, 14, w + 6, "#2d3a66", -4, h * 0.3, 0, 2), B(30, 4, w + 7, GLD, -4, h * 0.3, 0, 1)] }),
+  donkey: () => beast({ c: "#8f8a86", c2: "#e9e2d6", neck: 24, lean: 0.62, hl: 26, ears: [28, 5.5], tuft: "#3a3432", head: (nx, ny) => [rot(B(7, 30, 6, "#4a4442", nx * 0.5 - 7, ny * 0.6 + 4, 0, 2), 0, 0, -0.62)], body: (l, h, w) => [B(20, 6, w + 3, "#b8323c", -4, h * 0.5, 0), B(20, 3, w + 5, GLD, -4, h * 0.4, 0, 1)] }),
+  goat: () => beast({ c: "#f4efe4", c2: "#e3cdb4", len: 50, h: 28, legH: 24, legW: 7, neck: 20, lean: 0.55, hl: 20, hh: 17, ears: [15, 4.5], tail: 10, head: (nx, ny, hl, hh) => [...[-1, 1].map((k) => rot(O(9, 2.6, "#8b6a45", nx - 5, ny + hh * 0.55, k * 5, PI * 0.9), 0, 0, 0.5)), rot(K(4.5, 14, "#cfc6b4", nx + hl * 0.5, ny - hh * 0.75, 0, 10), PI)], body: () => [S(10, "#5a4232", -10, 6, 12, 1.3, 1, 0.45), S(8, "#5a4232", 12, -4, -12.5, 1.2, 1, 0.4)] }),
+  sheep: () => beast({ c: "#3a302c", c2: "#4a3e38", len: 46, h: 28, legH: 22, legW: 7, neck: 14, lean: 0.8, hl: 20, hh: 17, ears: [13, 4.5], tail: 8, body: () => [...[[-20, 4], [-8, 10], [6, 10], [18, 6], [-14, -6], [2, -6], [16, -6]].flatMap(([x, y]) => [-1, 1].map((k) => S(13, "#fbf7ee", x, y, k * 7))), S(10, "#fbf7ee", -26, 2, 0), S(9, "#fbf7ee", 26, 16, 0)] }),
+  horse: () => beast({ c: "#9a5a2e", c2: "#c08a5a", len: 60, legH: 40, legW: 8, neck: 34, lean: 0.55, hl: 27, ears: [13, 4], tail: 34, tuft: "#2b1c14", head: (nx, ny) => [rot(B(8, 40, 7, "#2b1c14", nx * 0.5 - 8, ny * 0.55 + 4, 0, 3), 0, 0, -0.55)], body: (l, h, w) => [B(24, 7, w + 3, "#2e7d46", -4, h * 0.5, 0), B(24, 3, w + 5, GLD, -4, h * 0.4, 0, 1)] }),
+  cow: () => beast({ c: "#f7f3ea", c2: "#f0b8a8", len: 64, h: 36, w: 32, legH: 26, legW: 10, neck: 16, lean: 0.9, hl: 26, hh: 22, ears: [13, 5], tail: 28, tuft: "#2b2b33", head: (nx, ny, hl, hh) => [-1, 1].map((k) => rot(K(3, 12, CRM, nx + 3, ny + hh * 0.7, k * 5, 10), k * 0.5, 0, -0.2)), body: (l, h, w) => [S(14, BLK, -12, 6, w * 0.42, 1.3, 1, 0.4), S(11, BLK, 16, -4, w * 0.44, 1.1, 1, 0.35), S(13, BLK, 6, 8, -w * 0.43, 1.2, 1, 0.4), S(9, "#f0b8a8", -8, -h * 0.5, 0)] }),
+  rooster: () => [S(22, "#c8502a", 0, 0, 0, 1.15, 1, 0.85), nod([B(13, 28, 13, "#e8862a", 4, 10, 0), S(12, "#e8862a", 8, 26, 0), ...eyes(13, 29, 10, 2.4), rot(K(5, 13, YEL, 23, 24, 0), 0, 0, -PI / 2), ...[0, 1, 2].map((i) => S(4.5 - i * 0.5, RED, 11 - i * 6, 39 - i, 0)), S(4, RED, 18, 17, 0, 0.8, 1.4, 0.8)], 14, 8, 0.14), ...[["#2e7d46", 0.5], ["#2d3a66", 0.9], ["#2b2b33", 1.3]].map(([c, a], i) => rot(S(13, c, -26 - i * 2, 16 - i * 7, 0, 1.9, 0.5, 0.35), 0, 0, -1.1 + a * 0.45)), ...[-1, 1].map((k) => S(12, "#a83a20", -3, 0, k * 17, 1.3, 0.8, 0.35)), ...[-8, 8].flatMap((z) => [LN([[0, -20, z], [2, -36, z]], 2, ORG), LN([[2, -36, z], [10, -37, z]], 2, ORG)])],
   /* food */
   rice: () => [...plate(), S(28, CRM, 0, -12, 0, 1.1, 0.75, 1.1), ...scatter(26, 27, 4, "#fffbe8", 3.2), S(6, ORG, 8, 10, 14), S(5, GRN, -12, 9, 12), B(20, 9, 11, "#b5651d", -2, 13, 2)],
   friedrice: () => [...plate(), S(29, "#d98a32", 0, -12, 0, 1.1, 0.72, 1.1), ...scatter(20, 27, 3, "#e9a548", 3.4), ...scatter(8, 24, 6, GRN, 3, 3), ...scatter(6, 22, 6, RED, 3, 5), S(17, W, 0, 12, 0, 1.15, 0.3, 1.1), S(7.5, YEL, 1, 15.5, 2, 1, 0.75, 1)],
@@ -305,6 +337,13 @@ const WORDS = {
   moon: ["moon night tonight stars ramadan eid", "قمر الليل الليلة ليلة نجوم رمضان العيد هلال"],
   tree: ["tree trees forest farm palm", "شجرة شجر اشجار نخلة نخل مزرعة غابة"],
   flower: ["flower flowers rose", "وردة ورد ورود زهرة زهور"],
+  camel: ["camel camels", "جمل الجمل ناقة ابل بعير"],
+  donkey: ["donkey donkeys", "حمار حمير جحش"],
+  goat: ["goat goats", "عنز عنزة ماعز معز تيس"],
+  sheep: ["sheep lambs", "خروف خرفان غنم اغنام نعجة طلي"],
+  horse: ["horse horses", "حصان خيل خيول فرس"],
+  cow: ["cow cows", "بقرة بقر ثور"],
+  rooster: ["rooster hen chickens", "ديك ديوك دجاجتي"],
   cat: ["cat cats kitten", "قطة قطه بسة قطوة"],
   bird: ["bird birds falcon parrot", "طير طيور عصفور صقر ببغاء حمامة"],
   medicine: ["medicine pill pills pharmacy headache fever", "دواء دوا ادوية علاج صيدلية حبوب صداع حمى"],
@@ -408,6 +447,25 @@ function stageView() {
   return view = { renderer, scene, cam, ink: canvas(), art: canvas() };
 }
 const MODELS = {};
+const CAMEL_URL = "https://cdn.jsdelivr.net/gh/arobdesign/lab-efek-test@774ab72/studio-arab/models/benda/unta.glb";
+let camelAsked = false, camelTurn = 0;
+function loadCamel() {
+  if (camelAsked || !window.THREE) return;
+  camelAsked = true;
+  import("https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/loaders/GLTFLoader.js/+esm")
+    .then(({ GLTFLoader }) => new GLTFLoader().loadAsync(CAMEL_URL))
+    .then((gltf) => {
+      const THREE = T3(), body = gltf.scene, box = new THREE.Box3().setFromObject(body), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+      body.position.sub(c);
+      const inner = G([body]);
+      /* the model looks along +z; the built animals face +x */
+      inner.rotation.y = Math.PI / 2;
+      const root = G([inner]);
+      root.scale.setScalar(100 * FILL / Math.max(s.x, s.y, s.z * 0.9));
+      MODELS.camel = { root, anims: [] };
+    })
+    .catch((e) => console.log("camel model", e));
+}
 /* built once: centred and scaled so every element fills the same frame */
 function model(id) {
   if (MODELS[id]) return MODELS[id];
@@ -427,7 +485,8 @@ function render3d(id, t, turn = 0) {
   const v = stageView(), m = model(id);
   for (const o of m.anims) o.userData.anim(t, o);
   const spinIn = Math.pow(1 - Math.min(1, t / 0.6), 3) * -Math.PI * 2;
-  m.root.rotation.set(Math.sin(t * 1.9) * 0.05, spinIn + turn + Math.sin(t * 1.7) * 0.5, 0);
+  if (ANIMALS.has(id)) m.root.rotation.set(0, turn + Math.sin(t * 1.3) * 0.08, 0);
+  else m.root.rotation.set(Math.sin(t * 1.9) * 0.05, spinIn + turn + Math.sin(t * 1.7) * 0.5, 0);
   v.scene.add(m.root);
   v.renderer.render(v.scene, v.cam);
   v.scene.remove(m.root);
@@ -450,6 +509,7 @@ function itemsOf(line) {
   const key = line.text + "|" + (line.el || "") + "|" + (line.elFor || "");
   let c = LINES.get(line);
   if (!c || c.key !== key) LINES.set(line, c = { key, items: match(line.text, line.elFor === line.text ? line.el : "") });
+  if (c.items.some((i) => i.id === "camel")) loadCamel();
   return c.items;
 }
 
@@ -485,6 +545,7 @@ function draw(g, W0, H, o) {
     const key = o.key + ":" + n;
     const left = o.line.dur - o.t;
     if (age < 0) return;
+    if (ANIMALS.has(it.id)) return drawAnimal(g, W0, H, it.id, age, left, n, o);
     const [fx, fy] = place(key, W0, H, d, o.heads, o.speaker, taken);
     taken.push([fx, fy]);
     const k = back(Math.min(1, age / 0.34)), out = Math.min(1, Math.max(0, left / 0.16));
@@ -508,6 +569,25 @@ function draw(g, W0, H, o) {
     }
     g.restore();
   });
+}
+
+/* an animal walks in from the side and stands low in the frame, away from the speaker */
+function drawAnimal(g, W0, H, id, age, left, n, o) {
+  const wide = W0 > H, size = (wide ? H * 0.66 : W0 * 0.76) * (id === "rooster" ? 0.62 : id === "goat" || id === "sheep" ? 0.82 : 1);
+  let side = o.speaker && o.speaker.x < W0 / 2 ? 1 : -1;
+  if (n % 2) side = -side;
+  const k = Math.min(1, age / 0.55), ease = 1 - Math.pow(1 - k, 3), out = Math.min(1, Math.max(0, left / 0.18));
+  const x = W0 / 2 + side * (W0 * 0.29 + (1 - ease) * W0 * 0.45);
+  const foot = H * (wide ? 0.82 : 0.73);
+  g.save();
+  g.globalAlpha = Math.min(1, age / 0.12) * out;
+  g.fillStyle = "rgba(20,10,30,.25)";
+  g.beginPath();
+  g.ellipse(x, foot, size * 0.32, size * 0.05, 0, 0, Math.PI * 2);
+  g.fill();
+  const bob = k < 1 ? Math.abs(Math.sin(age * 11)) * size * 0.025 : 0;
+  g.drawImage(render3d(id, age, side > 0 ? Math.PI + 0.55 : -0.55), x - size / 2, foot - size * (0.5 + FILL / 2 * 0.86) - bob, size, size);
+  g.restore();
 }
 
 window.SAEL = { IDS, match, draw, render3d, ready: () => !!window.THREE };
