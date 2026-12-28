@@ -124,5 +124,8 @@ sub('        mesh(RB(0.44, 0.22, 0.14, 0.05), bm2, H, 0, 0.06, 0.17);\n        c
     '        mesh(RB(0.44, d.mc ? 0.11 : 0.22, 0.14, 0.04), bm2, H, 0, d.mc ? 0 : 0.06, 0.17);\n        const tip = mesh(new THREE2.ConeGeometry(0.17, d.mc ? 0.2 : 0.3, 4), bm2, H, 0, d.mc ? -0.13 : -0.17, 0.17);')
 sub('        tip.scale.set(1.3, 1, 0.6);\n', '        tip.scale.set(1.3, 1, 0.6);\n        if (d.mc) tip.visible = false;\n')
 
+# "My characters" on the Home screen
+sub('    // Project storage initializes just after the first screen mounts.\n', '    mcHome();\n    // Project storage initializes just after the first screen mounts.\n')
+
 open(p, 'w', encoding='utf-8', newline='').write(s)
 print('mychar ok')

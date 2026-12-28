@@ -8715,6 +8715,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
   function mcSave() {
     const d = mcDraft, p = MC_PRESETS.find((x) => x[0] === d.preset) || MC_PRESETS[0];
     if (!d.id && mcStored.length >= MC_MAX) return mcNote(t("عندك ٣ شخصيات. احذف واحدة أولاً.", "You already have 3 characters. Delete one first."));
+    const isNew = !d.id;
     const rec = { id: d.id || "my" + Date.now().toString(36), preset: d.preset, name: d.name.trim().slice(0, 24) || t(p[2], p[3]), cfg: { ...d.cfg } };
     const at = mcStored.findIndex((x) => x.id === rec.id);
     if (at < 0) mcStored.push(rec);
@@ -8724,6 +8725,7 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     const ok = mcPersist();
     mcRefresh(rec.id);
     mcPaint();
+    if (isNew && ok) return mcDone(rec);
     mcNote(ok ? t("تم الحفظ ✓ تلقاها في «أضف شخصية» والذكاء الاصطناعي يستخدمها في القصص.", "Saved ✓ It is now under “Add a character”, and the AI script writer uses it.") : t("المتصفح ما يسمح بالحفظ، تبقى الشخصية لين تسكر الصفحة.", "This browser blocks saving, so the character lasts until you close the page."));
   }
   function mcDelete() {
@@ -8770,14 +8772,43 @@ if(window.__studioStarted)return;window.__studioStarted=true;
     return url;
   }
   var mcThumbs = {};
-  function mcThumb(preset) {
-    const k = mcView + preset;
-    if (mcThumbs[k]) return mcThumbs[k];
-    if (mcView === "block") return mcThumbs[k] = mcBlockShot(mcConfig(preset), 160, 2.1);
+  // head-and-shoulders picture in the chosen style
+  function mcFace(cfg) {
+    if (mcView === "block") return mcBlockShot(cfg, 160, 2.1);
     const cv = document.createElement("canvas");
     cv.width = cv.height = 160;
-    mcDrawToon(cv, mcConfig(preset), true);
-    return mcThumbs[k] = cv.toDataURL();
+    mcDrawToon(cv, cfg, true);
+    return cv.toDataURL();
+  }
+  function mcThumb(preset) {
+    return mcThumbs[mcView + preset] || (mcThumbs[mcView + preset] = mcFace(mcConfig(preset)));
+  }
+  // "your character is ready" pop-up; with all slots used it shows the whole set
+  function mcDone(rec) {
+    const box = document.querySelector("#mcwin .mcbox");
+    if (!box) return;
+    const left = MC_MAX - mcStored.length, list = left ? [rec] : mcStored;
+    const el = document.createElement("div");
+    el.className = "mcpop";
+    el.innerHTML = `<div class="mccard" role="dialog" aria-modal="true"><h3>🎉 ${left ? t("مبروك! شخصيتك جاهزة", "Congratulations! Your character is ready") : t("مبروك! اكتملت شخصياتك", "Congratulations! All your characters are ready")}</h3>
+<div class="mcfaces">${list.map((x) => `<figure><img alt="" src="${mcFace({ ...MC_BASE, ...x.cfg })}"><figcaption>${esc(x.name)}</figcaption></figure>`).join("")}</div>
+<p>${left === 2 ? t("باقي لك شخصيتين.", "You have 2 characters left.") : left === 1 ? t("باقي لك شخصية واحدة.", "You have 1 character left.") : t("استخدمت ٣ من ٣. تقدر تعدّل أو تحذف أي وحدة.", "You have used 3 of 3. You can edit or delete any of them.")}</p>
+<div class="mcacts">${left ? `<button class="mcbtn ghost2" data-another>${t("أنشئ شخصية ثانية", "Create another")}</button>` : `<button class="mcbtn ghost2" data-done>${t("تمام", "Done")}</button>`}<button class="mcbtn" data-video>${t("ابدأ فيديو", "Make a video")}</button></div></div>`;
+    box.appendChild(el);
+    el.querySelector("[data-video]").focus();
+  }
+  // "My characters" on the Home screen
+  function mcHome() {
+    const hero = document.querySelector("#home main > section");
+    if (!hero || !mcStored.length) return;
+    const el = document.createElement("section");
+    el.className = "bg-surface-container-low border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md";
+    const card = "bg-surface-container border border-outline-variant rounded-xl p-gutter-sm hover:border-primary-container";
+    const style = "width:128px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer";
+    el.innerHTML = `<div class="flex items-center gap-gutter-sm"><h2 class="font-headline text-title-lg text-on-surface">${t("شخصياتي", "My characters")}</h2><span class="px-gutter-sm py-gutter-xs rounded-full bg-surface-container-high border border-outline-variant font-mono text-mono-sm text-secondary">${mcStored.length}/${MC_MAX}</span></div>
+<div style="display:flex;flex-wrap:wrap;gap:12px">${mcStored.map((x) => `<button class="${card}" style="${style}" data-myslot="${x.id}"><img alt="" style="width:104px;height:104px;border-radius:12px;background:${mcView === "block" ? "#e9eef5" : "#f3d58a"}" src="${mcFace({ ...MC_BASE, ...x.cfg })}"><span class="font-label text-label-lg text-on-surface">${esc(x.name)}</span></button>`).join("")}${mcStored.length < MC_MAX ? `<button class="${card} text-on-surface" style="${style};justify-content:center;min-height:146px" data-myslot=""><span style="font-size:32px">＋</span><span class="font-label text-label-lg">${t("شخصية جديدة", "New character")}</span></button>` : ""}</div>`;
+    hero.after(el);
+    for (const b of el.querySelectorAll("[data-myslot]")) b.onclick = () => mcOpen(b.dataset.myslot);
   }
   function mcPreview() {
     const box = document.getElementById("mcStage");
@@ -8841,13 +8872,20 @@ ${row(t("نظارة", "Glasses"), chips("glasses", [["", "بدون", "No"], ["1"
     const d = b.dataset;
     if ("close" in d) return mcClose();
     if ("save" in d) return mcSave();
+    if ("done" in d) return b.closest(".mcpop").remove();
+    if ("video" in d) {
+      mcClose();
+      return go("studio", "tpl");
+    }
     if ("del" in d) {
       if (b.dataset.sure) return mcDelete();
       b.dataset.sure = "1";
       b.textContent = t("اضغط مرة ثانية للحذف", "Tap again to delete");
       return;
     }
-    if ("new" in d) mcDraft = mcNew(mcDraft.preset);
+    if ("another" in d) {
+      mcDraft = mcNew(mcDraft.preset);
+    } else if ("new" in d) mcDraft = mcNew(mcDraft.preset);
     else if (d.slot) {
       const s = mcStored.find((x) => x.id === d.slot);
       mcDraft = { id: s.id, preset: s.preset, name: s.name, cfg: { ...MC_BASE, ...s.cfg } };
@@ -8865,7 +8903,7 @@ ${row(t("نظارة", "Glasses"), chips("glasses", [["", "بدون", "No"], ["1"
   function mcClose() {
     document.getElementById("mcwin")?.remove();
   }
-  function mcOpen() {
+  function mcOpen(slot) {
     mcClose();
     if (!PLAN_BASIC && P.style === "block") mcView = "block";
     if (!document.getElementById("mccss")) {
@@ -8873,7 +8911,7 @@ ${row(t("نظارة", "Glasses"), chips("glasses", [["", "بدون", "No"], ["1"
       st.id = "mccss";
       st.textContent = `#mcwin{position:fixed;inset:0;z-index:2000;background:rgba(5,10,20,.72);display:flex;align-items:center;justify-content:center;padding:12px;color:#eef2f8;font-size:14px}
 #mcwin button{cursor:pointer;font:inherit;color:inherit;border:1px solid #33415c;background:#1b2437;border-radius:10px}
-#mcwin .mcbox{width:min(980px,100%);height:min(720px,100%);background:#111827;border:1px solid #2b3750;border-radius:16px;display:flex;flex-direction:column;overflow:hidden}
+#mcwin .mcbox{position:relative;width:min(980px,100%);height:min(720px,100%);background:#111827;border:1px solid #2b3750;border-radius:16px;display:flex;flex-direction:column;overflow:hidden}
 #mcwin .mchead,#mcwin .mcfoot{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #2b3750;flex-wrap:wrap}
 #mcwin .mcfoot{border:0;border-top:1px solid #2b3750}
 #mcwin .mcslots{display:flex;gap:6px;align-items:center;flex:1;flex-wrap:wrap}
@@ -8900,6 +8938,15 @@ ${row(t("نظارة", "Glasses"), chips("glasses", [["", "بدون", "No"], ["1"
 #mcwin input{background:#1b2437;border:1px solid #33415c;border-radius:10px;padding:6px 10px;color:inherit;font:inherit;width:220px;max-width:100%}
 #mcwin #mcNote{flex:1;font-size:12px;color:#86efac}
 #mcwin .mcbtn{padding:8px 18px;background:#38bdf8;border-color:#38bdf8;color:#06202e;font-weight:700}
+#mcwin .mcpop{position:absolute;inset:0;z-index:2;background:rgba(5,10,20,.8);display:flex;align-items:center;justify-content:center;padding:16px}
+#mcwin .mccard{background:#182238;border:1px solid #38bdf8;border-radius:18px;padding:22px;text-align:center;max-width:460px;width:100%;max-height:100%;overflow:auto}
+#mcwin .mccard h3{margin:0 0 14px;font-size:19px}
+#mcwin .mccard p{margin:12px 0 16px;opacity:.85}
+#mcwin .mcfaces{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#mcwin .mcfaces figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:6px}
+#mcwin .mcfaces img{width:112px;height:112px;border-radius:14px;background:#e9eef5}
+#mcwin .mcacts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#mcwin .mcbtn.ghost2{background:transparent;color:#eef2f8;border-color:#33415c}
 #mcwin .mcbtn.ghost{background:transparent;color:#fca5a5;border-color:#7f3b45}
 @media (max-width:700px){#mcwin{padding:0}#mcwin .mcbox{height:100%;border-radius:0}#mcwin .mcbody{flex-direction:column}#mcwin .mcleft{width:auto;height:38%;flex:none}#mcwin .mclbl{width:70px}}`;
       document.head.appendChild(st);
@@ -8908,6 +8955,11 @@ ${row(t("نظارة", "Glasses"), chips("glasses", [["", "بدون", "No"], ["1"
     el.id = "mcwin";
     el.onclick = mcClick;
     document.body.appendChild(el);
+    const own = mcStored.find((s) => s.id === slot);
+    if (own) {
+      mcDraft = { id: own.id, preset: own.preset, name: own.name, cfg: { ...MC_BASE, ...own.cfg } };
+      mcTab = (MC_PRESETS.find((x) => x[0] === own.preset) || MC_PRESETS[0])[1];
+    } else if (slot === "") mcDraft = mcNew("sa_man");
     if (!mcDraft || mcDraft.id && !mcStored.some((s) => s.id === mcDraft.id)) mcDraft = mcNew("sa_man");
     mcPaint();
   }
@@ -11204,6 +11256,7 @@ ${SWH_LANG}
         if (action !== "home") go(action);
       };
     });
+    mcHome();
     // Project storage initializes just after the first screen mounts.
     const list = $("#recentList");
     queueMicrotask(async () => {
