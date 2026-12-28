@@ -4,8 +4,8 @@ Needs py_aep. Layers, shapes, keyframes, text animators and colours are the proj
 the STARTUP-DATA markers is replaced; safe to run again."""
 import sys, re, json, pathlib, py_aep
 
-# the keyframe, transform and colour readers are the ones reels_extract.py has (the part of it above its shape reader)
-exec((pathlib.Path(__file__).parent / "reels_extract.py").read_text().split("\ndef shape_items")[0].split('import sys, re, json, py_aep\n')[1])
+# the project, keyframe, transform and path readers
+exec((pathlib.Path(__file__).parent / "ae_readers.py").read_text())
 
 def hexc(c): return "#%02x%02x%02x" % tuple(round(max(0, min(1, x)) * 255) for x in c[:3])
 def sub(g, name): return next((c for c in g.properties if c.match_name == name), None)

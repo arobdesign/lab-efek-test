@@ -1,7 +1,7 @@
 # Adds the "Business startup" card to Video effects > Templates and its way into the Templates page. Safe to run again.
 import sys,re,base64,gzip
 p=sys.argv[1]; s=open(p,encoding='utf-8',newline='').read()
-old='else if (d.mode === "reels") { window.__tplPick = 28; go("tpl"); }'
+old='else if (d.mode === "stretch") { window.__tplPick = 27; go("tpl"); }'
 if 'd.mode === "startup"' not in s:
     assert s.count(old)==1,(old,s.count(old)); s=s.replace(old,old+'\n      else if (d.mode === "startup") { window.__tplPick = 29; go("tpl"); }')
 m=re.search(r'window\.__FXGZ="([^"]+)"',s); h=gzip.decompress(base64.b64decode(m.group(1))).decode()
