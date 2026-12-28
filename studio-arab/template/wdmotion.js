@@ -108,7 +108,7 @@ function mkPlay(from){
 }
 function mkHush(){mkRun++;try{mkSrc&&mkSrc.stop()}catch{}mkSrc=null}
 /* timeline under the preview: scenes, angle changes, elements and the voice; click or drag to scrub, drag an edge to retime a scene */
-var mkHue={},mkSig="";
+var mkHue={},mkSig="",mkPainted=0;
 function mkTL(){
   let bar=pe("#play")&&pe("#play").parentNode;if(!bar||pe("#mktl"))return;
   let box=document.createElement("div"),cv=document.createElement("canvas"),drag=null;
@@ -127,6 +127,7 @@ function mkTL(){
   cv.onpointerup=cv.onpointercancel=()=>{if(drag&&drag.moved){let keep=Re;Be=ro(Be.map(s=>s));Kt();ut(keep)}drag=null};
   let paint=()=>{
     requestAnimationFrame(paint);
+    if(performance.now()-mkPainted<45)return;mkPainted=performance.now();
     if(!Ue||!Be.length||!box.isConnected){box.style.display="none";return}
     box.style.display="block";
     let k=pps(),W=Math.ceil(Ue*k),d=Math.min(2,devicePixelRatio||1),

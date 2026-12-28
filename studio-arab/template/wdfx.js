@@ -4,8 +4,8 @@ var mkNow=0,mkShotCv=null;
 window.snapStage=function(a){mkShotCv||(mkShotCv=document.createElement("canvas"));let c=a.canvas;mkShotCv.width!==c.width&&(mkShotCv.width=c.width,mkShotCv.height=c.height);let q=mkShotCv.getContext("2d");q.clearRect(0,0,c.width,c.height);q.drawImage(c,0,0);return mkShotCv};
 var mkFxMap=null;
 var mkLib=id=>(mkFxMap||(mkFxMap=Object.fromEntries((window.__saFx||[]).map(f=>[f.id,f]))))[id];
-var mkTrs=["tr-star","tr-tear","tr-ink","tr-page","tr-dots","tr-hex","tr-shatter","tr-crumple","tr-mosh"],
-    mkStyles=["hk-serif",null,"wd-torn","hk-stack",null,"wd-balloon","hk-wide","ui-lock","hk-hand",null,"wd-ransom","hk-mono","bh","hk-big",null,"wd-slice","wd-pow","ui-access"];
+var mkTrs=["tr-tear","tr-ink","tr-page","tr-shatter","tr-crumple","tr-mosh"],
+    mkStyles=["hk-serif",null,"wd-torn","hk-stack",null,"wd-balloon","hk-wide","ui-lock","hk-hand",null,"wd-ransom","hk-mono","bh","hk-big",null,"wd-slice","ui-access"];
 var mkFxSkip=o=>!o||o.quran||lt(o.act)||o.env==="bedroom";
 /* which treatment this beat gets */
 function mkPick(o){

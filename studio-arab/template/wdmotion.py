@@ -61,6 +61,37 @@ if 'mkStage(c,o,e,r,h);D0=' not in page:
     # a full-screen text card would hide the acted picture
     rep('Pt(l)&&g>=2.4&&!l.quran', 'Pt(l)&&g>=2.4&&!l.quran&&!(l.story&&l.story.kind!=="man")')
 
+# effects the owner asked to remove (three transitions and the comic burst title), dropped from the library on the Video Effects page itself
+fxm = re.search(r'window\.__FXGZ\s*=\s*"([A-Za-z0-9+/=]+)"', s)
+fxp = gzip.decompress(base64.b64decode(fxm.group(1))).decode()
+reg = 'window.__saFx = (window.__saFx || []).concat(FX);\n  var g0'
+if '/^(tr-(star|dots|hex)|wd-pow)$/' not in fxp:
+    assert fxp.count(reg) == 1
+    fxp = fxp.replace(reg, 'FX = FX.filter(function (f) { return !/^(tr-(star|dots|hex)|wd-pow)$/.test(f.id); });\n  ' + reg)
+    s = s[:fxm.start(1)] + base64.b64encode(gzip.compress(fxp.encode(), 9, mtime=0)).decode() + s[fxm.end(1):]
+    m = re.search(r'window\.__WDGZ="([A-Za-z0-9+/=]+)"', s)
+
+# the "AI background sound" panel of Video Effects, removed at the owner's request (its script skips missing elements)
+fxm = re.search(r'window\.__FXGZ\s*=\s*"([A-Za-z0-9+/=]+)"', s)
+fxp = gzip.decompress(base64.b64decode(fxm.group(1))).decode()
+if 'id="bgMake"' in fxp:
+    a = fxp.index('<h3>Suara latar AI</h3>')
+    b = fxp.index('</p>', fxp.index('id="bgMsg"')) + 4
+    assert 0 < b - a < 900
+    fxp = fxp[:a] + fxp[b:]
+    s = s[:fxm.start(1)] + base64.b64encode(gzip.compress(fxp.encode(), 9, mtime=0)).decode() + s[fxm.end(1):]
+    m = re.search(r'window\.__WDGZ="([A-Za-z0-9+/=]+)"', s)
+
+# every frame rendered the set twice (once to meter the exposure, once to show it): meter every sixth frame instead,
+# and settle a new set in 4 rounds, not 7
+if 'mkMeterN=' not in page.split('/*>mk*/')[1]:
+    rep('v<(u?7:1);v++', 'v<(u?4:(mkMeterN=(mkMeterN+1)%6)?0:1);v++')
+    rep('Math.pow(_,.25)', 'Math.pow(_,.6)')
+
+# played preview: at most 30 frames a second
+if 'if(!mkPace())' not in page:
+    rep('function T0(){if(Ct){', 'function T0(){if(Ct){if(!mkPace())return void(J0=requestAnimationFrame(T0));')
+
 # the Video Effects library (titles, hooks, captions, transitions), copied fresh from that page on every run
 fxm = re.search(r'window\.__FXGZ\s*=\s*"([A-Za-z0-9+/=]+)"', s)
 fxp = gzip.decompress(base64.b64decode(fxm.group(1))).decode()
