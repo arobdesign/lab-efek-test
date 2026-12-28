@@ -60,7 +60,53 @@ sub('lines: (a.dialog || []).map((l) => ({ who: l.who, text: l.text, mood: l.moo
 sub('who: L2.who, text: L2.text, mood: L2.mood, shot: L2.shot, voice:', 'who: L2.who, text: L2.text, mood: L2.mood, shot: L2.shot, el: L2.el, elFor: L2.elFor, voice:')
 sub('const L2 = { who: l.who, text: l.text, mood: l.mood, shot: l.shot, dur: 0, t0: 0 };', 'const L2 = { who: l.who, text: l.text, mood: l.mood, shot: l.shot, el: l.el, elFor: l.elFor, dur: 0, t0: 0 };')
 # animals mentioned in a scene walk in and stay on the floor of the set until the scene ends
-sub('  function stage(t2) {\n    if (!P.scenes.length) return;\n', '''  // the camera's own look at an animal: low, close, slowly moving in
+sub('  function stage(t2) {\n    if (!P.scenes.length) return;\n', '''  // what stands on a set's floor (tables, chairs, sofas, pots, posts), so nothing walks through it
+  const solids = {};
+  function solidsOf(id) {
+    if (solids[id]) return solids[id];
+    const g = envGroup(id), list = [];
+    g.updateMatrixWorld(true);
+    g.traverse((o) => {
+      if (!o.isMesh) return;
+      const b = new THREE4.Box3().setFromObject(o);
+      if (b.max.y > 0.12 && b.min.y < 1.6 && b.max.x - b.min.x < 5 && b.max.z - b.min.z < 5) list.push(b);
+    });
+    return solids[id] = list;
+  }
+  const boxHit = (b, x0, x1, z0, z1) => b.max.x > x0 && b.min.x < x1 && b.max.z > z0 && b.min.z < z1;
+  const roomCache = {};
+  // how far a character can start from its spot and walk in without crossing furniture
+  function walkRoom(id, sp, side) {
+    const key = id + sp.x + "," + sp.z + side;
+    if (key in roomCache) return roomCache[key];
+    const list = solidsOf(id).filter((b) => !boxHit(b, sp.x - 0.24, sp.x + 0.24, sp.z - 0.2, sp.z + 0.2));
+    let d = 0;
+    while (d < 3.2) {
+      const x = sp.x + side * (d + 0.1);
+      if (list.some((b) => boxHit(b, x - 0.24, x + 0.24, sp.z - 0.2, sp.z + 0.2))) break;
+      d += 0.1;
+    }
+    return roomCache[key] = Math.min(3.2, d);
+  }
+  // the nearest free patch of floor to where an animal would like to stand
+  function freeSpot(id, x, z, side, len, taken) {
+    const hx = len * 0.42 + 0.15, hz = len * 0.26 + 0.15, list = solidsOf(id);
+    const free = (x2, z2) => !list.some((b) => boxHit(b, x2 - hx, x2 + hx, z2 - hz, z2 + hz)) && !taken.some((t) => Math.abs(t.x - x2) < hx + t.hx && Math.abs(t.z - z2) < hz + t.hz);
+    let best = null, cost = Infinity;
+    for (const sd of [side, -side]) for (let i = -12; i <= 9; i++) for (let j = -16; j <= 8; j++) {
+      const x2 = sd * Math.abs(x) + sd * i * 0.15, z2 = z + j * 0.2;
+      const k = Math.abs(i) * 0.15 + Math.abs(j) * (j < 0 ? 0.35 : 0.2) + (sd === side ? 0 : 1.2);
+      if (k < cost && Math.abs(x2) <= 3.2 && z2 <= z + 1.3 && z2 >= z - 1.8 && free(x2, z2)) best = { x: x2, z: z2, side: sd }, cost = k;
+    }
+    // a crowded set: give up the space between animals before the space around furniture
+    if (!best && taken.length) return freeSpot(id, x, z, side, len, []);
+    const at = best || { x, z, side };
+    // slide in only over floor that is clear too
+    let slide = 0;
+    while (slide < 0.9 && free(at.x + at.side * (slide + 0.1), at.z)) slide += 0.1;
+    return { ...at, slide, hx, hz };
+  }
+  // the camera's own look at an animal: low, close, slowly moving in
   function animalCam(a) {
     const tan = Math.tan(THREE4.MathUtils.degToRad(BASEFOV) / 2) * (RW / RH), dist = Math.max(3.4, a.len / 2 / tan * 1.12);
     return V(a.x - a.side * 0.9, a.h * 0.7 + 0.45, a.z + dist);
@@ -72,23 +118,18 @@ sub('  function stage(t2) {\n    if (!P.scenes.length) return;\n', '''  // the c
   }
   // during that look, a lamp post, table or tree standing in front of the animal steps out too
   const hidden = [];
-  function clearView(a) {
+  function clearView(s, a) {
     for (const o of hidden.splice(0)) o.visible = true;
     if (!a) return;
-    const solid = [];
-    scene3.updateMatrixWorld(true);
-    scene3.traverseVisible((o) => o.isMesh && solid.push(o));
-    const animal = (o) => { for (; o; o = o.parent) if (o.userData.animal) return true; return false; };
-    const ray = new THREE4.Raycaster(), from = animalCam(a);
-    for (let i = -6; i <= 6; i++) for (const up of [0.2, 0.5, 0.8]) {
-      const dir = V(a.x + i / 10 * a.len, a.h * up, a.z).sub(from), far = dir.length() - 0.05;
-      ray.set(from, dir.normalize());
-      ray.far = far;
-      for (const h of ray.intersectObjects(solid, false)) if (h.object.visible && !animal(h.object)) {
-        h.object.visible = false;
-        hidden.push(h.object);
+    const from = animalCam(a), half = a.len / 2 + 0.4;
+    envGroup(s.env).traverse((o) => {
+      if (!o.isMesh || !o.visible) return;
+      const b = new THREE4.Box3().setFromObject(o);
+      if (b.max.y > 0.12 && b.min.y < a.h + 0.5 && b.max.x - b.min.x < 5 && b.max.z - b.min.z < 5 && boxHit(b, Math.min(a.x - half, from.x), Math.max(a.x + half, from.x), a.z + a.len * 0.26 + 0.2, from.z + 0.3)) {
+        o.visible = false;
+        hidden.push(o);
       }
-    }
+    });
   }
   // where each animal stands and when it walks in: beside the cast, never in front of a speaker
   function animalPlan(s) {
@@ -119,7 +160,8 @@ sub('  function stage(t2) {\n    if (!P.scenes.length) return;\n', '''  // the c
       const words = L2.text.trim().split(/\\s+/).length, said = L2.dur * it.word / words;
       const at = Math.max(L2.t0 + Math.max(0, Math.min(said - 0.35, L2.dur - 2)), last + 1.8);
       last = at;
-      out.push({ id, at, side, x, z: pz, h, len });
+      const people = spots.map((p) => ({ x: p.x, z: p.z, hx: 0.35, hz: 0.3 }));
+      out.push({ id, at, h, len, ...freeSpot(s.env, x, pz, side, len, people.concat(out)) });
     }
     return out;
   }
@@ -127,7 +169,8 @@ sub('  function stage(t2) {\n    if (!P.scenes.length) return;\n', '''  // the c
     if (!P.scenes.length) return;
 ''')
 sub('    for (const k in BAV) BAV[k].root.visible = false;\n    const c = camAt(s, lt, si);\n',
-    '    for (const k in BAV) BAV[k].root.visible = false;\n    const plan = animalPlan(s), hero = plan.find((a) => lt >= a.at && lt < a.at + 2);\n    // while the camera is on one animal, the others step out so none stands in its way\n    window.SAEL?.stage?.(scene3, plan.filter((a) => lt >= a.at && (!hero || a === hero)).map((a) => ({ ...a, age: lt - a.at })));\n    clearView(hero);\n    const c = camAt(s, lt, si);\n')
+    '    for (const k in BAV) BAV[k].root.visible = false;\n    const plan = animalPlan(s), hero = plan.find((a) => lt >= a.at && lt < a.at + 2);\n    // while the camera is on one animal, the others step out so none stands in its way\n    window.SAEL?.stage?.(scene3, plan.filter((a) => lt >= a.at && (!hero || a === hero)).map((a) => ({ ...a, age: lt - a.at })));\n    clearView(s, hero);\n    const c = camAt(s, lt, si);\n')
+sub('return lerp(sp.x + fromSide * 3.2, sp.x,', 'return lerp(sp.x + fromSide * walkRoom(s.env, sp, fromSide), sp.x,')
 # the camera goes wide, with room for the animal, on the line that mentions it
 sub('const key = JSON.stringify([s.env, s.cast, s.lines.map((L2) => [L2.who, L2.t0, L2.dur]),',
     'const key = JSON.stringify([s.env, s.cast, showEls, s.lines.map((L2) => [L2.who, L2.t0, L2.dur, window.SAEL?.animals?.(L2), L2.text]),')

@@ -609,7 +609,7 @@ function stage(scene, list) {
     const k = Math.min(1, a.age / 1.2), walk = k < 1;
     for (const o of p.anims) o.userData.anim(walk ? a.age : 2 + a.age, o);
     p.root.visible = true;
-    p.root.position.set(a.x + a.side * 0.9 * (1 - k), walk ? Math.abs(Math.sin(a.age * 9)) * 0.04 : 0, a.z);
+    p.root.position.set(a.x + a.side * (a.slide ?? 0.9) * (1 - k), walk ? Math.abs(Math.sin(a.age * 9)) * 0.04 : 0, a.z);
     p.root.rotation.y = a.side > 0 ? Math.PI + 0.55 : -0.55;
   }
 }
