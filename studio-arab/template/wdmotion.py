@@ -1,0 +1,45 @@
+# Adds wdmotion.js (editing shots, rounded layout, transitions, livelier character) to the Clip to Cartoon page
+# inside studio.html. Safe to run again; every other byte of studio.html stays the same.
+#   python3 wdmotion.py ../studio.html ../studio.html
+import sys, re, base64, gzip, pathlib
+
+src, dst = sys.argv[1], sys.argv[2]
+here = pathlib.Path(__file__).parent
+s = open(src, encoding='utf-8', newline='').read()
+m = re.search(r'window\.__WDGZ="([A-Za-z0-9+/=]+)"', s)
+page = gzip.decompress(base64.b64decode(m.group(1))).decode()
+helpers = '/*mk<*/' + (here / 'wdmotion.js').read_text() + '/*>mk*/'
+assert '</script' not in helpers
+
+
+def rep(old, new):
+    global page
+    assert page.count(old) == 1, '%d matches for %r' % (page.count(old), old[:60])
+    page = page.replace(old, new)
+
+
+if '/*mk<*/' in page:  # already patched: only refresh the helpers
+    a, b = page.index('/*mk<*/'), page.index('/*>mk*/') + len('/*>mk*/')
+    page = page[:a] + helpers + page[b:]
+else:
+    rep('var Ho=pe("#out")', helpers + 'var Ho=pe("#out")')
+    # shot state is known before the pose is chosen
+    rep('S=o.pose||"talk";', 'S=(mkV=mkShot(o,e),mkPose(o));')
+    # framing: reset before the prop-fitting maths, apply once the camera is final
+    rep('c.cam.aspect=t/n,c.cam.updateProjectionMatrix();', 'c.cam.clearViewOffset(),c.cam.aspect=t/n,c.cam.updateProjectionMatrix();')
+    rep('D0={p:c.cam.position.clone()', 'mkFrame(c.cam,c,o,t,n);D0={p:c.cam.position.clone()')
+    rep('l.lying||(c.man.rotation.order="YXZ"', 'l.lying||mkLife(o,e);l.lying||(c.man.rotation.order="YXZ"')
+    # the rounded layout replaces captions for its shot; transitions go over the finished frame
+    rep('I=Nn(o,r,v);ot.look==="kinetic"?', 'I=Nn(o,r,v);mkV.size==="card"?mkCard(a,t,n,o,r,mkV):ot.look==="kinetic"?')
+    rep('(Vn(a,t,n,o,r,v),On(a,t,n,o,r,v))}}', '(Vn(a,t,n,o,r,v),On(a,t,n,o,r,v));mkCut(a,t,n,o,e,A)}}')
+    # planner: a new angle about every 2.2 s for any length, and more keyword beats
+    rep('g>3.4&&!lt(l.act)', 'g>3&&!lt(l.act)')
+    rep('let b=Math.min(4,Math.round(g/2.5)),B=l.cam', 'let b=Math.max(2,Math.round(g/2.2)),B=l.cam')
+    rep('Math.min(4,Math.round(a/1.8))', 'Math.min(9,Math.round(a/1.6))')
+    # accent colour picker next to the caption settings
+    rep('e.innerHTML=t("look"', 'e.innerHTML=t("acc",he("\\u0644\\u0648\\u0646 \\u0627\\u0644\\u062A\\u0635\\u0645\\u064A\\u0645","Design colour"),mkAcc.map(([c])=>[c,`<span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${c}"></span>`]))+t("look"')
+    rep('v:2};try{', 'v:2,acc:"#d5203a"};try{')
+
+b = base64.b64encode(gzip.compress(page.encode(), 9, mtime=0)).decode()
+open(dst, 'w', encoding='utf-8', newline='').write(s[:m.start(1)] + b + s[m.end(1):])
+print('ok', len(s), '->', len(s) - len(m.group(1)) + len(b))

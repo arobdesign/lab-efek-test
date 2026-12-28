@@ -181,6 +181,36 @@ function draw(g, t) {
   HELD = [];
   try { drawScene(g, t); } finally { release(g); }
   flush(g);
+  editCut(g, t);
+}
+/* ---------- edit layer for every template: punch-in on each page, a slow push that changes every few seconds, and a
+   moving transition (whip, zoom, slide, spin in turn) across every page change ---------- */
+let cutBuf = null;
+function editCut(g, t) {
+  const P = pages(), i = P.findIndex((p) => t >= p.a && t < p.b);
+  if (i < 0) return;
+  const p = P[i], into = t - p.a, left = p.b - t, c = g.canvas, w = c.width, h = c.height;
+  const inQ = i > 0 ? Math.max(0, 1 - into / 0.32) : 0, outQ = i < P.length - 1 ? Math.max(0, 1 - left / 0.18) : 0;
+  const amt = inQ ? inQ * inQ : outQ * outQ, k = inQ ? i - 1 : i, kind = ["whip", "zoom", "slide", "spin"][k % 4], dir = (k % 2 ? 1 : -1) * (inQ ? -1 : 1);
+  /* "angle": each block of about 2.6 s inside a page sits at its own closeness and drifts in */
+  const n = Math.max(1, Math.round((p.b - p.a) / 2.6)), len = (p.b - p.a) / n, j = Math.min(n - 1, Math.floor(into / len)), u = into / len - j;
+  const punch = j ? Math.max(0, 1 - u * len / 0.25) * 0.03 : 0, zoom = 1 + [0, 0.035, 0.012, 0.045][j % 4] + 0.018 * u + punch + 0.09 * Math.pow(Math.max(0, 1 - into / 0.55), 3);
+  if (!amt && zoom < 1.002) return;
+  cutBuf ||= document.createElement("canvas");
+  if (cutBuf.width !== w || cutBuf.height !== h) { cutBuf.width = w; cutBuf.height = h; }
+  const b = cutBuf.getContext("2d");
+  b.clearRect(0, 0, w, h); b.drawImage(c, 0, 0);
+  const put = (x, y, z, r, alpha) => { g.globalAlpha = alpha; g.setTransform(z, 0, 0, z, w / 2 + x, h / 2 + y); g.rotate(r); g.drawImage(cutBuf, -w / 2, -h / 2); };
+  g.save(); g.filter = "none"; g.globalCompositeOperation = "source-over";
+  put(0, 0, zoom * (1 + amt * 0.25), 0, 1); /* base, so the edges never show a gap */
+  if (amt) for (let s = 0; s < 7; s++) {
+    const f = s / 6 - 0.5, alpha = s ? 1 / (s + 1) : 1;
+    if (kind === "whip") put(dir * amt * w * 0.55 + f * amt * w * 0.16, 0, zoom, 0, alpha);
+    else if (kind === "slide") put(0, dir * amt * h * 0.34 + f * amt * h * 0.11, zoom, 0, alpha);
+    else if (kind === "zoom") put(0, 0, zoom * (1 + amt * (0.45 + f * 0.22)), 0, alpha);
+    else put(0, 0, zoom * (1 + amt * 0.5), dir * amt * 0.22 + f * amt * 0.08, alpha);
+  }
+  g.restore();
 }
 function drawScene(g, t) {
   if (S.tpl === 16) return podShowPages(g, t);
