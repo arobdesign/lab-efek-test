@@ -4220,6 +4220,7 @@ const cPick = card(), cMedia = card(), cLook = card(), cText = card();
 const expB = document.createElement("button"); expB.className = "btn pri tplexp"; expB.dataset.a = "exp"; $(".top").appendChild(expB);
 const ccB = document.createElement("button"); ccB.type = "button"; ccB.className = "tpcc"; ccB.dataset.a = "cc"; ccB.setAttribute("role", "switch"); ccB.hidden = true; $(".ctl", stage).after(ccB);
 const sfxB = document.createElement("button"); sfxB.type = "button"; sfxB.className = "tpcc"; sfxB.dataset.a = "sfx"; sfxB.setAttribute("role", "switch"); ccB.after(sfxB);
+sfxB.style.cssText = "position:static;margin:10px auto 0"; /* .tpcc is pinned to a corner, where the captions switch already sits */
 sfxB.onclick = () => { S.sfxOff = !S.sfxOff; stop(); ui(); };
 ccB.onclick = () => { S.capOff = !S.capOff; closeEd(); ui(); paint(); };
 const upB = document.createElement("button"); upB.className = "btn pri tplup"; upB.onclick = () => (S.tpl === 26 ? p3Pick() : $("#file").click()); stage.insertBefore(upB, cv.nextSibling);

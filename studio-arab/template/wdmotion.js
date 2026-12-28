@@ -164,7 +164,8 @@ function mkArrange(tl,bar){
       right=document.createElement("div"),css=document.createElement("style");
   if(style!==aiCard){let h=pe("#hc");h.style.marginTop="16px";h.style.paddingTop="14px";h.style.borderTop="1px solid var(--ln)";aiCard.append(h,cap);style.remove()}
   tl.style.marginTop="0";tl.style.marginBottom="14px";mid.appendChild(tl);
-  right.className="mkscenes";right.appendChild(scenes);wrap.appendChild(right);
-  css.textContent="@media(min-width:1080px){.wrap{grid-template-columns:minmax(250px,340px) minmax(0,1fr) minmax(360px,440px);max-width:1600px;align-items:start}.mkscenes{position:sticky;top:12px}.mkscenes .segs{max-height:calc(100vh - 170px)}}@media(max-width:1079px) and (min-width:821px){.mkscenes{grid-column:2}}.wrap>div{min-width:0}";
+  /* the Templates tab takes .wrap>div:first-child and :last-child, so the new column goes in between and is ordered to the right */
+  right.className="mkscenes";right.appendChild(scenes);wrap.insertBefore(right,mid);
+  css.textContent=".mkscenes{order:3}.tplmode .mkscenes,.tplmode #mktl{display:none!important}@media(min-width:1080px){.wrap{grid-template-columns:minmax(250px,340px) minmax(0,1fr) minmax(360px,440px);max-width:1600px;align-items:start}.mkscenes{position:sticky;top:12px}.mkscenes .segs{max-height:calc(100vh - 170px)}}@media(max-width:1079px) and (min-width:821px){.mkscenes{grid-column:2}}.wrap>div{min-width:0}";
   document.head.appendChild(css)
 }
