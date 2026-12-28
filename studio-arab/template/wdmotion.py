@@ -8,7 +8,7 @@ here = pathlib.Path(__file__).parent
 s = open(src, encoding='utf-8', newline='').read()
 m = re.search(r'window\.__WDGZ="([A-Za-z0-9+/=]+)"', s)
 page = gzip.decompress(base64.b64decode(m.group(1))).decode()
-helpers = '/*mk<*/' + (here / 'wdmotion.js').read_text() + '/*>mk*/'
+helpers = '/*mk<*/' + (here / 'wdmotion.js').read_text(encoding='utf-8') + (here / 'wdstory.js').read_text(encoding='utf-8') + '/*>mk*/'
 assert '</script' not in helpers
 
 
@@ -52,6 +52,14 @@ if 'mkTL();Yt(0)' not in page:
 if 'if(e===oi&&!Ct)return;' not in page:
     rep('function Xo(e,t,n,a,o,c,l,r){', 'function Xo(e,t,n,a,o,c,l,r){if(e===oi&&!Ct)return;')
     rep('vt.pause(),mkHush();', 'vt.pause(),mkHush(),mkStill();')
+
+# story beats: split by sentence, act the words out, cut away from the speaker
+if 'mkStage(c,o,e,r,h);D0=' not in page:
+    rep('D0={p:c.cam.position.clone()', 'mkStage(c,o,e,r,h);D0={p:c.cam.position.clone()')
+    rep('c=ro(o&&o.segments)', 'c=ro(mkStory(o&&o.segments))')
+    rep('skip:n=>lt(n.act)||', 'skip:n=>n.story||lt(n.act)||')
+    # a full-screen text card would hide the acted picture
+    rep('Pt(l)&&g>=2.4&&!l.quran', 'Pt(l)&&g>=2.4&&!l.quran&&!(l.story&&l.story.kind!=="man")')
 
 b = base64.b64encode(gzip.compress(page.encode(), 9, mtime=0)).decode()
 out = s[:m.start(1)] + b + s[m.end(1):]

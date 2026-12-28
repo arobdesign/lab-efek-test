@@ -10,6 +10,7 @@ function mkShot(o,e){
   let a=Math.max(0,e-b[j]),len=Math.max(.5,b[j+1]-b[j]),
       size=["wide","medium","card","close","medium","card","wide","close"][k%8],
       props=(o.props||[]).some(p=>e>=(p.at??o.start)-.2),low=lt(o.act)||o.act==="sit"||o.env==="bedroom"||o.env==="car"||o.act==="fall_rise";
+  if(o.story&&o.story.kind!=="man")size="wide";
   if(o.act==="walk_in"&&e-o.start<1.9)size="wide";
   if(size==="close"&&(low||props||(o.cast||[]).length))size="medium";
   if(size==="card"&&(o.quran||o.card||o.env==="bedroom"||ot.look!=="kinetic"||!io(o).length||Q0(e)))size="medium";
@@ -147,9 +148,9 @@ function mkTL(){
       g.fillText(`${(s.end-s.start).toFixed(1)}s  ${marks}`,x+8,55);g.restore();
       /* one chip per camera angle */
       let n=mkCount(s);for(let j=0;j<n;j++,shot++){let a=j&&s.shots&&s.shots.length?s.shots[j-1].t:s.start+(s.end-s.start)*j/n,b=j<n-1?(s.shots&&s.shots.length?s.shots[j].t:s.start+(s.end-s.start)*(j+1)/n):s.end,
-          size=["wide","medium","card","close","medium","card","wide","close"][shot%8],on=Re>=a&&Re<b;
+          size=s.story&&s.story.kind!=="man"?s.story.kind:["wide","medium","card","close","medium","card","wide","close"][shot%8],on=Re>=a&&Re<b;
         g.fillStyle=on?"#e8a21c":"#2a2545";g.beginPath();g.roundRect(a*k+1,70,(b-a)*k-2,14,4);g.fill();
-        g.save();g.beginPath();g.rect(a*k+3,70,(b-a)*k-6,14);g.clip();g.fillStyle=on?"#14101f":"#b9b4d4";g.font="10px system-ui";g.fillText({wide:"▭ wide",medium:"◫ medium",close:"◉ close",card:"▢ card"}[size],a*k+5,77.5);g.restore()}
+        g.save();g.beginPath();g.rect(a*k+3,70,(b-a)*k-6,14);g.clip();g.fillStyle=on?"#14101f":"#b9b4d4";g.font="10px system-ui";g.fillText({wide:"▭ wide",medium:"◫ medium",close:"◉ close",card:"▢ card",thing:"◆ object",people:"● people",with:"◇ with object"}[size],a*k+5,77.5);g.restore()}
     });
     if(Ze){g.fillStyle="#6f67a8";for(let x=0;x<W;x+=3){let v=Math.min(1,Ze[Math.min(Ze.length-1,Math.floor(x/k*30))]||0);g.fillRect(x,106-v*17,2,Math.max(1,v*34))}}
     let px=Re*k;g.fillStyle="#fff";g.fillRect(px-1,0,2,128);g.beginPath();g.arc(px,5,5,0,7);g.fill();
