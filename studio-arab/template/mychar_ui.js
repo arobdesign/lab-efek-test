@@ -79,16 +79,29 @@
       g.drawImage(c, 300 - sz / 2, cy - sz / 2, sz, sz, 0, 0, canvas.width, canvas.height);
     } else g.drawImage(c, 50, 100, 500, 1020, 0, 0, canvas.width, canvas.height);
   }
+  // one character in a given look, drawn with the Roblox-style 3D model
+  function mcBlockShot(cfg, size, dist) {
+    BLOCK.__preview = mcBlock(cfg);
+    const url = blockPortrait("__preview", "", size, dist);
+    delete BLOCK.__preview;
+    return url;
+  }
+  var mcThumbs = {};
+  function mcThumb(preset) {
+    const k = mcView + preset;
+    if (mcThumbs[k]) return mcThumbs[k];
+    if (mcView === "block") return mcThumbs[k] = mcBlockShot(mcConfig(preset), 160, 2.1);
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 160;
+    mcDrawToon(cv, mcConfig(preset), true);
+    return mcThumbs[k] = cv.toDataURL();
+  }
   function mcPreview() {
     const box = document.getElementById("mcStage");
     if (!box) return;
+    box.style.background = mcView === "block" ? "#e9eef5" : "";
     if (mcView === "block") {
-      const keep = BLOCK.__preview;
-      BLOCK.__preview = mcBlock(mcDraft.cfg);
-      const url = blockPortrait("__preview", "#f3d58a", 520, 5.4);
-      if (keep) BLOCK.__preview = keep;
-      else delete BLOCK.__preview;
-      box.innerHTML = `<img alt="" src="${url}">`;
+      box.innerHTML = `<img alt="" src="${mcBlockShot(mcDraft.cfg, 520, 5.4)}">`;
     } else {
       box.innerHTML = `<canvas width="500" height="1020"></canvas>`;
       mcDrawToon(box.firstChild, mcDraft.cfg, false);
@@ -108,10 +121,10 @@
 <div class="mcslots">${mcStored.map((s) => `<button class="mcslot${d.id === s.id ? " on" : ""}" data-slot="${s.id}"><canvas width="96" height="96" data-face="${s.id}"></canvas><span>${esc(s.name)}</span></button>`).join("")}${mcStored.length < MC_MAX ? `<button class="mcslot${!d.id ? " on" : ""}" data-new><i>＋</i><span>${t("جديدة", "New")}</span></button>` : ""}<em>${mcStored.length}/${MC_MAX}</em></div>
 <button class="mcx" data-close aria-label="close">✕</button></div>
 <div class="mcbody">
-<div class="mcleft"><div class="mcstage" id="mcStage"></div>${PLAN_BASIC ? "" : `<div class="mcopts mcviews">${chips("__view", [["toon", "كرتون", "Toon"], ["block", "مكعبات", "Block"]], mcView)}</div>`}</div>
+<div class="mcleft">${PLAN_BASIC ? "" : `<div class="mcopts mcviews">${chips("__view", [["toon", "🎨 كرتون", "🎨 Cartoon"], ["block", "🧱 روبلوكس", "🧱 Roblox"]], mcView)}</div>`}<div class="mcstage" id="mcStage"></div></div>
 <div class="mcside">
 <div class="mcopts mctabs">${chips("__tab", [["me", "الشرق الأوسط", "Middle East"], ["kid", "أطفال", "Kids"], ["elder", "كبار السن", "Elders"], ["job", "المهن", "Jobs"]], mcTab)}</div>
-<div class="mcgrid">${MC_PRESETS.filter((p) => p[1] === mcTab).map((p) => `<button class="mcpre${d.preset === p[0] ? " on" : ""}" data-preset="${p[0]}"><i>${p[4]}</i><span>${t(p[2], p[3])}</span></button>`).join("")}</div>
+<div class="mcgrid">${MC_PRESETS.filter((p) => p[1] === mcTab).map((p) => `<button class="mcpre${d.preset === p[0] ? " on" : ""}" data-preset="${p[0]}"><img alt="" src="${mcThumb(p[0])}"><span>${t(p[2], p[3])}</span></button>`).join("")}</div>
 ${row(t("الاسم", "Name"), `<input id="mcName" maxlength="24" value="${esc(d.name)}" placeholder="${t("مثلاً: أبو فهد", "e.g. Abu Fahad")}">`)}
 ${row(t("العمر", "Age"), chips("age", MC_AGES, c.age))}
 ${row(t("اللبس", "Outfit"), chips("clothes", [["thobe", "ثوب / عباءة", "Thobe / abaya"], ["uniform", "زي عمل", "Work uniform"]], c.clothes))}
@@ -129,8 +142,12 @@ ${row(t("نظارة", "Glasses"), chips("glasses", [["", "بدون", "No"], ["1"
 <div class="mcfoot"><span id="mcNote"></span>${d.id ? `<button class="mcbtn ghost" data-del>${t("حذف", "Delete")}</button>` : ""}<button class="mcbtn" data-save>${d.id ? t("حفظ التعديل", "Save changes") : t("احفظ الشخصية", "Save character")}</button></div></div>`;
     root.querySelector(".mcside").scrollTop = scroll;
     for (const cv of root.querySelectorAll("[data-face]")) {
-      const s = mcStored.find((x) => x.id === cv.dataset.face);
-      mcDrawToon(cv, { ...MC_BASE, ...s.cfg }, true);
+      const s = mcStored.find((x) => x.id === cv.dataset.face), cfg = { ...MC_BASE, ...s.cfg };
+      if (mcView === "block") {
+        const im = new Image();
+        im.onload = () => cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+        im.src = mcBlockShot(cfg, 96, 2.1);
+      } else mcDrawToon(cv, cfg, true);
     }
     root.querySelector("#mcName").oninput = (e) => d.name = e.target.value;
     mcPreview();
@@ -167,6 +184,7 @@ ${row(t("نظارة", "Glasses"), chips("glasses", [["", "بدون", "No"], ["1"
   }
   function mcOpen() {
     mcClose();
+    if (!PLAN_BASIC && P.style === "block") mcView = "block";
     if (!document.getElementById("mccss")) {
       const st = document.createElement("style");
       st.id = "mccss";
@@ -184,11 +202,12 @@ ${row(t("نظارة", "Glasses"), chips("glasses", [["", "بدون", "No"], ["1"
 #mcwin .mcleft{width:40%;display:flex;flex-direction:column;gap:8px;padding:12px;min-height:0}
 #mcwin .mcstage{flex:1;min-height:0;border-radius:14px;background:linear-gradient(#f3d58a,#f3d58a 80%,#d9a94f 80%);display:flex;align-items:center;justify-content:center;overflow:hidden}
 #mcwin .mcstage canvas,#mcwin .mcstage img{max-width:100%;max-height:100%;object-fit:contain}
-#mcwin .mcviews{justify-content:center}
+#mcwin .mcviews{justify-content:center;flex:none}
+#mcwin .mcviews .mcchip{flex:1;padding:8px 10px;font-weight:700}
 #mcwin .mcside{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
 #mcwin .mcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;flex:none}
 #mcwin .mcpre{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;font-size:12px}
-#mcwin .mcpre i{font-style:normal;font-size:22px}
+#mcwin .mcpre img{width:72px;height:72px;border-radius:10px;background:#e9eef5}
 #mcwin .mcrow{display:flex;gap:8px;align-items:flex-start}
 #mcwin .mclbl{width:96px;flex:none;opacity:.7;padding-top:5px;font-size:12px}
 #mcwin .mcopts{display:flex;flex-wrap:wrap;gap:6px}
