@@ -44,15 +44,20 @@ let HITS = [], live = false; /* live: the preview itself is being painted */
 function slot(g, key, m, x, y, w, h, z, push) {
   key = S.tpl + ":" + key;
   z ||= ZOOM[0]; /* no picture loaded yet */
-  const use = S.slots[key] || m, p = S.pan[key], zz = p ? [z[0] * p.k, p.x, p.y] : z;
+  const use = S.slots[key] || m, p = S.pan[key], zz = panZ(z[0], p, z);
   if (g.canvas === cv || (live && g.canvas.frameBuf && g.canvas.width === cv.width && g.canvas.height === cv.height)) { const tf = g.getTransform(); HITS.push({ key, w, h, use, z: zz, base: z[0], push, q: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([u, v]) => { const p = tf.transformPoint(new DOMPoint(u, v)); return [p.x, p.y]; }) }); }
   if (use) drawMedia(g, use, x, y, w, h, zz, push);
 }
+/* the person's own size and place for a picture: k is its size (1 fills the box), dx/dy how far it was moved, in box widths/heights */
+function panZ(base, p, z) { return p ? [base * p.k, p.x, p.y, p.dx || 0, p.dy || 0] : z; }
 /* the part of the picture that shows in a w x h box: its size in the picture's own pixels */
 function view(m, w, h, zz, push) { const e = m.el, mw = e.videoWidth || e.width, mh = e.videoHeight || e.height, k = Math.max(w / mw, h / mh) * zz * push; return { mw, mh, sw: w / k, sh: h / k }; }
 function drawMedia(g, m, x, y, w, h, z, push) {
-  const [zz, fx, fy] = z, { mw, mh, sw, sh } = view(m, w, h, zz, push);
-  g.drawImage(m.el, (mw - sw) * fx, (mh - sh) * fy, sw, sh, x, y, w, h);
+  const [zz, fx, fy, dx = 0, dy = 0] = z, { mw, mh, sw, sh } = view(m, w, h, zz, push), sx = (mw - sw) * fx - dx * sw, sy = (mh - sh) * fy - dy * sh;
+  if (sx > -0.5 && sy > -0.5 && sx + sw < mw + 0.5 && sy + sh < mh + 0.5) return g.drawImage(m.el, sx, sy, sw, sh, x, y, w, h);
+  /* shrunk or moved past an edge: only the part of the picture that is still inside the box */
+  const ax = Math.max(0, sx), ay = Math.max(0, sy), bw = Math.min(mw, sx + sw) - ax, bh = Math.min(mh, sy + sh) - ay;
+  if (bw > 0 && bh > 0) g.drawImage(m.el, ax, ay, bw, bh, x + ((ax - sx) / sw) * w, y + ((ay - sy) / sh) * h, (bw / sw) * w, (bh / sh) * h);
 }
 /* ---------- pages and words ---------- */
 /* every upload runs through all the pages of its template, in order (1..5, or A..D). Longer clips go round again.
@@ -1409,7 +1414,7 @@ function otSheet(g, k, id, next, frame, person) {
 function otPlay(g, k, a, next) {
   const tr = OT[k], cw = g.canvas.width, ch = g.canvas.height;
   const f = otBuf("frame", g); otDrawShot(f, next);
-  const person = next.demo ? null : otPerson(f.canvas, [next.key, next.m.el.currentTime || 0, next.z[0], S.pan[S.tpl + ":" + next.key]?.x, loadN, cw].join());
+  const person = next.demo ? null : otPerson(f.canvas, [next.key, next.m.el.currentTime || 0, next.z[0], JSON.stringify(S.pan[S.tpl + ":" + next.key] || 0), loadN, cw].join());
   const all = otBuf("all", g);
   for (const L of tr.l) {
     const t0 = a, t1 = a + OT_F / 2, A = otAt(tr, L, t0), B = otAt(tr, L, t1), move = Math.max(...A.map((v, n) => Math.abs(B[n] - v) * (n > 1 ? 960 : 1)));
@@ -2232,7 +2237,7 @@ function ubContent(sc, a, pi) {
   const parts = win ? [[win[0], win[1] - win[0]]] : cw / ch > 3 ? [[0, 2602], [2602, cw - 2602]] : [[0, cw]];
   if (win) { const m = S.slots["23:u" + sc.n + "-0"] || src[pi % src.length]; if (m) { drawMedia(g, m, 0, 0, cw, ch, ZOOM[0], 1); g.fillStyle = "rgba(10,12,18,.45)"; g.fillRect(0, 0, cw, ch); } } /* the board past the frame's edge */
   const boxes = parts.map(([x, w], i) => {
-    const key = "23:u" + sc.n + "-" + i, m = S.slots[key] || src[(pi + i) % src.length], base = ZOOM[Math.floor(i / src.length) % 4], p = S.pan[key], zz = p ? [base[0] * p.k, p.x, p.y] : base, push = 1.12 - 0.12 * ez(a / 8);
+    const key = "23:u" + sc.n + "-" + i, m = S.slots[key] || src[(pi + i) % src.length], base = ZOOM[Math.floor(i / src.length) % 4], p = S.pan[key], zz = panZ(base[0], p, base), push = 1.12 - 0.12 * ez(a / 8);
     if (m) drawMedia(g, m, x, 0, w, ch, zz, push);
     return { key, w, h: ch, use: m, z: zz, base: base[0], push, x: win ? 0 : x };
   });
@@ -2441,7 +2446,7 @@ function liquidPages(g, t) {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.atlas); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, V.el);
     if (own0) {
       const c = (lqOwn ||= document.createElement("canvas")); c.width = 540; c.height = 960; const cg = c.getContext("2d");
-      const pan = S.pan["24:bg"], z = pan ? [ZOOM[0][0] * pan.k, pan.x, pan.y] : ZOOM[0]; drawMedia(cg, own0, 0, 0, 540, 960, z, 1.08 - 0.08 * ez(va / 10));
+      const pan = S.pan["24:bg"], z = panZ(ZOOM[0][0], pan, ZOOM[0]); cg.fillStyle = "#000"; cg.fillRect(0, 0, 540, 960); drawMedia(cg, own0, 0, 0, 540, 960, z, 1.08 - 0.08 * ez(va / 10));
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.own); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, c);
     }
     const deg = Math.PI / 180;
@@ -2475,7 +2480,7 @@ function liquidPages(g, t) {
     }
     /* a tap anywhere on the background picks a picture or a video for it; with one there, a drag moves it */
     const pan = S.pan["24:bg"];
-    HITS.push({ key: "24:bg", w: W, h: H, use: own0, z: pan ? [ZOOM[0][0] * pan.k, pan.x, pan.y] : ZOOM[0], base: ZOOM[0][0], push: 1, q: [[0, 0], [W, 0], [W, H], [0, H]].map(([x, y]) => { const p = tf.transformPoint(new DOMPoint(x, y)); return [p.x, p.y]; }) });
+    HITS.push({ key: "24:bg", w: W, h: H, use: own0, z: panZ(ZOOM[0][0], pan, ZOOM[0]), base: ZOOM[0][0], push: 1, q: [[0, 0], [W, 0], [W, H], [0, H]].map(([x, y]) => { const p = tf.transformPoint(new DOMPoint(x, y)); return [p.x, p.y]; }) });
   }
   const s = segAt(t);
   if (s && !S.capOff) {
@@ -3075,7 +3080,7 @@ function drawLogo(g, t, pi, T_, since, left, s) {
   /* a tap on the floating picture swaps or moves it, like the boxes of the other templates */
   if (g.canvas === cv) {
     const q = [[-PW, -PH], [PW, -PH], [PW, PH], [-PW, PH]].map(([x, y]) => { const v = [540 + x - cam.C[0], 960 + y - cam.C[1], -cam.C[2]], dot = (a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2], z = dot(cam.fw); return z > 50 ? [((540 + (cam.f * dot(cam.R)) / z) * g.canvas.width) / W, ((960 + (cam.f * dot(cam.D)) / z) * g.canvas.height) / H] : null; });
-    if (q.every(Boolean)) { const full = S.tpl + ":" + key, p = S.pan[full], z = ZOOM[pi % ZOOM.length]; HITS.push({ key: full, w: 432, h: 768, use: S.slots[full] || m, z: p ? [z[0] * p.k, p.x, p.y] : z, base: z[0], push: 1, q }); }
+    if (q.every(Boolean)) { const full = S.tpl + ":" + key, p = S.pan[full], z = ZOOM[pi % ZOOM.length]; HITS.push({ key: full, w: 432, h: 768, use: S.slots[full] || m, z: panZ(z[0], p, z), base: z[0], push: 1, q }); }
   }
   /* a soft fade between the moves */
   const dim = Math.max(pi ? 1 - since / 0.15 : 0, t < S.dur - 0.3 ? 1 - left / 0.15 : 0); if (dim > 0) { g.globalAlpha = clamp(dim) * 0.7; g.fillStyle = BG; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
@@ -3539,7 +3544,7 @@ css.textContent = `.tpltabs,.tplexp,.wrap>div:first-child>.tplstage,.wrap>div:la
 .tplmode .tpltabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}.tpltabs button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:10px 4px;border-radius:12px;border:1px solid var(--ln);font-size:12.5px;font-weight:600;color:var(--mu)}.tpltabs button i{display:block;font-style:normal;font-size:18px;margin-bottom:4px}.tpltabs button.on{color:#fff;background:linear-gradient(135deg,#7C3AED,#EC4899);border-color:transparent}
 .tplcat{margin:14px 0 8px;font-weight:700;font-size:13px}.tplgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tplcard{all:unset;box-sizing:border-box;cursor:pointer;border:2px solid var(--ln);border-radius:12px;overflow:hidden;text-align:center}.tplcard img{width:100%;aspect-ratio:9/16;object-fit:cover;display:block;background:#1a1630}.tplcard span{display:block;padding:6px 4px;font-size:11.5px;line-height:1.35}.tplcard.on{border-color:#EC4899;box-shadow:0 0 0 2px #7C3AED}.tplcard:focus-visible,.tpltabs button:focus-visible{outline:2px solid #38bdf8}
 .tplc .tplnext{width:100%;margin-top:14px}.tpldrop{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;text-align:center;padding:22px 12px;border:2px dashed var(--ln);border-radius:14px}.tpldrop b{display:block;overflow-wrap:anywhere}.tpldrop span{display:block;font-size:12px;color:var(--mu);margin-top:4px}
-.tplstage canvas{width:min(405px,100%,calc((100vh - 230px) * .5625));min-width:220px;display:block;margin:auto;border-radius:16px;background:#000}.tplup{display:block;margin:10px auto 0}.tplup[hidden]{display:none}.tpled{display:grid;gap:8px;max-width:405px;margin:8px auto 0}.tpled[hidden]{display:none}.tpled input{width:100%;box-sizing:border-box}
+.tplstage canvas{width:min(405px,100%,calc((100vh - 230px) * .5625));min-width:220px;display:block;margin:auto;border-radius:16px;background:#000}.tplup{display:block;margin:10px auto 0}.tplup[hidden]{display:none}.tpled{display:grid;gap:8px;max-width:405px;margin:8px auto 0}.tpled[hidden]{display:none}.tpled input{width:100%;box-sizing:border-box}.tpled.tplpan{position:absolute;z-index:5;display:flex;align-items:center;gap:4px;margin:0;padding:5px;width:max-content;border-radius:999px;background:#111722ee;border:1px solid #b5e63688;box-shadow:0 8px 24px #000a;color:#e6eef8}.tpled.tplpan[hidden]{display:none}.tplpan button{border:0;border-radius:999px;background:#ffffff1c;color:inherit;font:inherit;font-size:12px;min-width:28px;height:28px;padding:0 8px;cursor:pointer}.tplpan button:hover{background:#ffffff38}.tplpan .mu{font-size:11px;min-width:34px;text-align:center}
 @media(max-width:900px){.tplmode .wrap{grid-template-columns:minmax(0,1fr)}.tplmode .wrap>div:first-child{order:1;position:static}.tplmode .wrap>div:last-child{order:2}.tplstage canvas{width:min(250px,100%);min-width:0}}
 .tplrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.tplth{position:relative;width:64px;height:84px;border-radius:10px;overflow:hidden;border:1px solid var(--ln)}.tplth>*{width:100%;height:100%;object-fit:cover}.tplth button{position:absolute;top:2px;inset-inline-end:2px;width:22px;height:22px;border:0;border-radius:50%;background:#000a;color:#fff;cursor:pointer;padding:0;line-height:22px;object-fit:fill}
 .tplpal{display:flex;border:2px solid transparent;border-radius:10px;overflow:hidden;cursor:pointer;padding:0;background:none}.tplpal.on{border-color:#fff}.tplpal i{width:18px;height:30px;display:block}.tplc input[type=text]{width:100%;box-sizing:border-box;background:transparent;color:inherit;border:1px solid var(--ln);border-radius:10px;padding:9px 11px;font:inherit;margin-top:8px}.tplc input[type=color]{width:44px;height:34px;border:0;background:none;padding:0}
@@ -3602,23 +3607,90 @@ $('[data-a="edminus"]', ed).onclick = () => size(1 / 1.15);
 $('[data-a="edplus"]', ed).onclick = () => size(1.15);
 $('[data-a="edreset"]', ed).onclick = () => { delete S.pos[posKey(editing)]; const i = capIx(editing); if (i >= 0) { delete S.capK[S.tpl]; setText(edWas); } else { delete S.txt[editing]; paint(); } $('[data-a="edtext"]', ed).value = edWas; growEd(); };
 $('[data-a="edok"]', ed).onclick = () => { closeEd(); paint(); };
-/* drag a photo box to move the picture inside it; the bar under the preview zooms it */
+/* edit mode of a photo box: pointing at a box (or tapping it on a phone) frames it. Drag to move the picture, drag a
+   corner or pinch to make it smaller or bigger; the floating bar does the same with buttons. */
 const bar = document.createElement("div"); bar.className = "tpled tplpan"; bar.hidden = true;
-bar.innerHTML = `<div class="tplrow"><span class="mu" data-a="panlbl"></span><button class="btn" data-a="zout">−</button><button class="btn" data-a="zin">+</button><button class="btn" data-a="panreset"></button><button class="btn pri" data-a="panok">✓</button></div>`;
+bar.innerHTML = `<button type="button" data-a="zout">−</button><span class="mu" data-a="panlbl"></span><button type="button" data-a="zin">+</button><button type="button" data-a="panfit"></button><button type="button" data-a="panreset"></button><button type="button" data-a="panswap"></button><button type="button" data-a="panok">✓</button>`;
 stage.insertBefore(bar, ed.nextSibling);
-let drag = null, dragged = false, panKey = null;
+let drag = null, dragged = false, sel = null, leaveT = 0, tapPicks = true;
 let tdrag = null;
-const panOf = (h) => (S.pan[h.key] ||= { x: h.z[1], y: h.z[2], k: 1.2 });
-function openPan(key) { panKey = key; $('[data-a="panlbl"]', bar).textContent = T("اسحب لتحريك الصورة", "Drag to move the picture"); $('[data-a="panreset"]', bar).textContent = T("رجّع الأصلي", "Reset"); bar.hidden = false; }
-const zoomPan = (f) => { const p = S.pan[panKey]; if (p) { p.k = Math.min(3, Math.max(1, p.k * f)); paint(); } };
-$('[data-a="zout"]', bar).onclick = () => zoomPan(1 / 1.12);
-$('[data-a="zin"]', bar).onclick = () => zoomPan(1.12);
-$('[data-a="panreset"]', bar).onclick = () => { delete S.pan[panKey]; bar.hidden = true; paint(); };
-$('[data-a="panok"]', bar).onclick = () => { bar.hidden = true; };
+const fingers = new Map();
+const K_MIN = 0.2, K_MAX = 4;
+/* only the person's own pictures can be edited; a tap on a sample picture still asks for a file */
+const mine = (h) => !!(h && h.use && (S.slots[h.key] || [S.main, ...S.extra].includes(h.use)));
+const area = (q) => Math.abs(q.reduce((n, [x, y], i) => n + x * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * y, 0)) / 2;
+const selBox = () => (sel ? HITS.filter((h) => h.key === sel && mine(h)).sort((a, b) => area(b.q) - area(a.q))[0] : null);
+const unit = () => cv.width / (cv.clientWidth || cv.width); /* canvas pixels in one screen pixel */
+const at = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) * cv.width) / r.width, ((e.clientY - r.top) * cv.height) / r.height]; };
+/* the part of the box the picture covers: the whole box, or less once the picture was made smaller or moved off an edge */
+function shown(h) {
+  const [zz, fx, fy, dx = 0, dy = 0] = h.z, { mw, mh, sw, sh } = view(h.use, h.w, h.h, zz, h.push), u = -((mw - sw) * fx) / sw + dx, v = -((mh - sh) * fy) / sh + dy;
+  const u0 = clamp(u), u1 = clamp(u + mw / sw), v0 = clamp(v), v1 = clamp(v + mh / sh), [a, b, c, d] = h.q;
+  return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([x, y]) => [0, 1].map((i) => (a[i] + (b[i] - a[i]) * x) * (1 - y) + (d[i] + (c[i] - d[i]) * x) * y));
+}
+/* the frame's corners, kept inside the video so they can always be grabbed */
+const corners = (h) => { const m = 12 * unit(); return shown(h).map(([x, y]) => [Math.max(m, Math.min(cv.width - m, x)), Math.max(m, Math.min(cv.height - m, y))]); };
+function cornerHit(e) { const h = selBox(); if (!h) return null; const [x, y] = at(e), i = corners(h).findIndex(([a, b]) => Math.hypot(a - x, b - y) < 18 * unit()); return i < 0 ? null : { h, i }; }
+const panOf = (h) => (S.pan[h.key] ||= { x: h.z[1], y: h.z[2], k: 1, dx: 0, dy: 0 });
+/* at least a tenth of the box stays covered, so the picture can't get lost outside it */
+function limit(h, p) {
+  const { mw, mh, sw, sh } = view(h.use, h.w, h.h, h.base * p.k, h.push);
+  const keep = (d, size, f) => { const lo = (1 - size) * f, v = Math.max(0.1 - size - lo, Math.min(0.9 - lo, d)); return Math.abs(v) < 0.015 ? 0 : v; }; /* snaps back to the start */
+  p.dx = keep(p.dx || 0, mw / sw, p.x); p.dy = keep(p.dy || 0, mh / sh, p.y);
+}
+function resize(h, k) { const p = panOf(h); p.k = Math.max(K_MIN, Math.min(K_MAX, k)); limit(h, p); paint(); }
+function select(key) { clearTimeout(leaveT); if (sel === key) return; sel = key; paint(); }
+/* drawn on the preview only, never in the export */
+function frameSel() {
+  const h = !S.playing && !S.busy && !editing && selBox();
+  bar.hidden = !h; if (!h) return;
+  const u = unit(), c = corners(h);
+  cg.save(); cg.setTransform(1, 0, 0, 1, 0, 0); cg.beginPath(); c.forEach(([x, y], i) => (i ? cg.lineTo(x, y) : cg.moveTo(x, y))); cg.closePath();
+  cg.lineWidth = 3.5 * u; cg.strokeStyle = "rgba(6,10,17,.6)"; cg.stroke(); cg.lineWidth = 1.8 * u; cg.strokeStyle = "#b5e636"; cg.setLineDash([7 * u, 5 * u]); cg.stroke(); cg.setLineDash([]);
+  for (const [x, y] of c) { cg.beginPath(); cg.arc(x, y, 7 * u, 0, 7); cg.fillStyle = "#fff"; cg.fill(); cg.lineWidth = 3 * u; cg.strokeStyle = "#7aa312"; cg.stroke(); }
+  cg.restore();
+  const set = (a, t) => ($(`[data-a="${a}"]`, bar).textContent = t);
+  set("panlbl", Math.round((S.pan[h.key]?.k ?? 1) * 100) + "%"); set("panfit", T("كاملة", "Fit")); set("panreset", T("الأصل", "Reset")); set("panswap", T("غيّر", "Replace"));
+  bar.dir = UI() === "en" ? "ltr" : "rtl";
+  /* low on the video, or high up when the box itself is small and sits low */
+  const k = 1 / u, ys = c.map((p) => p[1] * k), high = Math.min(...ys) > cv.clientHeight * 0.6;
+  bar.style.top = cv.offsetTop + (high ? 40 : cv.clientHeight - bar.offsetHeight - 40) + "px";
+  bar.style.left = Math.max(4, cv.offsetLeft + (cv.clientWidth - bar.offsetWidth) / 2) + "px";
+}
+const step = (f) => { const h = selBox(); if (h) resize(h, (S.pan[h.key]?.k ?? 1) * f); };
+$('[data-a="zout"]', bar).onclick = () => step(1 / 1.12);
+$('[data-a="zin"]', bar).onclick = () => step(1.12);
+/* the whole picture inside the box, in the middle */
+$('[data-a="panfit"]', bar).onclick = () => { const h = selBox(); if (!h) return; const { mw, mh } = view(h.use, h.w, h.h, 1, 1); S.pan[h.key] = { x: 0.5, y: 0.5, k: Math.min(h.w / mw, h.h / mh) / Math.max(h.w / mw, h.h / mh) / (h.base * h.push), dx: 0, dy: 0 }; paint(); };
+$('[data-a="panreset"]', bar).onclick = () => { delete S.pan[sel]; paint(); };
+$('[data-a="panswap"]', bar).onclick = () => { if (!sel) return; picked = sel; pick.value = ""; pick.click(); };
+$('[data-a="panok"]', bar).onclick = () => { sel = null; paint(); };
+bar.onpointerenter = () => clearTimeout(leaveT);
+cv.addEventListener("pointerenter", () => clearTimeout(leaveT));
+for (const el of [cv, bar]) el.addEventListener("pointerleave", (e) => { if (e.pointerType !== "mouse" || drag) return; clearTimeout(leaveT); leaveT = setTimeout(() => { sel = null; paint(); }, 900); });
+document.addEventListener("pointerdown", (e) => { if (sel && e.target !== cv && e.target !== pick && !bar.contains(e.target)) { sel = null; paint(); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && sel) { sel = null; paint(); } });
+/* trackpad pinch, or Ctrl/⌘ + wheel: a plain wheel keeps scrolling the page */
+cv.addEventListener("wheel", (e) => { const h = hit(e, HITS); if (!(e.ctrlKey || e.metaKey) || !mine(h) || S.busy) return; e.preventDefault(); stop(); select(h.key); resize(h, (S.pan[h.key]?.k ?? 1) * Math.exp(-Math.max(-50, Math.min(50, e.deltaY)) / 200)); }, { passive: false });
 cv.style.touchAction = "none";
-cv.addEventListener("pointerdown", (e) => { dragged = false; if (S.busy || e.button > 0) return; const tx = hit(e, TXT);
+cv.addEventListener("pointerdown", (e) => {
+  if (S.busy || e.button > 0) return;
+  fingers.set(e.pointerId, at(e)); clearTimeout(leaveT);
+  if (fingers.size === 2) { /* two fingers on a picture: pinch */
+    const h = selBox() || (drag && drag.h), [a, b] = [...fingers.values()];
+    tdrag = null; dragged = true; if (!mine(h)) return;
+    stop(); closeEd(); cv.setPointerCapture(e.pointerId); select(h.key); drag = { h, pinch: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, k: panOf(h).k }; return;
+  }
+  dragged = false; drag = null;
+  const c = cornerHit(e);
+  if (c) { const mid = [0, 1].map((i) => shown(c.h).reduce((n, p) => n + p[i], 0) / 4), p = at(e); dragged = true; stop(); drag = { h: c.h, mid, from: Math.max(20, Math.hypot(p[0] - mid[0], p[1] - mid[1])), k: panOf(c.h).k }; cv.setPointerCapture(e.pointerId); return; }
+  const tx = hit(e, TXT);
   if (tx) { const c = [0, 1].map((i) => tx.q.reduce((n, p) => n + p[i], 0) / 4 / (i ? cv.height : cv.width)); tdrag = { key: tx.key, x: e.clientX, y: e.clientY, from: posOf(tx.key) || [0, 0], c, on: false }; cv.setPointerCapture(e.pointerId); return; }
-  const h = hit(e, HITS); drag = h && h.use ? { h, x: e.clientX, y: e.clientY, on: false } : null; if (drag) cv.setPointerCapture(e.pointerId); });
+  const h = hit(e, HITS);
+  /* on a phone the first tap frames the box, the next one asks for another file */
+  tapPicks = !mine(h) || e.pointerType === "mouse" || sel === h.key;
+  if (mine(h)) { drag = { h, x: e.clientX, y: e.clientY, on: false }; cv.setPointerCapture(e.pointerId); }
+});
 cv.addEventListener("pointermove", (e) => {
   if (!tdrag) return;
   if (!tdrag.on) { if (Math.hypot(e.clientX - tdrag.x, e.clientY - tdrag.y) < 6) return; tdrag.on = dragged = true; stop(); bar.hidden = true; if (editing && editing !== tdrag.key) closeEd(); }
@@ -3627,21 +3699,30 @@ cv.addEventListener("pointermove", (e) => {
   paint(); placeEd();
 });
 cv.addEventListener("pointermove", (e) => {
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, at(e));
   if (!drag) return;
-  if (!drag.on) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return; drag.on = dragged = true; stop(); closeEd(); panOf(drag.h); openPan(drag.h.key); drag.x = e.clientX; drag.y = e.clientY; }
+  const { h } = drag;
+  if (drag.pinch) { if (fingers.size > 1) { const [a, b] = [...fingers.values()]; resize(h, (drag.k * Math.hypot(a[0] - b[0], a[1] - b[1])) / drag.pinch); } return; }
+  if (drag.mid) { const p = at(e); return resize(h, (drag.k * Math.hypot(p[0] - drag.mid[0], p[1] - drag.mid[1])) / drag.from); }
+  if (!drag.on) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return; drag.on = dragged = true; stop(); closeEd(); sel = h.key; drag.x = e.clientX; drag.y = e.clientY; const p = panOf(h); drag.dx = p.dx || 0; drag.dy = p.dy || 0; drag.sx = drag.sy = 0; }
   const r = cv.getBoundingClientRect(), dx = ((e.clientX - drag.x) * cv.width) / r.width, dy = ((e.clientY - drag.y) * cv.height) / r.height; drag.x = e.clientX; drag.y = e.clientY;
   /* the movement measured along the box's own sides, so tilted boxes follow the finger too */
-  const { h } = drag, p = panOf(h), [q0, q1, , q3] = h.q, ux = q1[0] - q0[0], uy = q1[1] - q0[1], vx = q3[0] - q0[0], vy = q3[1] - q0[1], det = ux * vy - uy * vx; if (!det) return;
-  const along = (dx * vy - dy * vx) / det, down = (ux * dy - uy * dx) / det, { mw, mh, sw, sh } = view(h.use, h.w, h.h, h.base * p.k, h.push);
-  if (mw - sw > 1) p.x = clamp(p.x - (along * sw) / (mw - sw));
-  if (mh - sh > 1) p.y = clamp(p.y - (down * sh) / (mh - sh));
+  const p = panOf(h), [q0, q1, , q3] = h.q, ux = q1[0] - q0[0], uy = q1[1] - q0[1], vx = q3[0] - q0[0], vy = q3[1] - q0[1], det = ux * vy - uy * vx; if (!det) return;
+  drag.sx += (dx * vy - dy * vx) / det; drag.sy += (ux * dy - uy * dx) / det;
+  p.dx = drag.dx + drag.sx; p.dy = drag.dy + drag.sy; limit(h, p);
   paint();
 });
-for (const ev of ["pointerup", "pointercancel"]) cv.addEventListener(ev, () => (drag = tdrag = null));
+for (const ev of ["pointerup", "pointercancel"]) cv.addEventListener(ev, (e) => { fingers.delete(e.pointerId); drag = tdrag = null; });
 /* a tap goes to the text under it first, then to the photo box */
-cv.addEventListener("click", (e) => { if (S.busy) return; if (dragged) { dragged = false; return; } const tx = hit(e, TXT); if (tx) { stop(); return openEd(tx.key); } const h = hit(e, HITS); if (!h) { if (editing) { closeEd(); paint(); } return; } stop(); closeEd(); picked = h.key; pick.value = ""; pick.click(); });
-cv.addEventListener("pointermove", (e) => { cv.style.cursor = hit(e, TXT) ? "move" : hit(e, HITS) ? "pointer" : ""; });
-pick.addEventListener("change", async () => { const f = pick.files[0], key = picked; if (!f || !key) return; try { S.slots[key] = await loadMedia(f); delete S.pan[key]; bar.hidden = true; } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); return; } ui(); seek(S.t); });
+cv.addEventListener("click", (e) => { if (S.busy) return; if (dragged) { dragged = false; return; } const tx = hit(e, TXT); if (tx) { stop(); return openEd(tx.key); } const h = hit(e, HITS); if (!h) { if (editing) closeEd(); sel = null; paint(); return; } stop(); closeEd(); if (mine(h)) select(h.key); if (!tapPicks) return paint(); picked = h.key; pick.value = ""; pick.click(); });
+/* pointing at a picture with the mouse opens its edit mode */
+cv.addEventListener("pointermove", (e) => {
+  if (e.pointerType !== "mouse" || e.buttons || S.busy) return;
+  const c = cornerHit(e), tx = !c && hit(e, TXT), h = !c && !tx && hit(e, HITS);
+  if (mine(h) && !editing && !S.playing) select(h.key);
+  cv.style.cursor = c ? (c.i % 2 ? "nesw-resize" : "nwse-resize") : tx ? "move" : mine(h) ? "grab" : h ? "pointer" : "";
+});
+pick.addEventListener("change", async () => { const f = pick.files[0], key = picked; if (!f || !key) return; try { S.slots[key] = await loadMedia(f); delete S.pan[key]; } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); return; } ui(); seek(S.t); });
 const card = () => { const d = document.createElement("div"); d.className = "card tplc"; right.appendChild(d); return d; };
 const cPick = card(), cMedia = card(), cLook = card(), cText = card();
 const expB = document.createElement("button"); expB.className = "btn pri tplexp"; expB.dataset.a = "exp"; $(".top").appendChild(expB);
@@ -3703,7 +3784,7 @@ function wgDemo(i) {
 }
 const wgMedia = (i) => S.slots["25:g" + i] || S.extra.filter((m) => m && (m.video ? m.el.videoWidth : m.el.width))[i] || wgDemo(i);
 const wgCards = [];
-const wgZoom = (i) => { const p = S.pan["25:g" + i]; return p ? [p.k, p.x, p.y] : [1, 0.5, 0.5]; };
+const wgZoom = (i) => { const p = S.pan["25:g" + i]; return panZ(1, p, [1, 0.5, 0.5]); };
 /* one card: the picture cut to a rounded portrait frame with a lit edge */
 function wgCard(i, col) {
   const c = (wgCards[i] ||= document.createElement("canvas")), W2 = WG_CW + WG_PAD * 2, H2 = WG_CH + WG_PAD * 2; if (c.width !== W2) { c.width = W2; c.height = H2; }
@@ -3944,7 +4025,7 @@ function p3Cam(move, q) {
   return c;
 }
 /* the part of the photo that fills the frame */
-const p3Zoom = (key) => { const p = S.pan[key]; return p ? [p.k, p.x, p.y] : [1, 0.5, 0.5]; };
+const p3Zoom = (key) => { const p = S.pan[key]; return p ? [Math.max(1, p.k), p.x, p.y] : [1, 0.5, 0.5]; };
 function p3Scene(g, o, i, q, w, h) {
   const [zz, fx, fy] = p3Zoom(o.key), { mw, mh, sw, sh } = view(o.m, W, H, zz, 1), x = p3Gl();
   if (!x) { g.drawImage(o.m.el, (mw - sw) * fx, (mh - sh) * fy, sw, sh, 0, 0, W, H); return; }
@@ -4073,7 +4154,7 @@ function badges() {
   const done = new Set();
   cg.save(); cg.setTransform(1, 0, 0, 1, 0, 0);
   for (const h of [...HITS].reverse()) {
-    if (done.has(h.key)) continue; done.add(h.key);
+    if (done.has(h.key) || h.key === sel) continue; done.add(h.key);
     const xs = h.q.map((p) => p[0]), ys = h.q.map((p) => p[1]), x0 = Math.max(0, Math.min(...xs)), y0 = Math.max(0, Math.min(...ys)), x1 = Math.min(cv.width, Math.max(...xs)), y1 = Math.min(cv.height, Math.max(...ys));
     if (x1 - x0 < 56 || y1 - y0 < 56) continue;
     const x = x1 - 24, y = y0 + 24;
@@ -4082,7 +4163,7 @@ function badges() {
   }
   cg.restore();
 }
-function paint() { if (!S.on) return; HITS = []; TXT = []; live = true; try { draw(cg, S.t); } finally { live = false; } badges(); { const e = editing && TXT.filter((h) => h.key === editing).pop(); if (e) { cg.save(); cg.setTransform(1, 0, 0, 1, 0, 0); cg.strokeStyle = "#38bdf8"; cg.lineWidth = 3; cg.setLineDash([10, 6]); cg.beginPath(); e.q.forEach(([x, y], i) => (i ? cg.lineTo(x, y) : cg.moveTo(x, y))); cg.closePath(); cg.stroke(); cg.restore(); } } $('[data-a="seek"]', stage).value = S.dur ? (S.t / S.dur) * 1000 : 0; $('[data-a="tm"]', stage).textContent = fmt(S.t) + " / " + fmt(S.dur || 0); }
+function paint() { if (!S.on) return; HITS = []; TXT = []; live = true; try { draw(cg, S.t); } finally { live = false; } badges(); frameSel(); { const e = editing && TXT.filter((h) => h.key === editing).pop(); if (e) { cg.save(); cg.setTransform(1, 0, 0, 1, 0, 0); cg.strokeStyle = "#38bdf8"; cg.lineWidth = 3; cg.setLineDash([10, 6]); cg.beginPath(); e.q.forEach(([x, y], i) => (i ? cg.lineTo(x, y) : cg.moveTo(x, y))); cg.closePath(); cg.stroke(); cg.restore(); } } $('[data-a="seek"]', stage).value = S.dur ? (S.t / S.dur) * 1000 : 0; $('[data-a="tm"]', stage).textContent = fmt(S.t) + " / " + fmt(S.dur || 0); }
 const tplNames0 = () => [T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup"), T("٩ · جريء وحيوي", "9 · Vibrant and bold"), T("١٠ · أزياء ريلز", "10 · Fashion reels"), T("١١ · بودكاست", "11 · Podcast"), T("١٢ · إطارات متعددة", "12 · Multi frame"), T("١٣ · قصص رقمية", "13 · Digital stories"), T("١٤ · نفق الشعار", "14 · Logo tunnel"), T("١٥ · ستوريز متحركة", "15 · Kinetic stories")];
 const tplNames = () => [...tplNames0(), T("١٦ · شاشات متعددة", "16 · Multi screen"), T("١٧ · بودكاست توك شو", "17 · Podcast talk show"), T("١٨ · ريلز أزياء", "18 · Fashion reels"), T("١٩ · انتقالات العناصر", "19 · Object transitions"), T("٢٠ · قصص ريترو", "20 · Retro stories"), T("٢١ · بنتو", "21 · Bento"), T("٢٢ · بيكلبول", "22 · Pickleball"), T("٢٣ · تخفيضات أزياء التسعينات", "23 · 90s fashion sale"), T("٢٤ · لوحات المدينة", "24 · Urban billboard"), T("٢٥ · خط سائل", "25 · Liquid typography"), T("٢٦ · هولوغرام الساعة", "26 · Watch hologram"), T("٢٧ · صورة ثلاثية الأبعاد", "27 · 3D photo"), T("٢٨ · عناوين ممطوطة", "28 · Stretched titles")];
 const groups = () => [[T("سوشيال وأزياء", "Social and fashion"), [27, 25, 24, 23, 22, 20, 19, 18, 17, 16, 15, 14, 11, 10, 9, 8, 5, 1, 0]], [T("أعمال وتسويق", "Business and marketing"), [13, 12, 4, 6, 7]], [T("أخبار ورياضة", "News and sports"), [21, 2, 3]]];
@@ -4114,7 +4195,7 @@ function ui() {
   ccB.hidden = !S.segs.length || S.tpl === 18 || S.tpl === 25; ccB.setAttribute("aria-checked", !S.capOff); ccB.innerHTML = `<span>${T("الترجمة", "Captions")}</span><i></i>`;
   const tn = tplNames();
   cPick.innerHTML = `<h2>${T("اختر القالب", "Pick a template")}</h2>${groups().map(([g, ids]) => `<div class="tplcat">${g}</div><div class="tplgrid">${ids.map((i) => `<button class="tplcard ${S.tpl === i ? "on" : ""}" data-tp="${i}"><img data-th="${i}" alt=""><span>${tn[i]}</span></button>`).join("")}</div>`).join("")}${nextB("media", T("التالي: ارفع مقطعك", "Next: your clip"))}`;
-  cMedia.innerHTML = `<h2>${T("ارفع مقطعك", "Upload your clip")}</h2><button class="tpldrop" data-a="clip"><b>${S.file ? esc(S.file.name) : T("اختر فيديو أو صوتاً", "Choose a video or audio file")}</b><span>${S.file ? T("اضغط لتغييره", "Tap to change it") : T("كلامك يتحوّل إلى نص ويملأ القالب", "Your words become the text in the template")}</span></button><div class="mu" style="margin-top:10px">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="mu" style="margin-top:6px">${T("👆 اضغط أي خانة في الفيديو لتغيير صورتها، واسحبها لتحريك الصورة داخلها، أو اضغط أي نص لتعديله وتكبيره.", "👆 Tap a box in the video to change its picture, drag it to move the picture inside, or tap any text to edit and resize it.")}</div>${Object.keys(S.slots).length || Object.keys(S.pan).length ? `<button class="btn" data-a="unslot" style="margin-top:8px">${T("رجّع الخانات الأصلية", "Reset the boxes")}</button>` : ""}<div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>${nextB("look", T("التالي: التصميم", "Next: design"))}`;
+  cMedia.innerHTML = `<h2>${T("ارفع مقطعك", "Upload your clip")}</h2><button class="tpldrop" data-a="clip"><b>${S.file ? esc(S.file.name) : T("اختر فيديو أو صوتاً", "Choose a video or audio file")}</b><span>${S.file ? T("اضغط لتغييره", "Tap to change it") : T("كلامك يتحوّل إلى نص ويملأ القالب", "Your words become the text in the template")}</span></button><div class="mu" style="margin-top:10px">${T("مقطعك يملأ الخانات تلقائياً. أضف صوراً أو فيديوهات أخرى إن أردت (حتى ٤ خانات).", "Your clip fills the boxes by itself. Add more photos or videos if you like (up to 4 boxes).")}</div><div class="mu" style="margin-top:6px">${T("👆 مرّر على أي صورة في الفيديو (أو المسها) لتعديلها: اسحبها لتحريكها، واسحب زاوية لتصغيرها أو تكبيرها. اضغط أي نص لتعديله وتكبيره.", "👆 Point at (or tap) a picture in the video to edit it: drag to move, drag a corner to make it smaller or bigger. Tap any text to edit and resize it.")}</div>${Object.keys(S.slots).length || Object.keys(S.pan).length ? `<button class="btn" data-a="unslot" style="margin-top:8px">${T("رجّع الخانات الأصلية", "Reset the boxes")}</button>` : ""}<div class="tplrow" style="margin-top:10px">${[S.main, ...S.extra].filter(Boolean).map((m, i) => `<div class="tplth">${m.video ? `<video src="${m.url}" muted></video>` : `<img src="${m.url}" alt="">`}${m === S.main ? "" : `<button data-del="${S.extra.indexOf(m)}">×</button>`}</div>`).join("")}<label class="btn">＋ ${T("إضافة", "Add")}<input type="file" data-a="add" accept="image/*,video/*" multiple hidden></label></div>${nextB("look", T("التالي: التصميم", "Next: design"))}`;
   const pals = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11, PAL12, PAL13, PAL14, PAL15, PAL16, PAL17, PAL18, PAL19, PAL20, PAL21, PAL22, PAL23, PAL24, PAL25, PAL26, PAL27, PAL28][S.tpl], pal = S.pals[S.tpl];
   const names = S.tpl === 26 ? [T("لون الضوء", "Light colour")] : S.tpl === 25 ? [T("ضوء الهولوغرام", "Hologram light")] : S.tpl === 24 ? [T("النص", "Text")] : S.tpl === 23 ? [T("النص الأول", "Text 1"), T("النص الثاني", "Text 2"), T("المحيط", "Surround")] : S.tpl === 22 ? [T("الخلفية", "Background"), T("الأصفر", "Yellow"), T("السماوي", "Cyan"), T("الوردي", "Pink"), T("الداكن", "Dark")] : S.tpl === 21 ? [T("الوردي", "Pink"), T("الأزرق", "Blue"), T("الليموني", "Lime")] : S.tpl === 20 ? [T("المميز", "Accent"), T("الداكن", "Dark"), T("الفاتح", "Light")] : S.tpl === 19 ? [T("الأخضر", "Green"), T("البرتقالي", "Orange"), T("الكريمي", "Cream"), T("الداكن", "Dark")] : S.tpl === 17 ? [T("المميز", "Accent"), T("الأساسي", "Main"), T("الداكن", "Dark")] : S.tpl === 16 ? [T("الأساسي", "Main"), T("الثاني", "Second"), T("الخلفية", "Background")] : S.tpl === 14 || S.tpl === 15 ? [T("اللون الأول", "First"), T("اللون الثاني", "Second"), T("اللون الثالث", "Third")] : S.tpl === 13 ? [T("الخلفية", "Background"), T("الشعار", "Logo"), T("الموجة", "Wave")] : S.tpl === 12 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الفاتح", "Light")] : S.tpl === 11 ? [T("التمييز", "Highlight"), T("الخلفية", "Background"), T("الإطارات", "Frames")] : S.tpl === 10 ? [T("الخلفية", "Background"), T("الأساسي", "Main"), T("التمييز", "Highlight"), T("البطاقات", "Cards"), T("النص", "Text")] : S.tpl === 9 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 8 ? [T("اللون الأساسي", "Main"), T("الفاتح", "Light"), T("الداكن", "Dark"), T("الوميض", "Flash")] : S.tpl === 7 ? [T("الخلفية", "Background"), T("العنوان", "Headline"), T("الأزرار", "Buttons"), T("الموجة", "Wave")] : S.tpl === 6 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("الفاتح", "Light")] : S.tpl === 4 ? [T("اللون الأساسي", "Main"), T("الحبر", "Ink"), T("الخلفية", "Background"), T("البطاقات", "Cards")] : S.tpl === 3 ? [T("اللون الأساسي", "Main"), T("اللون الثاني", "Second"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 2 ? [T("اللون الأساسي", "Main"), T("الداكن", "Dark"), T("الخلفية", "Background"), T("النص", "Text")] : S.tpl === 5 ? [T("اللون ١", "Colour 1"), T("اللون ٢", "Colour 2"), T("اللون ٣", "Colour 3"), T("النص", "Text")] : S.tpl ? [T("الشريط ١", "Tape 1"), T("الشريط ٢", "Tape 2"), T("الخلفية", "Background"), T("الورق", "Paper")] : [T("التمييز", "Accent"), T("الخلفية", "Background"), T("الخلفية ٢", "Background 2"), T("النص", "Text")];
   cLook.innerHTML = `<h2>${T("الألوان والعلامة", "Colours and brand")} · ${tn[S.tpl]}</h2>
