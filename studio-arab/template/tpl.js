@@ -178,15 +178,9 @@ function hexA(h, a) { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16
 /* ---------- one frame ---------- */
 function draw(g, t) {
   HELD = [];
-  /* while a B-roll cutaway is up it carries the words itself, so the template's captions step aside */
-  const off = S.capOff, br = !!window.SWBR?.active(t);
-  if (br) S.capOff = true;
-  try {
-    try { drawScene(g, t); } finally { release(g); }
-    flush(g);
-    editCut(g, t);
-  } finally { S.capOff = off; }
-  window.SWBR?.draw(g, t, !off);
+  try { drawScene(g, t); } finally { release(g); }
+  flush(g);
+  editCut(g, t);
 }
 /* ---------- edit layer for every template: punch-in on each page, a slow push that changes every few seconds, and a
    moving transition (whip, zoom, slide, spin in turn) across every page change ---------- */
@@ -4670,8 +4664,8 @@ $('[data-a="seek"]', stage).oninput = (e) => seek((e.target.value / 1000) * (S.d
 function wav16k() { const sr = 16000, n = Math.floor(Math.min(S.dur, 300) * sr), a = S.buf.getChannelData(0), r = S.buf.sampleRate / sr, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
   for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, a[Math.floor(i * r)] || 0)) * 32767, true); return b; }
-const PROMPT = () => `Transcribe this clip for on-screen captions. Write the words exactly as spoken, in the language spoken (Arabic in Arabic script; do not translate). Split into short sentences of at most 9 words, in time order. For each give start and end in seconds, text, kw (the single most important word, copied exactly from text) and wt (start time in seconds of every word of text, same count as the words) and broll (one short English sentence describing a concrete, filmable picture that illustrates what this sentence talks about). Also give titles: 8 different short headlines of 1 or 2 words each about what is said, in the language spoken, most important first; never invent prices, discounts or numbers. The clip is ${S.dur.toFixed(1)} seconds long.`;
-const SCHEMA = { type: "OBJECT", properties: { segments: { type: "ARRAY", items: { type: "OBJECT", properties: { start: { type: "NUMBER" }, end: { type: "NUMBER" }, text: { type: "STRING" }, kw: { type: "STRING" }, els: { type: "ARRAY", items: { type: "STRING" } }, broll: { type: "STRING" }, wt: { type: "ARRAY", items: { type: "NUMBER" } } }, required: ["start", "end", "text", "kw"] } }, titles: { type: "ARRAY", items: { type: "STRING" } } }, required: ["segments", "titles"] };
+const PROMPT = () => `Transcribe this clip for on-screen captions. Write the words exactly as spoken, in the language spoken (Arabic in Arabic script; do not translate). Split into short sentences of at most 9 words, in time order. For each give start and end in seconds, text, kw (the single most important word, copied exactly from text) and wt (start time in seconds of every word of text, same count as the words). Also give titles: 8 different short headlines of 1 or 2 words each about what is said, in the language spoken, most important first; never invent prices, discounts or numbers. The clip is ${S.dur.toFixed(1)} seconds long.`;
+const SCHEMA = { type: "OBJECT", properties: { segments: { type: "ARRAY", items: { type: "OBJECT", properties: { start: { type: "NUMBER" }, end: { type: "NUMBER" }, text: { type: "STRING" }, kw: { type: "STRING" }, els: { type: "ARRAY", items: { type: "STRING" } }, wt: { type: "ARRAY", items: { type: "NUMBER" } } }, required: ["start", "end", "text", "kw"] } }, titles: { type: "ARRAY", items: { type: "STRING" } } }, required: ["segments", "titles"] };
 const pend = {}; let rid = 0;
 addEventListener("message", (e) => { const d = e.data || {}; if (d.type === "fx-asr-res" && pend[d.id]) { const p = pend[d.id]; delete pend[d.id]; d.error ? p.no(new Error(d.error)) : p.ok(d.data); } if (d.type === "fx-lang") setTimeout(() => { ui(); paint(); }, 0); if (d.type === "tpl-view" && e.source === parent) { setMode(!!d.on); if (d.on && d.pick != null) pickTpl(d.pick); } });
 const askAI = (wav) => new Promise((ok, no) => { if (parent === window) return no(new Error(T("افتح هذه الصفحة من داخل الاستوديو", "Open this page from inside the studio"))); const id = "tpl" + ++rid; pend[id] = { ok, no }; parent.postMessage({ type: "fx-asr", id, wav, prompt: PROMPT(), schema: SCHEMA }, "*"); setTimeout(() => { if (pend[id]) { delete pend[id]; no(new Error(T("انتهت المهلة", "Timed out"))); } }, 320000); });

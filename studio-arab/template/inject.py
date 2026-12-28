@@ -13,15 +13,6 @@ js='const go=()=>window.READY?'+'start():setTimeout(go,100);\nfunction start(){'
 # Paper & ink draws the studio's 3D objects on this page too
 page=re.sub(r'<script data-swel>.*?</script>','',page,flags=re.S)
 if 'window.SAEL = {' not in page: i=page.rindex('</body>'); page=page[:i]+'<script data-swel>'+(here/'elements.js').read_text()+'</script>'+page[i:]
-# AI B-roll: its own script, drawn by the templates' draw() and by Talk to cartoon's frame function
-page=re.sub(r'<script data-swbr>.*?</script>','',page,flags=re.S)
-H='function Yt(e,t=Ho.width,n=Ho.height,a=oi){'
-page=page.replace(H+'let r=Yt0(e,t,n,a);return window.SWBR?.draw(a,e),r}function Yt0(e,t,n,a){',H)
-for old,new in (('mkFrame(c.cam,c,o,t,n);','mkFrame(c.cam,c,o,t,n);window.SWBR?.reframe(c.cam,e,t,n);'),
-                ('a.globalCompositeOperation="source-over";let C=Be.indexOf(o)','a.globalCompositeOperation="source-over";window.SWBR?.under(a,e);let C=Be.indexOf(o)')):
-    if new not in page: assert page.count(old)==1, 'cartoon frame function moved: '+old; page=page.replace(old,new)
-br=(here/'broll.js').read_text(); assert '</script' not in br
-i=page.rindex('</body>'); page=page[:i]+'<script data-swbr>'+br+'</script>'+page[i:]
 i=page.rindex('</body>'); page=page[:i]+'<script type="module" data-swtpl>'+js+'</script>'+page[i:]
 b=base64.b64encode(gzip.compress(page.encode(),9,mtime=0)).decode()
 open(dst,'w',encoding='utf-8',newline='').write(s[:m.start(1)]+b+s[m.end(1):])
