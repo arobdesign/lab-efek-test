@@ -463,6 +463,13 @@ function loadCamel() {
       const root = G([inner]);
       root.scale.setScalar(100 * FILL / Math.max(s.x, s.y, s.z * 0.9));
       MODELS.camel = { root, anims: [] };
+      camelProto = gltf.scene.clone(true);
+      camelProto.position.set(0, 0, 0);
+      const holder = G([camelProto]);
+      holder.rotation.y = Math.PI / 2;
+      camelProto = G([holder]);
+      const old = PROPS.get("camel");
+      if (old) old.root.visible = false;
     })
     .catch((e) => console.log("camel model", e));
 }
@@ -537,7 +544,7 @@ const back = (t) => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
 /* o: { line, key, t (seconds into the line), times (seconds per word), heads [{x,y,r}], speaker {x,y,r} } */
 function draw(g, W0, H, o) {
   if (!window.THREE) return;
-  const items = itemsOf(o.line);
+  const items = itemsOf(o.line).filter((i) => !ANIMALS.has(i.id));
   if (!items.length) return;
   const taken = [], wide = W0 > H, d = (wide ? H * 0.27 : W0 * (items.length > 1 ? 0.29 : 0.34));
   items.forEach((it, n) => {
@@ -545,7 +552,6 @@ function draw(g, W0, H, o) {
     const key = o.key + ":" + n;
     const left = o.line.dur - o.t;
     if (age < 0) return;
-    if (ANIMALS.has(it.id)) return drawAnimal(g, W0, H, it.id, age, left, n, o);
     const [fx, fy] = place(key, W0, H, d, o.heads, o.speaker, taken);
     taken.push([fx, fy]);
     const k = back(Math.min(1, age / 0.34)), out = Math.min(1, Math.max(0, left / 0.16));
@@ -571,24 +577,46 @@ function draw(g, W0, H, o) {
   });
 }
 
-/* an animal walks in from the side and stands low in the frame, away from the speaker */
-function drawAnimal(g, W0, H, id, age, left, n, o) {
-  const wide = W0 > H, size = (wide ? H * 0.66 : W0 * 0.76) * (id === "rooster" ? 0.62 : id === "goat" || id === "sheep" ? 0.82 : 1);
-  let side = o.speaker && o.speaker.x < W0 / 2 ? 1 : -1;
-  if (n % 2) side = -side;
-  const k = Math.min(1, age / 0.55), ease = 1 - Math.pow(1 - k, 3), out = Math.min(1, Math.max(0, left / 0.18));
-  const x = W0 / 2 + side * (W0 * 0.29 + (1 - ease) * W0 * 0.45);
-  const foot = H * (wide ? 0.82 : 0.73);
-  g.save();
-  g.globalAlpha = Math.min(1, age / 0.12) * out;
-  g.fillStyle = "rgba(20,10,30,.25)";
-  g.beginPath();
-  g.ellipse(x, foot, size * 0.32, size * 0.05, 0, 0, Math.PI * 2);
-  g.fill();
-  const bob = k < 1 ? Math.abs(Math.sin(age * 11)) * size * 0.025 : 0;
-  g.drawImage(render3d(id, age, side > 0 ? Math.PI + 0.55 : -0.55), x - size / 2, foot - size * (0.5 + FILL / 2 * 0.86) - bob, size, size);
-  g.restore();
+/* animals are not stickers: they are real 3D models that walk in and stand on the floor of the set,
+   sized against the characters (an adult character is about 1.95 units tall) */
+const HEIGHT = { camel: 2.15, horse: 1.75, donkey: 1.35, cow: 1.35, goat: 0.9, sheep: 0.85, rooster: 0.55 };
+let camelProto = null;
+const PROPS = new Map();
+function prop(id) {
+  const real = id === "camel" && camelProto, key = id + (real ? "+" : "");
+  let p = PROPS.get(key);
+  if (p) return p;
+  const THREE = T3(), body = real ? camelProto.clone(true) : G([ART[id]()]), anims = [];
+  body.traverse((o) => { o.userData.anim && anims.push(o); if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  for (const o of anims) o.userData.anim(2, o);
+  body.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(body), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+  body.position.x -= c.x;
+  body.position.y -= box.min.y;
+  body.position.z -= c.z;
+  const root = G([body]);
+  root.scale.setScalar(HEIGHT[id] / size.y);
+  PROPS.set(key, p = { root, anims });
+  return p;
+}
+/* list: [{ id, x, z, side, age }] for this frame; age = seconds since it was first mentioned */
+function stage(scene, list) {
+  for (const p of PROPS.values()) p.root.visible = false;
+  for (const a of list) {
+    const p = prop(a.id);
+    if (p.root.parent !== scene) scene.add(p.root);
+    const k = Math.min(1, a.age / 1.2), walk = k < 1;
+    for (const o of p.anims) o.userData.anim(walk ? a.age : 2 + a.age, o);
+    p.root.visible = true;
+    p.root.position.set(a.x + a.side * 1.6 * (1 - k), walk ? Math.abs(Math.sin(a.age * 9)) * 0.04 : 0, a.z);
+    p.root.rotation.y = a.side > 0 ? Math.PI + 0.55 : -0.55;
+  }
+}
+/* animal ids a line talks about */
+function animals(line) {
+  const ids = itemsOf(line).map((i) => i.id).filter((id) => ANIMALS.has(id));
+  return ids;
 }
 
-window.SAEL = { IDS, match, draw, render3d, ready: () => !!window.THREE };
+window.SAEL = { IDS, match, draw, render3d, stage, animals, ready: () => !!window.THREE };
 })();

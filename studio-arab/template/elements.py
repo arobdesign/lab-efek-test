@@ -59,5 +59,50 @@ sub('lines: (a.dialog || []).map((l) => ({ who: l.who, text: l.text, mood: l.moo
 # saved projects keep it
 sub('who: L2.who, text: L2.text, mood: L2.mood, shot: L2.shot, voice:', 'who: L2.who, text: L2.text, mood: L2.mood, shot: L2.shot, el: L2.el, elFor: L2.elFor, voice:')
 sub('const L2 = { who: l.who, text: l.text, mood: l.mood, shot: l.shot, dur: 0, t0: 0 };', 'const L2 = { who: l.who, text: l.text, mood: l.mood, shot: l.shot, el: l.el, elFor: l.elFor, dur: 0, t0: 0 };')
+# animals mentioned in a scene walk in and stay on the floor of the set until the scene ends
+sub('  function stage(t2) {\n    if (!P.scenes.length) return;\n', '''  // frames the speaker together with the animals, head to hoof
+  function animalShot(s, who, beasts) {
+    const me = s.cast.find((c) => c.who === who), sp = me ? spotOf(s, me) : beasts[0];
+    const lo = Math.min(sp.x - 0.5, ...beasts.map((a) => a.x - a.len / 2)), hi = Math.max(sp.x + 0.5, ...beasts.map((a) => a.x + a.len / 2));
+    const cx = (lo + hi) / 2, z = Math.max(...beasts.map((a) => a.z)), tan = Math.tan(THREE4.MathUtils.degToRad(BASEFOV) / 2) * (RW / RH);
+    const dist = Math.max(4.2, (hi - lo) / 2 / tan * 1.05);
+    const sh = makeShotBase(V(cx + 0.3, 2.2, z + dist), V(cx, 0.95, z - 0.3), 0.35, 0, -0.05);
+    sh.fov = [BASEFOV + 1, BASEFOV - 3];
+    return sh;
+  }
+  function animalPlan(s) {
+    const out = [], xs = s.cast.map((c) => spotOf(s, c).x), zs = s.cast.map((c) => spotOf(s, c).z);
+    if (!window.SAEL?.animals || !showEls || !xs.length) return out;
+    const minX = Math.min(...xs), maxX = Math.max(...xs), z = zs.reduce((a, b) => a + b, 0) / zs.length;
+    let first = 0;
+    for (const L2 of s.lines) for (const id of window.SAEL.animals(L2)) {
+      if (out.length >= 4 || out.some((a) => a.id === id)) continue;
+      const who = s.cast.find((c) => c.who === L2.who);
+      const sp = who ? spotOf(s, who) : { x: 0, z }, small = id === "goat" || id === "sheep" || id === "rooster";
+      // next to the speaker, toward the middle of the set, a step in front so nobody hides it
+      if (!first) first = sp.x > 0 ? -1 : 1;
+      const n = out.length, side = n % 2 ? -first : first, gap = (small ? 0.8 : 1.15) + (n > 1 ? 0.8 : 0);
+      out.push({ id, at: L2.t0, side, x: Math.max(-2.7, Math.min(2.7, sp.x + side * gap)), z: sp.z + (small ? 0.8 : 0.5) + n * 0.1, len: small ? 1.1 : 2 });
+    }
+    return out;
+  }
+  function stage(t2) {
+    if (!P.scenes.length) return;
+''')
+sub('    for (const k in BAV) BAV[k].root.visible = false;\n    const c = camAt(s, lt, si);\n',
+    '    for (const k in BAV) BAV[k].root.visible = false;\n    window.SAEL?.stage?.(scene3, animalPlan(s).filter((a) => lt >= a.at).map((a) => ({ ...a, age: lt - a.at })));\n    const c = camAt(s, lt, si);\n')
+# the camera goes wide, with room for the animal, on the line that mentions it
+sub('const key = JSON.stringify([s.env, s.cast, s.lines.map((L2) => [L2.who, L2.t0, L2.dur]),',
+    'const key = JSON.stringify([s.env, s.cast, showEls, s.lines.map((L2) => [L2.who, L2.t0, L2.dur, window.SAEL?.animals?.(L2)]),')
+sub('      if (L2.who !== prev || kind !== "single" || L2.dur > 3.2) {\n        const sh = makeShot(kind, s, L2.who, other, k++);',
+    '''      const beasts = animalPlan(s).filter((a) => window.SAEL.animals(L2).includes(a.id));
+      if (beasts.length) {
+        cues.push({ t: Math.max(0, L2.t0 - 0.12), shot: animalShot(s, L2.who, beasts), cut: true });
+        prev = L2.who;
+        return;
+      }
+      if (L2.who !== prev || kind !== "single" || L2.dur > 3.2) {
+        const sh = makeShot(kind, s, L2.who, other, k++);''')
+
 open(p, 'w', encoding='utf-8', newline='').write(s)
 print('elements ok')
