@@ -40,6 +40,14 @@ else:
     rep('e.innerHTML=t("look"', 'e.innerHTML=t("acc",he("\\u0644\\u0648\\u0646 \\u0627\\u0644\\u062A\\u0635\\u0645\\u064A\\u0645","Design colour"),mkAcc.map(([c])=>[c,`<span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${c}"></span>`]))+t("look"')
     rep('v:2};try{', 'v:2,acc:"#d5203a"};try{')
 
+if 'mkCues(e)' not in page.split('/*>mk*/')[1]:
+    rep('e.filter(o=>o.t>=0&&o.t<Ue)', 'mkCues(e).filter(o=>o.t>=0&&o.t<Ue)')
+    rep('vt.currentTime=Re,vt.play().catch(()=>{}),T0()', 'vt.currentTime=Re,vt.play().catch(()=>{}),mkPlay(Re),T0()')
+    rep('cancelAnimationFrame(J0),vt.pause();', 'cancelAnimationFrame(J0),vt.pause(),mkHush();')
+
+if 'mkTL();Yt(0)' not in page:
+    rep('G0();Yt(0);window.WADH=', 'G0();mkTL();Yt(0);window.WADH=')
+
 b = base64.b64encode(gzip.compress(page.encode(), 9, mtime=0)).decode()
 open(dst, 'w', encoding='utf-8', newline='').write(s[:m.start(1)] + b + s[m.end(1):])
 print('ok', len(s), '->', len(s) - len(m.group(1)) + len(b))

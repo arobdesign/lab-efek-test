@@ -4219,6 +4219,8 @@ const card = () => { const d = document.createElement("div"); d.className = "car
 const cPick = card(), cMedia = card(), cLook = card(), cText = card();
 const expB = document.createElement("button"); expB.className = "btn pri tplexp"; expB.dataset.a = "exp"; $(".top").appendChild(expB);
 const ccB = document.createElement("button"); ccB.type = "button"; ccB.className = "tpcc"; ccB.dataset.a = "cc"; ccB.setAttribute("role", "switch"); ccB.hidden = true; $(".ctl", stage).after(ccB);
+const sfxB = document.createElement("button"); sfxB.type = "button"; sfxB.className = "tpcc"; sfxB.dataset.a = "sfx"; sfxB.setAttribute("role", "switch"); ccB.after(sfxB);
+sfxB.onclick = () => { S.sfxOff = !S.sfxOff; stop(); ui(); };
 ccB.onclick = () => { S.capOff = !S.capOff; closeEd(); ui(); paint(); };
 const upB = document.createElement("button"); upB.className = "btn pri tplup"; upB.onclick = () => (S.tpl === 26 ? p3Pick() : $("#file").click()); stage.insertBefore(upB, cv.nextSibling);
 const toast = (s, err) => { const e = $("#toast"); e.textContent = s; e.className = "toast show" + (err ? " err" : ""); clearTimeout(toast.h); toast.h = setTimeout(() => (e.className = "toast"), 4200); };
@@ -4683,7 +4685,7 @@ function ui() {
   header();
   tabs.innerHTML = PANELS().map(([id, ic, label]) => `<button class="${S.panel === id ? "on" : ""}" data-panel="${id}"><i>${ic}</i>${label}</button>`).join("");
   [["pick", cPick], ["media", cMedia], ["look", cLook], ["text", cText]].forEach(([id, c]) => (c.style.display = S.panel === id ? "" : "none"));
-  expB.textContent = T("تصدير MP4", "Export MP4"); expB.disabled = !clipBuf() || S.busy;
+  sfxB.textContent = (S.sfxOff ? "🔇 " : "🔊 ") + T("أصوات الانتقال", "Transition sounds"); sfxB.setAttribute("aria-checked", !S.sfxOff); expB.textContent = T("تصدير MP4", "Export MP4"); expB.disabled = !clipBuf() || S.busy;
   upB.textContent = S.tpl === 26 ? T("⬆️ ارفع صورك", "⬆️ Upload your photos") : T("⬆️ ارفع مقطعك", "⬆️ Upload your clip"); upB.hidden = S.tpl === 26 ? Object.keys(S.slots).some((k) => k.startsWith("26:p")) : !!S.file; $(".ctl", stage).style.display = S.file || S.tpl === 25 || S.tpl === 26 ? "" : "none";
   ccB.hidden = !S.segs.length || S.tpl === 18 || S.tpl === 25; ccB.setAttribute("aria-checked", !S.capOff); ccB.innerHTML = `<span>${T("الترجمة", "Captions")}</span><i></i>`;
   const tn = tplNames();
@@ -4817,13 +4819,14 @@ async function takeFile(f) {
 $("#file").addEventListener("change", (e) => takeFile(e.target.files[0]));
 $("#drop").addEventListener("drop", (e) => takeFile(e.dataTransfer.files[0]));
 /* ---------- play / seek ---------- */
+/* TPLSFX */
 let actx = null, node = null, t0 = 0, raf = 0;
 const videos = (t = S.t) => [...new Set([...sources(), ...Object.values(S.slots), ...(S.tpl === 23 ? ubVideos(t) : []), ...(S.tpl === 24 ? lqVideos(t) : []), ...(S.tpl === 25 && wgBase() ? [wgBase().m] : [])])].filter((m) => m.video);
 const vt = (m, t) => (m.wg || (S.tpl === 25 && m === wgLead()) ? Math.min(t, m.dur - 0.05) : m.ub ? ubAt(t).va : m.lq ? lqAt(t).va : m === S.main ? Math.min(t, m.dur - 0.05) : t % Math.max(0.1, m.dur - 0.05));
-function stop() { if (!S.playing) return; S.playing = false; cancelAnimationFrame(raf); node?.stop(); node = null; videos().forEach((m) => m.el.pause()); Object.values(ubVids).forEach((m) => m.el.pause()); Object.values(lqVids).forEach((m) => m.el.pause()); paint(); $('[data-a="play"]', stage).textContent = "▶"; }
+function stop() { if (!S.playing) return; S.playing = false; cancelAnimationFrame(raf); node?.stop(); node = null; sfxStop(); videos().forEach((m) => m.el.pause()); Object.values(ubVids).forEach((m) => m.el.pause()); Object.values(lqVids).forEach((m) => m.el.pause()); paint(); $('[data-a="play"]', stage).textContent = "▶"; }
 function play() {
   if (!clipBuf()) return toast(T("ارفع مقطعاً أولاً", "Upload a clip first")); if (S.t >= S.dur - 0.1) S.t = 0;
-  actx ||= new AudioContext(); actx.resume(); node = actx.createBufferSource(); node.buffer = clipBuf(); node.connect(actx.destination); node.start(0, S.t); t0 = actx.currentTime - S.t; S.playing = true; $('[data-a="play"]', stage).textContent = "❚❚";
+  actx ||= new AudioContext(); actx.resume(); node = actx.createBufferSource(); node.buffer = clipBuf(); node.connect(actx.destination); node.start(0, S.t); t0 = actx.currentTime - S.t; sfxLive(actx, t0); S.playing = true; $('[data-a="play"]', stage).textContent = "❚❚";
   videos().forEach((m) => { m.el.loop = m !== S.main && !m.wg && !(S.tpl === 25 && m === wgLead()); m.el.currentTime = vt(m, S.t); m.el.play().catch(() => {}); });
   const tick = () => { if (!S.playing) return; S.t = Math.min(S.dur, actx.currentTime - t0); paint(); if (S.t >= S.dur) return stop(); raf = requestAnimationFrame(tick); }; tick();
 }
@@ -4869,7 +4872,7 @@ async function exportMp4() {
     const o = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() }); const vs = new CanvasSource(c, { codec: vc, quality: QUALITY_HIGH }), as = new AudioBufferSource({ codec: ac, quality: QUALITY_HIGH }); o.addVideoTrack(vs, { frameRate: 30 }); o.addAudioTrack(as); await o.start();
     const N = Math.ceil(S.dur * 30);
     for (let i = 0; i < N; i++) { if (cancel) { await o.cancel?.(); throw new Error(T("أُلغي التصدير", "Export cancelled")); } const t = i / 30; await Promise.all(videos(t).map((m) => seekVideo(m, t))); draw(g, t); await vs.add(t, 1 / 30); if (i % 5 === 0) { modal(true, `${i + 1} / ${N}`, (i / N) * 0.97); await new Promise((r) => setTimeout(r, 0)); } }
-    await as.add(clipBuf()); await o.finalize();
+    await as.add(await sfxMix(clipBuf())); await o.finalize();
     const blob = new Blob([o.target.buffer], { type: "video/mp4" }), name = (S.file?.name || (S.tpl === 25 && wgBase()?.name) || (S.tpl === 26 && "3d-photo") || "story").replace(/\.[^.]+$/, "") + "-story.mp4";
     if (parent !== window) parent.postMessage({ type: "fx-save", data: blob, filename: name }, "*"); else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); }
     window.__tplLast = blob; toast(T("تم التصدير ✓", "Exported ✓"));
