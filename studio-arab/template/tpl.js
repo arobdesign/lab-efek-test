@@ -3269,7 +3269,7 @@ async function wgTake(f) {
   delete S.pan["25:base"]; thumbSig = ""; wgDur(); ui(); seek(Math.min(S.wg.tap + 3.3, S.dur));
 }
 function wgTimes() {
-  const d = S.dur || S.wg.len, tap = Math.min(S.wg.tap, d * 0.4), big = Math.max(tap + 1, Math.min(Math.max(tap + 2.6, d - 2.6), d - 1.2)), first = tap + 1.5, n = Math.max(0, Math.floor((big - first - 0.2) / (d > 14 ? 2 : 1.1)));
+  const d = S.dur || S.wg.len, tap = Math.min(S.wg.tap, d * 0.4), big = Math.max(tap + 1, Math.min(S.wg.grow || Math.max(tap + 2.6, d - 2.6), d - 1)), first = tap + 1.5, n = Math.max(0, Math.floor((big - first - 0.2) / (d > 14 ? 2 : 1.1)));
   return { d, tap, big, first, n, step: n ? (big - first - 0.2) / n : 1 };
 }
 /* where the carousel stands: whole numbers are a card facing front. It starts n cards back, so card 1 is the one that grows. */
@@ -3325,7 +3325,8 @@ function wgDrum(g, t, col, k) {
   for (const { i, th } of list) {
     const isFront = i === list[list.length - 1].i, c = Math.cos(th), lit = c < -0.2 ? 0.16 : c < 0.2 ? 0.45 : 0.96, fade = isFront ? 1 : 1 - big;
     if (fade <= 0.01 || open <= 0) continue;
-    const w = (370 + (isFront ? 250 * big : 0)) * (0.12 + 0.88 * open), x = wx + (W / 2 - wx) * grow, y = wy + (cy - wy) * grow + (isFront ? (540 - cy) * big : 0);
+    const press = isFront ? 1 - 0.07 * Math.sin(Math.PI * clamp((t - k.big + 0.24) / 0.3)) : 1;
+    const w = (370 + (isFront ? 250 * big : 0)) * press * (0.12 + 0.88 * open), x = wx + (W / 2 - wx) * grow, y = wy + (cy - wy) * grow + (isFront ? (540 - cy) * big : 0);
     const flat = isFront ? th * (1 - big) : th;
     const quad = wgStrips(g, wgCard(i, col), x, y, w, flat * grow, 400 * open, lit * fade * clamp((t - k.tap - 0.08) / 0.25));
     if (c > 0.2 && fade > 0.5 && open > 0.9) wgHit(g, i, quad);
@@ -3347,6 +3348,12 @@ function wgBeam(g, t, col, k) {
 function wgTap(g, t, col, k) {
   const wx = S.wg.x * W, wy = S.wg.y * H;
   for (let i = 0; i < 2; i++) { const a = (t - k.tap - i * 0.16) / 0.55; if (a <= 0 || a >= 1) continue; g.strokeStyle = hexA(col, 1 - a); g.lineWidth = 9 * (1 - a) + 2; g.beginPath(); g.ellipse(wx, wy, 70 + 210 * out(a), (70 + 210 * out(a)) * 0.82, 0, 0, 7); g.stroke(); }
+}
+function wgPick(g, t, col, k) {
+  const x = W / 2 + 60, y = 730;
+  for (let i = 0; i < 2; i++) { const a = (t - k.big + 0.16 - i * 0.12) / 0.5; if (a <= 0 || a >= 1) continue; g.strokeStyle = hexA(col, 1 - a); g.lineWidth = 10 * (1 - a) + 2; g.beginPath(); g.arc(x, y, 30 + 190 * out(a), 0, 7); g.stroke(); }
+  const q = 1 - Math.abs(t - k.big + 0.12) / 0.2; if (q <= 0) return;
+  const gr = g.createRadialGradient(x, y, 0, x, y, 90); gr.addColorStop(0, `rgba(255,255,255,${0.9 * q})`); gr.addColorStop(1, hexA(col, 0)); g.fillStyle = gr; g.fillRect(x - 90, y - 90, 180, 180);
 }
 function wgPanel(g, x, y, w, h, col) { g.beginPath(); g.roundRect(x, y, w, h, 22); g.fillStyle = "rgba(190,205,230,.24)"; g.fill(); g.lineWidth = 2; g.strokeStyle = hexA(col, 0.55); g.stroke(); }
 function wgSun(g, x, y, r, t) { g.save(); g.translate(x, y); g.rotate(t * 0.6); g.strokeStyle = g.fillStyle = "#ffcb30"; g.lineWidth = r * 0.22; g.lineCap = "round"; g.beginPath(); g.arc(0, 0, r * 0.52, 0, 7); g.fill(); for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.beginPath(); g.moveTo(0, r * 0.74); g.lineTo(0, r); g.stroke(); } g.restore(); }
@@ -3379,7 +3386,7 @@ function watchPages(g, t) {
   const on = wgSm((t - k.tap) / 0.6);
   if (on > 0) { g.fillStyle = `rgba(3,6,14,${0.22 * on})`; g.fillRect(0, 0, W, H); }
   wgBeam(g, t, col, k); wgTap(g, t, col, k);
-  if (t > k.tap) { wgDrum(g, t, col, k); wgWidgets(g, t, col, k); }
+  if (t > k.tap) { wgDrum(g, t, col, k); wgWidgets(g, t, col, k); wgPick(g, t, col, k); }
   g.restore();
 }
 /* the design panel of this template: picture tiles, labelled sliders, a tidy grid of numbers, round swatches */
@@ -3401,12 +3408,12 @@ const wgShown = (key, v) => (key === "x" || key === "y" ? Math.round(v * 100) + 
 function wgLook() {
   const v = S.wg, pal = S.pals[25], mine = [0, 1, 2, 3, 4, 5].filter((i) => S.slots["25:g" + i]);
   const tile = (i) => { const m = S.slots["25:g" + i]; return `<div class="wgt ${m ? "mine" : ""}"><label title="${T("صورة " + (i + 1), "Picture " + (i + 1))}"><img src="${wgThumb(i)}" alt=""><input type="file" data-box="25:g${i}" accept="image/*,video/*" hidden></label><i>${m?.video ? "▶ " : ""}${i + 1}</i>${m ? `<button type="button" data-wgx="${i}" aria-label="${T("إزالة", "Remove")}">×</button>` : `<em>${T("⬆ ارفع", "⬆ Upload")}</em>`}</div>`; };
-  const row = (key, label, min, max, step) => `<label class="wgr"><span>${label}<output>${wgShown(key, v[key])}</output></span><input type="range" ${key === "x" ? 'dir="ltr"' : ""} data-wg="${key}" min="${min}" max="${max}" step="${step}" value="${v[key]}"></label>`;
+  const row = (key, label, min, max, step, val = v[key]) => `<label class="wgr"><span>${label}<output>${wgShown(key, val)}</output></span><input type="range" ${key === "x" ? 'dir="ltr"' : ""} data-wg="${key}" min="${min}" max="${max}" step="${step}" value="${val}"></label>`;
   const field = (key, label, type) => `<label>${label}<input type="${type}" data-wg="${key}" value="${esc(String(v[key]))}" dir="ltr"></label>`;
   const head = (title, side = "") => `<div class="wgh"><b>${title}</b>${side}</div>`;
   return `<style>${WG_CSS}</style><div class="wgp">
   <section class="wgs">${head(T("المعرض", "Gallery"), mine.length ? `<button type="button" data-a="wgclear">${T("إفراغ الكل", "Clear all")}</button>` : `<small>${T("صور أو فيديو", "Photos or videos")}</small>`)}<div class="wgg">${[0, 1, 2, 3, 4, 5].map(tile).join("")}</div><div class="wgn">${T("اضغط أي خانة هنا أو أي كرت في الفيديو لتغييره. رقم ١ هو الذي يكبر في النهاية، وإن كان فيديو فصوته ومدته هما صوت ومدة الناتج.", "Tap a tile here or a card in the preview to change it. Number 1 grows at the end; if it is a video, you hear its sound and the length follows it.")}</div></section>
-  <section class="wgs">${head(T("الساعة واللمسة", "Watch and tap"))}${row("x", T("يمين ويسار", "Left / right"), 0.2, 0.8, 0.01)}${row("y", T("فوق وتحت", "Up / down"), 0.45, 0.8, 0.005)}${row("tap", T("لحظة اللمس", "Tap time"), 0.2, 3.5, 0.05)}${wgLead() || S.buf || wgOwn ? `<div class="wgn">${wgLead() ? T("المدة والصوت من فيديو الخانة ١", "Length and sound come from the video in box 1") : T("مدة الفيديو تتبع مقطعك", "The length follows your video")}${S.dur ? ": " + wgShown("len", S.dur) : ""}</div>` : row("len", T("مدة الفيديو", "Video length"), 7, 15, 0.5)}</section>
+  <section class="wgs">${head(T("الساعة واللمسة", "Watch and tap"))}${row("x", T("يمين ويسار", "Left / right"), 0.2, 0.8, 0.01)}${row("y", T("فوق وتحت", "Up / down"), 0.45, 0.8, 0.005)}${row("tap", T("لحظة اللمس", "Tap time"), 0.2, 3.5, 0.05)}${row("grow", T("لمسة التكبير", "Tap that grows the card"), 2.5, Math.max(4, Math.floor((S.dur || v.len) - 1)), 0.1, wgTimes().big)}${wgLead() || S.buf || wgOwn ? `<div class="wgn">${wgLead() ? T("المدة والصوت من فيديو الخانة ١", "Length and sound come from the video in box 1") : T("مدة الفيديو تتبع مقطعك", "The length follows your video")}${S.dur ? ": " + wgShown("len", S.dur) : ""}</div>` : row("len", T("مدة الفيديو", "Video length"), 7, 15, 0.5)}</section>
   <section class="wgs">${head(T("أرقام الأدوات", "Widgets"))}<div class="wgf">${field("time", T("الوقت", "Time"), "text")}${field("bat", T("البطارية ٪", "Battery %"), "number")}${field("bpm", T("نبض القلب", "Heart rate"), "number")}${field("temp", T("الحرارة °م", "Temperature °C"), "number")}</div></section>
   <section class="wgs">${head(T("ضوء الهولوغرام", "Hologram light"))}<div class="wgc">${PAL26.map((c, i) => `<button type="button" class="${c[0] === pal[0] ? "on" : ""}" style="background:${c[0]}" data-p="${i}" aria-label="${c[0]}"></button>`).join("")}<input type="color" data-c="0" value="${pal[0]}" title="${T("لون آخر", "Custom colour")}"></div></section></div>`;
 }
@@ -3526,7 +3533,7 @@ function ui() {
   on("[data-pk]", "onclick", (e) => { S.pickle = +e.dataset.pk; closeEd(); bar.hidden = true; ui(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.6 * (p.b - p.a)); });
   on("[data-wgx]", "onclick", (e) => { const k = "25:g" + e.dataset.wgx; delete S.slots[k]; delete S.pan[k]; bar.hidden = true; ui(); seek(S.t); });
   on('[data-a="wgclear"]', "onclick", () => { for (const o of [S.slots, S.pan]) for (const k of Object.keys(o)) if (k.startsWith("25:g")) delete o[k]; bar.hidden = true; ui(); seek(S.t); });
-  on("[data-wg]", "oninput", (e) => { const key = e.dataset.wg; if (e.type === "range") e.parentElement.querySelector("output").textContent = wgShown(key, e.value); if (key === "time") S.wg.time = e.value; else if (e.value !== "") S.wg[key] = +e.value; if (key === "len") wgDur(); if (key === "tap" || key === "len") seek(Math.min(S.dur || S.wg.len, S.wg.tap + 2)); else paint(); });
+  on("[data-wg]", "oninput", (e) => { const key = e.dataset.wg; if (e.type === "range") e.parentElement.querySelector("output").textContent = wgShown(key, e.value); if (key === "time") S.wg.time = e.value; else if (e.value !== "") S.wg[key] = +e.value; if (key === "len") wgDur(); if (key === "grow") seek(Math.max(0, wgTimes().big - 0.05)); else if (key === "tap" || key === "len") seek(Math.min(S.dur || S.wg.len, S.wg.tap + 2)); else paint(); });
   on("[data-bt]", "onclick", (e) => { S.bento = +e.dataset.bt; closeEd(); bar.hidden = true; ui(); const P = pages(), p = P.find((q) => S.t < q.b) || P[P.length - 1]; seek(p.a + 0.6 * (p.b - p.a)); });
   on("[data-box]", "onchange", async (e) => { const f = e.files[0]; if (!f) return; try { S.slots[e.dataset.box] = await loadMedia(f); } catch { toast(T("تعذّر فتح الملف: ", "Couldn't open: ") + f.name, true); return; } ui(); seek(S.t); });
   on("[data-p]", "onclick", (e) => { S.pals[S.tpl] = [PALETTES, PAL2, PAL3, PAL4, PAL5, PAL6, PAL7, PAL8, PAL9, PAL10, PAL11, PAL12, PAL13, PAL14, PAL15, PAL16, PAL17, PAL18, PAL19, PAL20, PAL21, PAL22, PAL23, PAL24, PAL25, PAL26][S.tpl][+e.dataset.p].slice(); ui(); paint(); });
@@ -3621,7 +3628,7 @@ async function exportMp4() {
   } catch (e) { toast(T("تعذّر التصدير: ", "Export failed: ") + (e?.message || e), true); }
   S.busy = false; modal(false); ui(); seek(S.t);
 }
-S.pals[25] = PAL26[0].slice(); S.wg ??= { x: 0.48, y: 0.585, tap: 1.05, len: 10, time: "13:15", bat: 75, bpm: 72, temp: 25 }; S.pals[24] = PAL25[0].slice(); S.lq ??= -1; S.lqBg ??= 0; S.lqH ??= [0, 0, 0]; S.pals[23] = PAL24[0].slice(); S.ub ??= -1; S.ubFill ??= 0; S.pals[22] = PAL23[0].slice(); S.fash ??= -1; S.pals[21] = PAL22[0].slice(); S.pickle ??= -1; S.pals[20] = PAL21[0].slice(); S.bento ??= -1; S.pals[17] = PAL18[0].slice(); S.pals[19] = PAL20[0].slice(); S.pals[18] = PAL19[0].slice(); S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); S.pals[9] = PAL10[0].slice(); S.pals[10] = PAL11[0].slice(); S.pals[11] = PAL12[0].slice(); S.pals[12] = PAL13[0].slice(); S.pals[13] = PAL14[0].slice(); S.pals[14] = PAL15[0].slice(); S.pals[15] = PAL16[0].slice(); S.pals[16] = PAL17[0].slice(); ui();
+S.pals[25] = PAL26[0].slice(); S.wg ??= { x: 0.48, y: 0.585, tap: 1.05, len: 10, grow: 0, time: "13:15", bat: 75, bpm: 72, temp: 25 }; S.pals[24] = PAL25[0].slice(); S.lq ??= -1; S.lqBg ??= 0; S.lqH ??= [0, 0, 0]; S.pals[23] = PAL24[0].slice(); S.ub ??= -1; S.ubFill ??= 0; S.pals[22] = PAL23[0].slice(); S.fash ??= -1; S.pals[21] = PAL22[0].slice(); S.pickle ??= -1; S.pals[20] = PAL21[0].slice(); S.bento ??= -1; S.pals[17] = PAL18[0].slice(); S.pals[19] = PAL20[0].slice(); S.pals[18] = PAL19[0].slice(); S.pals[1] = PAL2[0].slice(); S.pals[2] = PAL3[0].slice(); S.pals[3] = PAL4[0].slice(); S.pals[4] = PAL5[0].slice(); S.pals[5] = PAL6[0].slice(); S.pals[6] = PAL7[0].slice(); S.pals[7] = PAL8[0].slice(); S.pals[8] = PAL9[0].slice(); S.pals[9] = PAL10[0].slice(); S.pals[10] = PAL11[0].slice(); S.pals[11] = PAL12[0].slice(); S.pals[12] = PAL13[0].slice(); S.pals[13] = PAL14[0].slice(); S.pals[14] = PAL15[0].slice(); S.pals[15] = PAL16[0].slice(); S.pals[16] = PAL17[0].slice(); ui();
 if (parent !== window) parent.postMessage({ type: "tpl-ready" }, "*");
 window.SWTPL = { S, draw, seek, setMode, pages, hits: () => HITS, texts: () => TXT };
 })();
