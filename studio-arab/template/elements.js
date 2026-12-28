@@ -596,6 +596,7 @@ function prop(id) {
   body.position.z -= c.z;
   const root = G([body]);
   root.scale.setScalar(HEIGHT[id] / size.y);
+  root.userData.animal = true;
   PROPS.set(key, p = { root, anims });
   return p;
 }
@@ -608,14 +609,13 @@ function stage(scene, list) {
     const k = Math.min(1, a.age / 1.2), walk = k < 1;
     for (const o of p.anims) o.userData.anim(walk ? a.age : 2 + a.age, o);
     p.root.visible = true;
-    p.root.position.set(a.x + a.side * 1.6 * (1 - k), walk ? Math.abs(Math.sin(a.age * 9)) * 0.04 : 0, a.z);
+    p.root.position.set(a.x + a.side * 0.9 * (1 - k), walk ? Math.abs(Math.sin(a.age * 9)) * 0.04 : 0, a.z);
     p.root.rotation.y = a.side > 0 ? Math.PI + 0.55 : -0.55;
   }
 }
-/* animal ids a line talks about */
+/* the animals a line talks about, with the word that names each: [{ id, word }] */
 function animals(line) {
-  const ids = itemsOf(line).map((i) => i.id).filter((id) => ANIMALS.has(id));
-  return ids;
+  return itemsOf(line).filter((i) => ANIMALS.has(i.id));
 }
 
 window.SAEL = { IDS, match, draw, render3d, stage, animals, ready: () => !!window.THREE };

@@ -60,29 +60,66 @@ sub('lines: (a.dialog || []).map((l) => ({ who: l.who, text: l.text, mood: l.moo
 sub('who: L2.who, text: L2.text, mood: L2.mood, shot: L2.shot, voice:', 'who: L2.who, text: L2.text, mood: L2.mood, shot: L2.shot, el: L2.el, elFor: L2.elFor, voice:')
 sub('const L2 = { who: l.who, text: l.text, mood: l.mood, shot: l.shot, dur: 0, t0: 0 };', 'const L2 = { who: l.who, text: l.text, mood: l.mood, shot: l.shot, el: l.el, elFor: l.elFor, dur: 0, t0: 0 };')
 # animals mentioned in a scene walk in and stay on the floor of the set until the scene ends
-sub('  function stage(t2) {\n    if (!P.scenes.length) return;\n', '''  // frames the speaker together with the animals, head to hoof
-  function animalShot(s, who, beasts) {
-    const me = s.cast.find((c) => c.who === who), sp = me ? spotOf(s, me) : beasts[0];
-    const lo = Math.min(sp.x - 0.5, ...beasts.map((a) => a.x - a.len / 2)), hi = Math.max(sp.x + 0.5, ...beasts.map((a) => a.x + a.len / 2));
-    const cx = (lo + hi) / 2, z = Math.max(...beasts.map((a) => a.z)), tan = Math.tan(THREE4.MathUtils.degToRad(BASEFOV) / 2) * (RW / RH);
-    const dist = Math.max(4.2, (hi - lo) / 2 / tan * 1.05);
-    const sh = makeShotBase(V(cx + 0.3, 2.2, z + dist), V(cx, 0.95, z - 0.3), 0.35, 0, -0.05);
-    sh.fov = [BASEFOV + 1, BASEFOV - 3];
+sub('  function stage(t2) {\n    if (!P.scenes.length) return;\n', '''  // the camera's own look at an animal: low, close, slowly moving in
+  function animalCam(a) {
+    const tan = Math.tan(THREE4.MathUtils.degToRad(BASEFOV) / 2) * (RW / RH), dist = Math.max(3.4, a.len / 2 / tan * 1.12);
+    return V(a.x - a.side * 0.9, a.h * 0.7 + 0.45, a.z + dist);
+  }
+  function animalShot(a) {
+    const sh = makeShotBase(animalCam(a), V(a.x, a.h * 0.42, a.z), 0.7, a.side * 0.2, -0.1);
+    sh.fov = [BASEFOV, BASEFOV - 5];
     return sh;
   }
+  // during that look, a lamp post, table or tree standing in front of the animal steps out too
+  const hidden = [];
+  function clearView(a) {
+    for (const o of hidden.splice(0)) o.visible = true;
+    if (!a) return;
+    const solid = [];
+    scene3.updateMatrixWorld(true);
+    scene3.traverseVisible((o) => o.isMesh && solid.push(o));
+    const animal = (o) => { for (; o; o = o.parent) if (o.userData.animal) return true; return false; };
+    const ray = new THREE4.Raycaster(), from = animalCam(a);
+    for (let i = -6; i <= 6; i++) for (const up of [0.2, 0.5, 0.8]) {
+      const dir = V(a.x + i / 10 * a.len, a.h * up, a.z).sub(from), far = dir.length() - 0.05;
+      ray.set(from, dir.normalize());
+      ray.far = far;
+      for (const h of ray.intersectObjects(solid, false)) if (h.object.visible && !animal(h.object)) {
+        h.object.visible = false;
+        hidden.push(h.object);
+      }
+    }
+  }
+  // where each animal stands and when it walks in: beside the cast, never in front of a speaker
   function animalPlan(s) {
-    const out = [], xs = s.cast.map((c) => spotOf(s, c).x), zs = s.cast.map((c) => spotOf(s, c).z);
-    if (!window.SAEL?.animals || !showEls || !xs.length) return out;
-    const minX = Math.min(...xs), maxX = Math.max(...xs), z = zs.reduce((a, b) => a + b, 0) / zs.length;
-    let first = 0;
-    for (const L2 of s.lines) for (const id of window.SAEL.animals(L2)) {
+    const out = [], spots = s.cast.map((c) => spotOf(s, c));
+    if (!window.SAEL?.animals || !showEls || !spots.length) return out;
+    const xs = spots.map((p) => p.x), zs = spots.map((p) => p.z);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), z = zs.reduce((a, b) => a + b, 0) / zs.length;
+    let first = 0, last = -9;
+    for (const L2 of s.lines) for (const it of window.SAEL.animals(L2)) {
+      const id = it.id;
       if (out.length >= 4 || out.some((a) => a.id === id)) continue;
-      const who = s.cast.find((c) => c.who === L2.who);
-      const sp = who ? spotOf(s, who) : { x: 0, z }, small = id === "goat" || id === "sheep" || id === "rooster";
-      // next to the speaker, toward the middle of the set, a step in front so nobody hides it
-      if (!first) first = sp.x > 0 ? -1 : 1;
-      const n = out.length, side = n % 2 ? -first : first, gap = (small ? 0.8 : 1.15) + (n > 1 ? 0.8 : 0);
-      out.push({ id, at: L2.t0, side, x: Math.max(-2.7, Math.min(2.7, sp.x + side * gap)), z: sp.z + (small ? 0.8 : 0.5) + n * 0.1, len: small ? 1.1 : 2 });
+      const who = s.cast.find((c) => c.who === L2.who), small = id === "goat" || id === "sheep" || id === "rooster";
+      const h = { camel: 2.15, horse: 1.75, donkey: 1.35, cow: 1.35, goat: 0.9, sheep: 0.85, rooster: 0.55 }[id];
+      const len = id === "rooster" ? 0.9 : small ? 1.3 : id === "camel" ? 2 : 1.8;
+      // the side away from the speaker first, then alternate
+      if (!first) first = who && spotOf(s, who).x > 0 ? -1 : 1;
+      let side = out.length % 2 ? -first : first;
+      const room = (d) => 2.9 - (d > 0 ? maxX : -minX);
+      if (room(side) < len / 2 + 0.4 && room(-side) > room(side)) side = -side;
+      const beside = out.filter((a) => a.side === side).length;
+      let x = (side > 0 ? maxX : minX) + side * (len / 2 + 0.45 + beside * 0.7), pz = z + (small ? 0.65 : 0.4) - beside * 0.6;
+      // no room at the side: stand behind the cast instead
+      if (Math.abs(x) > 2.9) {
+        x = side * 2.9;
+        if (Math.abs(x - (side > 0 ? maxX : minX)) < len / 2 + 0.3) pz = minZ - 0.9 - beside * 0.5;
+      }
+      // it walks in as its name is said
+      const words = L2.text.trim().split(/\\s+/).length, said = L2.dur * it.word / words;
+      const at = Math.max(L2.t0 + Math.max(0, Math.min(said - 0.35, L2.dur - 2)), last + 1.8);
+      last = at;
+      out.push({ id, at, side, x, z: pz, h, len });
     }
     return out;
   }
@@ -90,19 +127,20 @@ sub('  function stage(t2) {\n    if (!P.scenes.length) return;\n', '''  // frame
     if (!P.scenes.length) return;
 ''')
 sub('    for (const k in BAV) BAV[k].root.visible = false;\n    const c = camAt(s, lt, si);\n',
-    '    for (const k in BAV) BAV[k].root.visible = false;\n    window.SAEL?.stage?.(scene3, animalPlan(s).filter((a) => lt >= a.at).map((a) => ({ ...a, age: lt - a.at })));\n    const c = camAt(s, lt, si);\n')
+    '    for (const k in BAV) BAV[k].root.visible = false;\n    const plan = animalPlan(s), hero = plan.find((a) => lt >= a.at && lt < a.at + 2);\n    // while the camera is on one animal, the others step out so none stands in its way\n    window.SAEL?.stage?.(scene3, plan.filter((a) => lt >= a.at && (!hero || a === hero)).map((a) => ({ ...a, age: lt - a.at })));\n    clearView(hero);\n    const c = camAt(s, lt, si);\n')
 # the camera goes wide, with room for the animal, on the line that mentions it
 sub('const key = JSON.stringify([s.env, s.cast, s.lines.map((L2) => [L2.who, L2.t0, L2.dur]),',
-    'const key = JSON.stringify([s.env, s.cast, showEls, s.lines.map((L2) => [L2.who, L2.t0, L2.dur, window.SAEL?.animals?.(L2)]),')
-sub('      if (L2.who !== prev || kind !== "single" || L2.dur > 3.2) {\n        const sh = makeShot(kind, s, L2.who, other, k++);',
-    '''      const beasts = animalPlan(s).filter((a) => window.SAEL.animals(L2).includes(a.id));
-      if (beasts.length) {
-        cues.push({ t: Math.max(0, L2.t0 - 0.12), shot: animalShot(s, L2.who, beasts), cut: true });
-        prev = L2.who;
-        return;
-      }
-      if (L2.who !== prev || kind !== "single" || L2.dur > 3.2) {
-        const sh = makeShot(kind, s, L2.who, other, k++);''')
+    'const key = JSON.stringify([s.env, s.cast, showEls, s.lines.map((L2) => [L2.who, L2.t0, L2.dur, window.SAEL?.animals?.(L2), L2.text]),')
+sub('    cues.sort((a, b) => a.t - b.t);\n    cueCache.set(s, { key, cues });', '''    cues.sort((a, b) => a.t - b.t);
+    // as an animal is named, cut to it for two seconds, then back to whatever was on
+    for (const a of animalPlan(s)) {
+      const from = a.at, to = Math.min(a.at + 2, s.dur), back = [...cues].reverse().find((c) => c.t <= to);
+      for (let i = cues.length - 1; i >= 0; i--) if (cues[i].t > from && cues[i].t <= to) cues.splice(i, 1);
+      cues.push({ t: from, shot: animalShot(a), cut: true });
+      if (to < s.dur - 0.2 && back) cues.push({ t: to, shot: back.shot, cut: true });
+      cues.sort((x, y) => x.t - y.t);
+    }
+    cueCache.set(s, { key, cues });''')
 
 open(p, 'w', encoding='utf-8', newline='').write(s)
 print('elements ok')
