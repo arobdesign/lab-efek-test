@@ -192,7 +192,7 @@ function spDock(g, E, d) {
 
 /* ---- the hand ---- */
 function spHandAt(taps, t) {
-  const rest = [1010, 2080];
+  const rest = [1100, 2500]; /* below the frame even when the windows are drawn small */
   let from = rest, start = 1;
   for (const q of taps) {
     const arrive = q.t - 0.08, set = Math.max(start, arrive - 0.6);
@@ -208,7 +208,9 @@ function spHandAt(taps, t) {
 function spHandShape(g, skin) {
   g.fillStyle = skin; g.strokeStyle = "rgba(30,18,12,.55)"; g.lineWidth = 4; g.lineJoin = "round";
   const part = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); g.stroke(); };
-  g.beginPath(); g.moveTo(-18, 300); g.lineTo(-34, 560); g.lineTo(152, 560); g.lineTo(140, 290); g.closePath(); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(-18, 300); g.lineTo(-34, 520); g.lineTo(152, 520); g.lineTo(140, 290); g.closePath(); g.fill(); g.stroke();
+  /* the sleeve runs on past the edge of the frame, so the arm never ends in mid-air */
+  g.fillStyle = "#f3f1ec"; g.beginPath(); g.moveTo(-52, 462); g.lineTo(170, 462); g.lineTo(290, 2600); g.lineTo(-150, 2600); g.closePath(); g.fill(); g.stroke(); g.fillStyle = skin;
   part(94, 138, 52, 130, 26); part(56, 122, 54, 140, 27); part(20, 108, 54, 150, 27);
   part(-32, -8, 62, 230, 31);
   g.beginPath(); g.moveTo(-32, 170); g.bezierCurveTo(-60, 150, -100, 148, -106, 178); g.bezierCurveTo(-112, 205, -74, 236, -50, 280); g.bezierCurveTo(-30, 322, 20, 340, 70, 334); g.bezierCurveTo(132, 326, 150, 282, 146, 215); g.lineTo(30, 205); g.lineTo(30, 165); g.lineTo(-30, 165); g.closePath(); g.fill();
@@ -236,7 +238,7 @@ function spatialPages(g, t) {
   /* the window arrives a little close and settles (the original's 120% to 100% over two seconds), then drifts in slowly */
   const gone = pi < P.length - 1 ? ez((at - (p.b - p.a - 0.3)) / 0.3) : 0, in_ = ez(at / 0.45);
   const k = (1 + 0.14 * (1 - ez(at / 1.97)) + 0.018 * clamp(at / 9)) * (1 - 0.08 * gone);
-  g.save(); g.globalAlpha = Math.min(in_, 1 - gone); g.translate(540, 960); g.scale(k, k); g.rotate(Math.sin(at * 0.5) * 0.004); g.translate(-540, -960 + 40 * (1 - out(at / 0.8)));
+  g.save(); g.globalAlpha = Math.min(in_, 1 - gone); g.translate(540, 960); g.scale(k * S.sp.ui, k * S.sp.ui); g.rotate(Math.sin(at * 0.5) * 0.004); g.translate(-540, -960 + 40 * (1 - out(at / 0.8)));
   [spPhotos, spBrowser, spMusic][d](g, E);
   spDock(g, E, d);
   spHand(g, E);
@@ -256,6 +258,7 @@ function spLook() {
   <h2 style="margin-top:14px">${T("الخلفية (صورة أو فيديو)", "Background (photo or video)")}</h2><div class="tplrow">${chip("bg", "room", v.bg === "room" && !S.slots["32:bg"], T("الغرفة الجاهزة", "Built-in room"))}${S.main?.video ? chip("bg", "clip", v.bg === "clip", T("مقطعي", "My clip")) : ""}${box("32:bg", T("صورة أو فيديو للخلفية", "Background photo or video"))}</div>
   <div class="tplrow" style="margin-top:8px"><label class="mu">${T("تعتيم الخلفية", "Darken the background")} <input type="range" data-spr="dim" min="0" max="60" value="${v.dim}"></label></div>
   <h2 style="margin-top:14px">${T("محتوى", "Pictures in")} ${SP_SCREENS()[shown]}</h2><div class="tplrow">${boxes.map(([k, n]) => box("32:" + k, n)).join("")}</div>
+  <h2 style="margin-top:14px">${T("حجم الشاشة العائمة", "Size of the floating window")}</h2><div class="tplrow"><input type="range" data-spr="ui" min="0.5" max="1" step="0.01" value="${v.ui}" aria-label="${T("الحجم", "Size")}"></div>
   <h2 style="margin-top:14px">${T("اليد والضغط", "Hand and taps")}</h2><div class="tplrow"><label class="mu"><input type="checkbox" data-spc="hand" ${v.hand ? "checked" : ""}> ${T("إظهار اليد", "Show the hand")}</label>${SP_SKINS.map((c, i) => `<button type="button" data-sp="skin" data-v="${i}" aria-label="${c}" style="width:34px;height:34px;border-radius:50%;background:${c};border:${v.skin === i && !S.slots["32:hand"] ? "3px solid #38bdf8" : "1px solid #0006"};cursor:pointer"></button>`).join("")}${box("32:hand", T("صورة يدك (PNG شفاف، الإصبع للأعلى)", "Your own hand (see-through PNG, finger up)"))}</div>
   <div class="tplrow" style="margin-top:8px"><label class="mu">${T("حجم اليد", "Hand size")} <input type="range" data-spr="size" min="0.6" max="1.4" step="0.05" value="${v.size}"></label><label class="mu">${T("ثوانٍ بين كل ضغطتين", "Seconds between taps")} <input type="range" data-spr="every" min="1.2" max="4" step="0.1" value="${v.every}"></label></div>
   <h2 style="margin-top:14px">${T("اللون", "Colour")}</h2><div class="tplrow">${PAL33.map((c, i) => `<button class="tplpal ${c[0] === pal[0] ? "on" : ""}" data-p="${i}">${c.map((x) => `<i style="background:${x}"></i>`).join("")}</button>`).join("")}<label class="mu"><input type="color" data-c="0" value="${pal[0]}"> ${T("لون مميز", "Accent")}</label><label class="mu"><input type="color" data-c="1" value="${pal[1]}"> ${T("نص", "Text")}</label></div>
