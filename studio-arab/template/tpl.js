@@ -95,6 +95,9 @@ function fit(g, list, maxW, maxH, px) {
 }
 /* every text on the preview can be tapped: TXT remembers where each one was drawn */
 let TXT = [];
+/* while the AI is writing the template's own texts, every fixed text that gets drawn is noted here: key -> default words */
+let SLOTS = null;
+const noteSlot = (key, def) => SLOTS && SLOTS.set(key, def);
 /* Teks yang sudah digeser: digambar paling akhir, di luar semua potongan (clip), di posisi barunya.
    S.pos menyimpan geseran sebagai pecahan lebar/tinggi video, jadi sama di pratinjau dan ekspor. */
 let HELD = [], replaying = false;
@@ -120,7 +123,7 @@ function reg(g, key, x, y, w, h) {
   TXT.push({ key, q: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([u, v]) => { const p = tf.transformPoint(new DOMPoint(u, v)); return [p.x + at[0] * g.canvas.width, p.y + at[1] * g.canvas.height]; }) });
 }
 /* the person's version of a fixed text: their words and their size */
-function own(str) { const key = S.tpl + "|" + str, o = S.txt[key]; return { key, str: o?.text ?? auto(str), k: o?.k ?? 1 }; }
+function own(str) { const key = S.tpl + "|" + str, o = S.txt[key]; if (SLOTS) noteSlot(key, auto(str)); return { key, str: o?.text ?? auto(str), k: o?.k ?? 1 }; }
 /* the big titles follow the speech: short headlines from the reading, topped up with key words and long words of the sentences */
 const headsOf = new WeakMap();
 function heads() {
@@ -902,11 +905,11 @@ function drawPod(g, t, pi, a, s) {
       g.fillStyle = main; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
       if (r > 3) { g.save(); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.clip(); g.fillStyle = bg; g.fillRect(cx - r, cy - r, 2 * r, 2 * r); slot(g, n + ":0", m, cx - 287, cy - 287, 574, 574, ZOOM[src.length > 1 ? 0 : pi % 2], 1.04); g.restore(); }
       /* the word goes around the band */
-      g.save(); g.translate(cx, cy); g.scale(out1, out1); g.fillStyle = paper; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `42px ${POD_BOLD}`; const turn = t * 0.06;
+      g.save(); g.translate(cx, cy); g.scale(out1, out1); g.fillStyle = paper; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `42px ${POD_BOLD}`; const turn = t * 0.06, say = own(ar ? "بودكاست" : "PODCAST").str, joined = rtlOf(say); /* Arabic letters stay joined */
       for (let i = 0; i < 6; i++) {
         const at = turn + (i / 6) * Math.PI * 2;
-        if (ar) { g.save(); g.rotate(at); g.direction = "rtl"; g.fillText("بودكاست", 0, -314); g.restore(); }
-        else { g.direction = "ltr"; const word = "PODCAST", ws = [...word].map((c) => g.measureText(c).width + 3); let x = -ws.reduce((q, w) => q + w, 0) / 2; [...word].forEach((c, j) => { g.save(); g.rotate(at + (x + ws[j] / 2) / 314); g.fillText(c, 0, -314); g.restore(); x += ws[j]; }); }
+        if (joined) { g.save(); g.rotate(at); g.direction = "rtl"; g.fillText(say, 0, -314); g.restore(); }
+        else { g.direction = "ltr"; const word = say, ws = [...word].map((c) => g.measureText(c).width + 3); let x = -ws.reduce((q, w) => q + w, 0) / 2; [...word].forEach((c, j) => { g.save(); g.rotate(at + (x + ws[j] / 2) / 314); g.fillText(c, 0, -314); g.restore(); x += ws[j]; }); }
       }
       g.restore();
     }
@@ -3444,7 +3447,7 @@ function stClip(g, m, E) {
 }
 /* the words of one text layer, in its own comp */
 function stText(g, l, E) {
-  const x = l.t, orig = x.s, key = "27|" + (E.d + 1) + "\u2063" + orig, o = S.txt[key], shown = o?.text ?? stWord(E.d, orig), k = o?.k ?? 1, rtl = rtlOf(shown), big = x.f === "a" && x.px > 100;
+  const x = l.t, orig = x.s, key = "27|" + (E.d + 1) + "\u2063" + orig, o = S.txt[key], shown = (noteSlot(key, stWord(E.d, orig)), o?.text ?? stWord(E.d, orig)), k = o?.k ?? 1, rtl = rtlOf(shown), big = x.f === "a" && x.px > 100;
   const lines = shown.split("\n"), origLines = orig.split("\n"), tk = rtl ? 0 : (x.tk / 1000) * x.px;
   g.save(); g.font = `${x.px}px ${stFam[x.f]}`; g.textBaseline = "alphabetic"; g.textAlign = "left"; g.direction = rtl ? "rtl" : "ltr"; g.fillStyle = E.fill || "#ffffff";
   const width = (s) => g.measureText(s).width + tk * Math.max(0, [...s].length - 1);
@@ -3767,7 +3770,7 @@ function bzPhoto(g, E, l) {
 
 /* ---- words ---- */
 function bzText(g, E, l, t) {
-  const x = l.t, orig = x.s, key = "29|" + (E.d + 1) + "\u2063" + orig, o = S.txt[key], shown = o?.text ?? bzWord(orig), k = o?.k ?? 1, rtl = rtlOf(shown);
+  const x = l.t, orig = x.s, key = "29|" + (E.d + 1) + "\u2063" + orig, o = S.txt[key], shown = (noteSlot(key, bzWord(orig)), o?.text ?? bzWord(orig)), k = o?.k ?? 1, rtl = rtlOf(shown);
   const lines = shown.split("\n"), font = `${x.f === "k" ? 600 : 400} ${x.px}px "${x.f === "k" ? "BzK" : "BzV"}","IBM Plex Sans Arabic",sans-serif`;
   g.font = font; g.textBaseline = "alphabetic"; g.textAlign = "center"; g.fillStyle = bzCol(E.d, l.col || "Color text");
   const tk = (x.tk / 1000) * x.px, widthOf = (s, sp) => g.measureText(s).width + (rtlOf(s) ? 0 : sp * Math.max(0, [...s].length - 1));
@@ -3926,7 +3929,7 @@ function placeEd() {
   ed.style.setProperty("--ax", Math.max(20, Math.min(mid - left, w - 20)) + "px");
 }
 function closeEd() { editing = null; ed.hidden = true; }
-function setText(v) { const i = capIx(editing); if (i >= 0) { S.segs[i].text = v; const row = $(`[data-s="${i}"]`); if (row) row.value = v; } else (S.txt[editing] ||= {}).text = v; paint(); }
+function setText(v) { const i = capIx(editing); if (i >= 0) { S.segs[i].text = v; const row = $(`[data-s="${i}"]`); if (row) row.value = v; } else { const o = (S.txt[editing] ||= {}); o.text = v; delete o.ai; } paint(); }
 function size(f) { const clip = (v) => Math.min(2.2, Math.max(0.5, v)), tp = +editing.split("|")[0]; if (capIx(editing) >= 0) S.capK[tp] = clip((S.capK[tp] ?? 1) * f); else { const o = (S.txt[editing] ||= {}); o.k = clip((o.k ?? 1) * f); } paint(); }
 $('[data-a="edtext"]', ed).oninput = (e) => { setText(e.target.value.replace(/\n+/g, " ")); growEd(); };
 $('[data-a="edtext"]', ed).onkeydown = (e) => { if ((e.key === "Enter" && !e.shiftKey && !e.isComposing) || e.key === "Escape") { e.preventDefault(); closeEd(); paint(); } };
@@ -4689,6 +4692,7 @@ function ui() {
   on("[data-k]", "oninput", (e) => { S.segs[+e.dataset.k].kw = e.value; paint(); });
   on('[data-a="ai"]', "onclick", analyse);
   on('[data-a="exp"]', "onclick", exportMp4);
+  queueFill(); /* another template or design: its texts are written too */
 }
 /* opened on one template from outside (the card in Video effects) */
 async function pickTpl(i) { closeEd(); S.tpl = i; S.panel = "pick"; wgDur(); if (i === 31) { await rwFonts(); await otModel(); } if (i === 30) { await piFonts(); await piModel(); await otModel(); } if (i === 27) await stFonts(); if (i === 29) await bzFonts(); if (i === 32) await spFonts(); if (tsOn(i)) { await tsFonts(); await otModel(); } if (i === 26) { ui(); return seek(2.4); } if (i === 25) { await podFonts(); await wgLoad(); wgDur(); } ui(); if (i === 16) await podShowFonts(); if (i === 17) await reelFonts(); if (i === 19) await retroFonts(); if (i === 20) await bentoFonts(); if (i === 21) await pickleFonts(); if (i === 22) await fashionFonts(); if (i === 23) await urbanFonts(); if (i === 24) await liquidFonts(); const p = pages()[0]; if (i === 18) { await otModel(); return seek(p.b - 0.22); } seek(p.a + (i === 20 || i === 21 ? 0.55 : 0.85) * (p.b - p.a)); }
@@ -4737,12 +4741,64 @@ const PROMPT = () => `Transcribe this clip for on-screen captions. Write the wor
 const SCHEMA = { type: "OBJECT", properties: { segments: { type: "ARRAY", items: { type: "OBJECT", properties: { start: { type: "NUMBER" }, end: { type: "NUMBER" }, text: { type: "STRING" }, kw: { type: "STRING" }, els: { type: "ARRAY", items: { type: "STRING" } }, wt: { type: "ARRAY", items: { type: "NUMBER" } } }, required: ["start", "end", "text", "kw"] } }, titles: { type: "ARRAY", items: { type: "STRING" } } }, required: ["segments", "titles"] };
 const pend = {}; let rid = 0;
 addEventListener("message", (e) => { const d = e.data || {}; if (d.type === "fx-asr-res" && pend[d.id]) { const p = pend[d.id]; delete pend[d.id]; d.error ? p.no(new Error(d.error)) : p.ok(d.data); } if (d.type === "fx-lang") setTimeout(() => { ui(); paint(); }, 0); if (d.type === "tpl-view" && e.source === parent) { setMode(!!d.on); if (d.on && d.pick != null) pickTpl(d.pick); } });
-const askAI = (wav) => new Promise((ok, no) => { if (parent === window) return no(new Error(T("افتح هذه الصفحة من داخل الاستوديو", "Open this page from inside the studio"))); const id = "tpl" + ++rid; pend[id] = { ok, no }; parent.postMessage({ type: "fx-asr", id, wav, prompt: PROMPT(), schema: SCHEMA }, "*"); setTimeout(() => { if (pend[id]) { delete pend[id]; no(new Error(T("انتهت المهلة", "Timed out"))); } }, 320000); });
+const askAI = (wav, prompt = PROMPT(), schema = SCHEMA) => new Promise((ok, no) => { if (parent === window) return no(new Error(T("افتح هذه الصفحة من داخل الاستوديو", "Open this page from inside the studio"))); const id = "tpl" + ++rid; pend[id] = { ok, no }; parent.postMessage({ type: "fx-asr", id, wav, prompt, schema }, "*"); setTimeout(() => { if (pend[id]) { delete pend[id]; no(new Error(T("انتهت المهلة", "Timed out"))); } }, 320000); });
+/* ---------- AI writes the template's own texts too (headlines, labels, buttons), from what is said in the clip ---------- */
+const FILL_SCHEMA = { type: "OBJECT", properties: { texts: { type: "ARRAY", items: { type: "OBJECT", properties: { i: { type: "INTEGER" }, text: { type: "STRING" } }, required: ["i", "text"] } } }, required: ["texts"] };
+const fillPrompt = (speech, list) => `Ignore the audio, it is silent. You are writing the on-screen texts of a vertical video template so that they are about this video. What is said in the video:
+"""${speech}"""
+Below are the template's placeholder texts as JSON. Rewrite every one so it fits what is said, in the SAME language as the speech (Arabic speech means Arabic script, also for English placeholders). Rules: keep about the same number of characters and words as the placeholder (never longer than it by more than 3 characters); keep every line break and every "|" separator in the same number; a single big word stays a single word; small labels and buttons stay short labels and buttons; keep numbers, dates, times, web addresses and account names that are not about the placeholder's topic unchanged; never invent prices, discounts, numbers, names or contact details that are not in the speech. Do not return the placeholder's own topic (fashion, sale, podcast and so on) unless the speech is about it. Return one item for every i.
+${JSON.stringify(list)}`;
+const silence = () => { const n = 8000, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true); return b; };
+/* draws the template off screen at several moments of every scene, only to learn which texts it shows */
+async function findSlots() {
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"), found = new Map(), end = S.dur || 0, ts = [];
+  for (const p of pages()) for (const f of [0.15, 0.4, 0.65, 0.9]) ts.push(p.a + f * (p.b - p.a));
+  for (let t = 0.3; t < end; t += Math.max(0.7, end / 120)) ts.push(t);
+  const tpl = S.tpl;
+  for (let i = 0; i < ts.length && S.tpl === tpl; i++) {
+    SLOTS = found; try { draw(g, Math.min(ts[i], Math.max(0, end - 0.02))); } catch {} finally { SLOTS = null; }
+    if (i % 6 === 5) await new Promise((r) => setTimeout(r, 0));
+  }
+  return found;
+}
+/* words the person typed themselves, the captions' own words, web addresses and bare numbers are left alone */
+const keepText = (def) => !/\p{L}{2}/u.test(def) || /(\.(com|site|net|id|sa)\b|www\.|https?:|@)/i.test(def) || [S.title, S.cta, S.tape1, S.tape2].some((v) => v && def.toLowerCase().includes(v.toLowerCase()));
+let fillT = 0, fillP = null;
+const filled = new WeakMap();
+const fillSig = () => JSON.stringify([S.tpl, S.bento, S.fash, S.ub, S.lq, S.pickle, S.ts, S.tf, S.st, S.bz, S.sp?.screen, UI()]);
+function queueFill() {
+  clearTimeout(fillT);
+  fillT = setTimeout(() => { if (!fillP && S.on && S.segs.length && !S.busy && parent !== window && !filled.get(S.segs)?.has(fillSig())) fillP = fillTexts().finally(() => { fillP = null; queueFill(); }); }, 250);
+}
+async function fillTexts() {
+  const segs = S.segs, n = loadN, sig = fillSig(), tpl = S.tpl;
+  if (!filled.has(segs)) filled.set(segs, new Set());
+  filled.get(segs).add(sig);
+  const found = await findSlots(); if (S.tpl !== tpl) return void filled.get(segs).delete(sig);
+  const want = [...found].filter(([key, def]) => S.txt[key]?.text == null && !keepText(String(def))), defs = [...new Set(want.map(([, def]) => String(def)))];
+  if (!defs.length) return;
+  toast(T("الذكاء يكتب نصوص القالب…", "AI is writing the template's texts…"));
+  try {
+    const speech = segs.map((s) => s.text).join(" ").slice(0, 4000), out = new Map();
+    for (let a = 0; a < defs.length; a += 80) {
+      const part = defs.slice(a, a + 80), res = await askAI(silence(), fillPrompt(speech, part.map((text, i) => ({ i, text }))), FILL_SCHEMA);
+      for (const x of res?.texts || []) if (part[x.i] != null && x.text?.trim()) out.set(part[x.i], x.text.trim());
+    }
+    if (n !== loadN || S.segs !== segs) return;
+    if (!out.size) throw new Error("AI");
+    for (const [key, def] of want) { let text = out.get(String(def)); if (!text || S.txt[key]?.text != null) continue; if (/[A-Z]/.test(def) && String(def) === String(def).toUpperCase()) text = text.toUpperCase(); Object.assign((S.txt[key] ||= {}), { text, ai: true }); }
+    thumbSig = ""; paint(); toast(T("نصوص القالب جاهزة ✓ اضغط أي نص لتعديله", "Template texts ready ✓ Tap any text to edit it"));
+  } catch (e) { toast(T("لم تُكتب نصوص القالب: ", "Couldn't write the template's texts: ") + (e?.message || e), true); }
+}
+/* a new reading of the clip replaces what the AI wrote before; the person's own edits stay */
+function dropFilled() { for (const o of Object.values(S.txt)) if (o.ai) { delete o.text; delete o.ai; } }
 async function analyse() {
   if (S.busy) return; S.busy = true; ui(); const n = loadN;
-  try { const res = await askAI(wav16k()); if (n !== loadN) throw new Error(T("تغيّر المقطع", "The clip changed")); const list = (res?.segments || []).filter((s) => s.text && s.end > s.start).sort((a, b) => a.start - b.start); if (!list.length) throw new Error(T("لم يُفهم الكلام في المقطع", "No speech was understood")); list.heads = res.titles || []; S.segs = list; toast(T("جاهز ✓", "Ready ✓")); }
+  try { const res = await askAI(wav16k()); if (n !== loadN) throw new Error(T("تغيّر المقطع", "The clip changed")); const list = (res?.segments || []).filter((s) => s.text && s.end > s.start).sort((a, b) => a.start - b.start); if (!list.length) throw new Error(T("لم يُفهم الكلام في المقطع", "No speech was understood")); list.heads = res.titles || []; dropFilled(); S.segs = list; toast(T("جاهز ✓", "Ready ✓")); }
   catch (e) { toast(T("لم ينجح التحليل: ", "Analysis failed: ") + (e?.message || e), true); }
   S.busy = false; ui(); seek(Math.min(S.dur, S.segs[0] ? S.segs[0].start + 1.6 : 2.2));
+  queueFill();
   if (n !== loadN) autoAsr(); /* a newer clip arrived while this one was being read */
 }
 /* the words go into the template by themselves: as soon as there is a clip on the templates page it is transcribed, once per clip */
@@ -4756,6 +4812,7 @@ let cancel = false;
 function modal(on, step = "", q = 0) { const o = $("#rov"); o.hidden = !on; if (!on) return; $("#rttl").textContent = T("جارٍ تصدير الفيديو", "Rendering your video"); $("#rstep").textContent = step; $("#rpct").textContent = Math.round(q * 100) + "%"; $("#rfg").setAttribute("stroke-dashoffset", String(402.1 * (1 - q))); $("#rcancel").textContent = T("إلغاء", "Cancel"); }
 $("#rcancel").addEventListener("click", () => (cancel = true));
 async function exportMp4() {
+  if (fillP) await fillP;
   if (!clipBuf() || S.busy) return; stop(); S.busy = true; cancel = false; ui(); modal(true, T("تحميل المحرك…", "Loading the encoder…"));
   try {
     await fonts(); if (S.tpl === 31) { await rwFonts(); await otModel(); } if (S.tpl === 30) { await piFonts(); await piModel(); await otModel(); } if (S.tpl === 27) await stFonts(); if (S.tpl === 29) await bzFonts(); if (S.tpl === 32) await spFonts(); if (tsOn()) { await tsFonts(); await otModel(); } if (S.tpl === 9) await gonnerFonts(); if (S.tpl === 10 || S.tpl === 25) await podFonts(); if (S.tpl === 25) await wgLoad(); if (S.tpl === 26) { modal(true, T("نقرأ عمق الصور…", "Reading the depth of the photos…")); await p3All(); wgDur(); } if (S.tpl === 14) await montFonts(); if (S.tpl === 15) await libreFonts(); if (S.tpl === 16) await podShowFonts(); if (S.tpl === 17) await reelFonts(); if (S.tpl === 18) await otModel(); if (S.tpl === 19) await retroFonts(); if (S.tpl === 20) await bentoFonts(); if (S.tpl === 21) await pickleFonts(); if (S.tpl === 22) await fashionFonts(); if (S.tpl === 23) { await urbanFonts(); await ubAll(); } if (S.tpl === 24) { await liquidFonts(); await lqAll(); }
@@ -4779,5 +4836,5 @@ S.pals[31] = PAL31[0].slice();
 S.pals[33] = TS_PALS[0].slice(); S.ts ??= -1;
 S.pals[34] = TF_PALS[0].slice(); S.tf ??= -1; S.tfGray ??= true;
 if (parent !== window) parent.postMessage({ type: "tpl-ready" }, "*");
-window.SWTPL = { S, draw, seek, setMode, pages, hits: () => HITS, texts: () => TXT };
+window.SWTPL = { S, draw, seek, setMode, pages, hits: () => HITS, texts: () => TXT, filling: () => fillP };
 })();

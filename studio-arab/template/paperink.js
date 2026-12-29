@@ -444,7 +444,7 @@ const PI_DARK = { spot: 1 };
 function piChrome(g, pi, c, light) {
   const ink = light ? "#f6f0e4" : c.ink;
   g.save(); g.fillStyle = ink; g.globalAlpha = 0.7; g.textBaseline = "middle"; g.font = piSans(34);
-  g.textAlign = "right"; g.direction = "rtl"; g.fillText(S.tape1.trim() || T("دفتر ملاحظات", "Field notes"), 1010, 92);
+  g.textAlign = "right"; g.direction = "rtl"; g.fillText(S.tape1.trim() || own(T("دفتر ملاحظات", "Field notes")).str, 1010, 92);
   g.textAlign = "left"; g.direction = "ltr"; g.fillText(String(pi + 1).padStart(2, "0"), 70, 92);
   g.globalAlpha = 0.35; g.fillRect(70, 132, 940, 3); g.restore();
 }
