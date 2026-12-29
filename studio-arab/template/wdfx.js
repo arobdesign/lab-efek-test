@@ -4,7 +4,8 @@ var mkNow=0,mkShotCv=null;
 window.snapStage=function(a){mkShotCv||(mkShotCv=document.createElement("canvas"));let c=a.canvas;mkShotCv.width!==c.width&&(mkShotCv.width=c.width,mkShotCv.height=c.height);let q=mkShotCv.getContext("2d");q.clearRect(0,0,c.width,c.height);q.drawImage(c,0,0);return mkShotCv};
 var mkFxMap=null;
 var mkLib=id=>(mkFxMap||(mkFxMap=Object.fromEntries((window.__saFx||[]).map(f=>[f.id,f]))))[id];
-var mkTrs=["tr-tear","tr-ink","tr-page","tr-shatter","tr-crumple","tr-mosh"],
+/* the library's glass shatter plays on every fourth cut (k counts from 1); the engine's own transitions play on the rest */
+var mkTrAt=k=>k%4===3?"tr-shatter":null,
     mkStyles=["hk-serif",null,"wd-torn","hk-stack",null,"wd-balloon","hk-wide","ui-lock","hk-hand",null,"wd-ransom","hk-mono","bh","hk-big",null,"wd-slice","ui-access"];
 var mkFxSkip=o=>!o||o.quran||lt(o.act)||o.env==="bedroom";
 /* which treatment this beat gets */
@@ -50,9 +51,9 @@ function mkFx(g,W,H,o,e){
   let next=Be[i+1],D=.7,cut=null;
   if(next&&o.end-e<D*.45)cut={k:i+1,t:D*.45-(o.end-e)};else if(i>0&&r<D*.55)cut={k:i,t:D*.45+r};
   if(cut){let b=Be[cut.k],a=Be[cut.k-1];if(mkFxSkip(a)||mkFxSkip(b))return;
-    let fx=mkLib(mkTrs[(cut.k-1)%mkTrs.length]);if(fx)mkRun1(g,fx,{...base,st:b.start-D*.45,t:cut.t,d:D,text:""})}
+    let fx=mkTrAt(cut.k)&&mkLib(mkTrAt(cut.k));if(fx)mkRun1(g,fx,{...base,st:b.start-D*.45,t:cut.t,d:D,text:""})}
 }
 /* the engine's own blur transitions stand down where a library transition plays */
-function mkNearCut(){return!!window.__saFx&&Be.some((s,i)=>i&&Math.abs(s.start-mkNow)<.45&&!mkFxSkip(s)&&!mkFxSkip(Be[i-1]))}
+function mkNearCut(){return!!window.__saFx&&Be.some((s,i)=>i&&mkTrAt(i)&&Math.abs(s.start-mkNow)<.45&&!mkFxSkip(s)&&!mkFxSkip(Be[i-1]))}
 /* titles sound like titles: a pop when one lands, a swoosh into the next beat */
 function mkFxCues(out){Be.forEach((o,i)=>{if(mkPick(o))out.push({t:o.start+.2,k:"pop"});if(i&&!mkFxSkip(o))out.push({t:o.start-.2,k:"whoosh"})});return out}

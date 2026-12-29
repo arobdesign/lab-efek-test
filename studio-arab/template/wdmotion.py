@@ -61,13 +61,19 @@ if 'mkStage(c,o,e,r,h);D0=' not in page:
     # a full-screen text card would hide the acted picture
     rep('Pt(l)&&g>=2.4&&!l.quran', 'Pt(l)&&g>=2.4&&!l.quran&&!(l.story&&l.story.kind!=="man")')
 
-# effects the owner asked to remove (three transitions and the comic burst title), dropped from the library on the Video Effects page itself
+# effects the owner asked to remove (comic star, dots, hex, page turn, paper tear, crumple, datamosh, ink splash and
+# the comic burst title), dropped from the library on the Video Effects page itself
 fxm = re.search(r'window\.__FXGZ\s*=\s*"([A-Za-z0-9+/=]+)"', s)
 fxp = gzip.decompress(base64.b64decode(fxm.group(1))).decode()
 reg = 'window.__saFx = (window.__saFx || []).concat(FX);\n  var g0'
-if '/^(tr-(star|dots|hex)|wd-pow)$/' not in fxp:
-    assert fxp.count(reg) == 1
-    fxp = fxp.replace(reg, 'FX = FX.filter(function (f) { return !/^(tr-(star|dots|hex)|wd-pow)$/.test(f.id); });\n  ' + reg)
+drop = 'FX = FX.filter(function (f) { return !/^(tr-(star|dots|hex|page|tear|crumple|mosh|ink)|wd-pow)$/.test(f.id); });'
+if drop not in fxp:
+    old = re.search(r'FX = FX\.filter\(function \(f\) \{ return !/\^.*?\$/\.test\(f\.id\); \}\);', fxp)
+    if old:
+        fxp = fxp[:old.start()] + drop + fxp[old.end():]
+    else:
+        assert fxp.count(reg) == 1
+        fxp = fxp.replace(reg, drop + '\n  ' + reg)
     s = s[:fxm.start(1)] + base64.b64encode(gzip.compress(fxp.encode(), 9, mtime=0)).decode() + s[fxm.end(1):]
     m = re.search(r'window\.__WDGZ="([A-Za-z0-9+/=]+)"', s)
 

@@ -32,8 +32,6 @@ function zBuild(g,c,cols,roof){zBox(g,1.3,.12,.6,Z_STONE,0,.06,0);zBox(g,1.15,.6
 var MK={
  money(g){for(let k=0;k<3;k++)for(let i=0;i<5-k;i++){zBox(g,.5,.05,.28,Z_GRN,-.3+k*.34,.03+i*.06,k*.08);zBox(g,.12,.052,.282,Z_WHT,-.3+k*.34,.03+i*.06,k*.08)}
    for(let i=0;i<6;i++)zCyl(g,.11,.11,.035,Z_GOLD,.25,.02+i*.04,.32);let c=zCyl(g,.2,.2,.05,Z_GOLD,-.3,.55,.1,0,1.57);zTor(g,.13,.015,"#b8860b",-.3,.55,.13)},
- piggy(g){zSph(g,.38,"#f09ab0",0,.46,0).scale.set(1.25,1,1);zCyl(g,.13,.13,.12,"#e27c96",.48,.46,0,1.57);for(let z of[-.13,.13]){zCone(g,.09,.16,"#e27c96",.22,.86,z);zSph(g,.028,Z_INK,.4,.6,z)}
-   for(let x of[-.24,.2])for(let z of[-.18,.18])zCyl(g,.07,.07,.2,"#e27c96",x,.1,z);zCyl(g,.12,.12,.03,Z_GOLD,-.06,1.04,0,0,1.57)},
  bank(g){zBuild(g,"#e8e0d0",5);zSign(g,.6,.18,(q,w,h)=>{q.fillStyle="#1d3a5f";q.fillRect(0,0,w,h);q.fillStyle="#fff";q.font="bold 52px sans-serif";q.textAlign="center";q.textBaseline="middle";q.fillText("بنك",w/2,h/2)},0,.78,.33)},
  parliament(g){zBuild(g,"#ece6d8",6,"dome")},
  chart(g){zBox(g,1.2,.05,.3,Z_INK,0,.02,0);[.3,.48,.4,.72,1].forEach((h,i)=>zBox(g,.16,h,.16,i>3?Z_GOLD:Z_BLU,-.44+i*.22,h/2,0));
@@ -94,7 +92,7 @@ var MK={
  idea(g){MK.bulb(g)}
 };
 /* what the words talk about. w: word stems (Arabic without harakat, or English), i: things (p: = ready 3D prop), c: people, e: place */
-var SK={biz:{e:["office","shop","souk","cafe"],i:["chart","contract","shop"]},money:{e:["bank","souk","shop"],i:["money","piggy","bank"]},edu:{e:["classroom","office","park"],i:["books","board","globe"]},
+var SK={biz:{e:["office","shop","souk","cafe"],i:["chart","contract","shop"]},money:{e:["bank","souk","shop"],i:["money","bank"]},edu:{e:["classroom","office","park"],i:["books","board","globe"]},
   pol:{e:["stage","street","office"],i:["podium","flag","ballot"]},hist:{e:["desert","alley","souk"],i:["fort","scroll","camel"]},tech:{e:["office","room","cafe"],i:["laptop","phone","robot"]},
   health:{e:["hospital","park","gym","kitchen"],i:["heartbeat","fruit","stetho"]},self:{e:["summit","hill","street","gym"],i:["stairs","target","trophy"]},deen:{e:["mosque","haram","desert"],i:["mosque","p:tasbih","p:rehal"]},
   family:{e:["living","majlis","kitchen","park"],i:["house","p:heart","p:gift"]},life:{e:["street","park","alley","beach"],i:["p:clock","p:door","bulb"]}};
@@ -107,8 +105,8 @@ biz|ربح ارباح مكسب نمو مبيعات profit growth sales|chart mon
 biz|اداره مدير موظف فريق اجتماع manager team meeting employee|contract laptop|father son|office
 money|مال اموال فلوس ريال دينار دولار درهم راتب money cash salary|money p:coins||bank
 money|بنك مصرف قرض دين فايده ربا bank loan debt interest|bank contract||bank
-money|ادخار وفر يوفر استثمر استثمار save saving invest|piggy chart||bank
-money|فقر فقير غني ثروه rich poor wealth|money piggy||souk
+money|ادخار وفر يوفر استثمر استثمار save saving invest|chart money||bank
+money|فقر فقير غني ثروه rich poor wealth|money||souk
 money|صدقه زكاه تبرع charity donate|p:charity p:coins|son|mosque
 money|شراء اشتري يشتري تسوق سعر اسعار buy price shopping|cart money|mother|shop
 edu|علم تعلم يتعلم دراسه درس learn study lesson knowledge|books board||classroom
