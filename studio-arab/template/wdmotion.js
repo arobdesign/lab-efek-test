@@ -112,8 +112,8 @@ var mkHue={},mkSig="",mkPainted=0;
 function mkTL(){
   let bar=pe("#play")&&pe("#play").parentNode;if(!bar||pe("#mktl"))return;
   let box=document.createElement("div"),cv=document.createElement("canvas"),drag=null;
-  box.id="mktl";box.dir="ltr";box.style.cssText="margin-top:10px;flex:none;overflow-x:auto;border:1px solid var(--ln);border-radius:12px;background:#0f0c20;display:none;width:100%;min-width:0;max-width:100%;contain:inline-size;box-sizing:border-box";
-  cv.style.cssText="display:block;height:128px;touch-action:pan-y;cursor:pointer";box.appendChild(cv);mkArrange(box,bar);
+  box.id="mktl";box.dir="ltr";box.style.cssText="flex:none;overflow-x:auto;border:1px solid var(--ln);border-radius:12px;background:#0f0c20;display:none;width:100%;min-width:0;max-width:100%;contain:inline-size;box-sizing:border-box";
+  cv.style.cssText="display:block;height:128px;touch-action:pan-y;cursor:pointer";box.appendChild(cv);mkArrange(box);
   let pps=()=>Math.max(box.clientWidth/Ue,38),
       at=ev=>{let r=cv.getBoundingClientRect();return[Math.max(0,Math.min(Ue,(ev.clientX-r.left)/pps())),ev.clientY-r.top]},
       edge=(t,y)=>y>22&&y<84?Be.findIndex((s,i)=>i&&Math.abs(s.start-t)*pps()<9):-1;
@@ -128,8 +128,8 @@ function mkTL(){
   let paint=()=>{
     requestAnimationFrame(paint);
     if(performance.now()-mkPainted<45)return;mkPainted=performance.now();
-    if(!Ue||!Be.length||!box.isConnected){box.style.display="none";return}
-    box.style.display="block";
+    if(!Ue||!Be.length||!box.isConnected){box.style.display="none";box.parentNode.classList.contains("wd-timeline")&&(box.parentNode.style.display="none");return}
+    box.style.display="block";box.parentNode.classList.contains("wd-timeline")&&(box.parentNode.style.display="");
     let k=pps(),W=Math.ceil(Ue*k),d=Math.min(2,devicePixelRatio||1),
         sig=[Re.toFixed(2),Ue,W,d,!!Ze,JSON.stringify(Be.map(s=>[s.start,s.end,s.env,s.ar,s.en,s.act,s.shots&&s.shots.length,(s.props||[]).length,(s.fx||[]).length,s.card]))].join();
     if(sig===mkSig)return;mkSig=sig;
@@ -161,22 +161,27 @@ function mkTL(){
 }
 /* a paused frame shows the settled picture, not the middle of a transition */
 function mkStill(){requestAnimationFrame(()=>{Ct||!Be.length||Yt(Re)})}
-/* editor layout: upload, AI and subtitle style | preview with the timeline under it | scenes */
-function mkArrange(tl,bar){
-  bar.after(tl);
+/* editor layout: upload, AI and subtitle style | preview | scenes, three cards of one height that scroll inside;
+   the timeline is its own card across the width under them (on a narrow screen it follows the preview) */
+function mkArrange(tl){
   let segs=pe("#segs"),cap=pe("#capset"),ai=pe("#ai");
-  if(!segs||!cap||!ai)return;
-  let style=cap.closest(".card"),aiCard=ai.closest(".card"),css=document.createElement("style");
+  if(!segs||!cap||!ai)return pe("#play").parentNode.after(tl);
+  let style=cap.closest(".card"),aiCard=ai.closest(".card"),css=document.createElement("style"),card=document.createElement("div");
   if(style!==aiCard){let h=pe("#hc");h.style.marginTop="16px";h.style.paddingTop="14px";h.style.borderTop="1px solid var(--ln)";aiCard.append(h,cap);style.remove()}
+  card.className="card wd-timeline";card.style.display="none";card.appendChild(tl);
+  let scenes=pe(".wd-scenes")||segs.closest(".card");scenes.parentElement.appendChild(card);
   const E="html body:not(.tplmode)";
-  css.textContent=`.tplmode #mktl{display:none!important}${E} .wd-track{display:none}
+  css.textContent=`.tplmode .wd-timeline{display:none!important}${E} .wd-track{display:none}
+${E} .wd-timeline{min-width:0;box-sizing:border-box}
+@media(max-width:900px){${E} .wd-timeline{order:-1}}
 @media(min-width:901px){
-${E} .wrap{grid-template-columns:minmax(0,4fr) minmax(0,5fr) minmax(0,4fr);align-items:start}
-${E} .wd-inputs,${E} .wd-scenes,${E} .wd-preview{position:sticky;top:12px;box-sizing:border-box;max-height:calc(100dvh - 24px);overflow:auto}
-${E} .wd-preview{grid-column:2;grid-row:1}
-${E} .wd-scenes{grid-column:3;grid-row:1}
+${E} .wrap{grid-template-columns:minmax(0,4fr) minmax(0,5fr) minmax(0,4fr);align-items:start;--mkh:clamp(500px,calc(100dvh - 300px),860px)}
+${E} .wd-inputs,${E} .wd-scenes,${E} .wd-preview{grid-row:1;box-sizing:border-box;height:var(--mkh);overflow:auto;scrollbar-width:thin}
+${E} .wd-preview{grid-column:2}
+${E} .wd-scenes{grid-column:3}
+${E} .wd-timeline{grid-column:1/-1;grid-row:2}
 ${E} .wd-scenes .segs{max-height:none;grid-template-columns:minmax(0,1fr)}
-${E} .wd-preview .stage{width:min(100%,360px,max(190px,calc((100dvh - 390px)*.5625)))}
+${E} .wd-preview .stage{width:min(100%,360px,calc((var(--mkh) - 165px)*.5625))}
 }`;
   document.head.appendChild(css)
 }
