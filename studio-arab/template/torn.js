@@ -2,6 +2,21 @@
    torn shapes, texts and keyframes read from the After Effects project by torn_extract.py; this is a small player for them.
    The project's paper texture sits in studio-arab/torn/. ---------- */
 const TS_DATA = /* TORNDATA */null;
+/* template 35, "torn paper fashion" (the nine stories of "Torn Paper Fashion Stories.aep"), drawn by the same player */
+const TF_DATA = /* FASHDATA */null;
+const tsHex = (p) => p.map((c) => "#" + c.map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join(""));
+const TF_PALS = [
+  tsHex(TF_DATA.palette),
+  ["#d7263d", "#1f3a8a", "#fbfaf6", "#f4f1ea", "#2b2b2b", "#151515"],
+  ["#1f8a5b", "#f2a7c3", "#fffdf8", "#f6f2ea", "#3a4138", "#14201a"],
+  ["#c2571a", "#8a6a4f", "#fbf5e9", "#f3ecdf", "#4a3b30", "#1f1712"],
+];
+const TF_AR = { "THE NEW": "الأسلوب", FORM: "الجديد", Redefining: "نعيد رسم", modern: "الإطلالة", silhouettes: "العصرية", LUCAS: "ليان", REED: "سالم",
+  "PIECE": "الأساسية", ESSENTIAL: "القطعة", "Crafted for everyday impact.": "صُممت لتفرق كل يوم", "LESS, BUT": "أقل، لكن", LOU: "أعلى", DER: "صوتاً",
+  "Style is not": "الأناقة ليست", "about adding more.": "بإضافة المزيد", "It’s about knowing": "بل بمعرفة", "what to leave out.": "ما تستغني عنه",
+  New: "جديد", Effortless: "بلا تكلّف", Essentials: "الأساسيات", DETAILS: "التفاصيل", "REVEAL ": "تكشف", DISTANCE: "المسافة", TEXTURE: "والخامة", AND: "و", IDENTITY: "الهوية",
+  "THE ": "خمّن", GUESS: "كلمة", MOOD: "المزاج", "Clue:\nLess, but stronger.": "تلميح:\nتُلبس ولا تُشترى", "Type your answer..": "اكتب إجابتك..",
+  RELEASE: "إطلاق جديد", "UP TO": "خصم حتى", "30%": "٣٠٪" };
 const TS_AT = window.__TS_AT || "https://cdn.jsdelivr.net/gh/arobdesign/lab-efek-test@main/studio-arab/torn/";
 const TS_PALS = [
   TS_DATA.palette.map((c) => "#" + c.map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join("")),
@@ -16,23 +31,41 @@ const TS_AR = { "WEEKEND JOURNAL": "يوميات العطلة", COASTAL: "هرو
   "Field Notes": "دفتر الميدان", "Behind The Lens": "خلف العدسة", "Moments that matter.": "لحظات لها معنى", "THE BEST SHOTS\nARE NEVER\nPLANNED": "أجمل اللقطات\nتأتي دائماً\nبلا تخطيط", Thousand: "ألف", Memories: "ذكرى", "WORTH KEEPING": "تستحق الحفظ", "WORDS TO KEEP": "كلمات تبقى", "Collect moments": "اجمع اللحظات", "not things.": "لا الأشياء" };
 /* Arabic titles that have a paper label under them sit a little higher, so the label does not cut the letters */
 const TS_UP = { COASTAL: 0.22, PERSONAL: 0.22, MEMORY: 0.1, "COMING SOON": 0.26 };
-const tsStories = TS_DATA.stories.map((id) => TS_DATA.comps[id]);
-let tsPaper = null, tsReady = null;
-function tsFonts() {
-  return (tsReady ||= (async () => {
+/* the two templates share the player: what differs is listed here */
+const TS_SETS = {
+  33: { data: TS_DATA, pals: TS_PALS, ar: TS_AR, up: TS_UP, pick: "ts", paperFile: "paper.webp", cut: true,
+    names: () => [T("الورق", "Paper"), T("خلفية الصور", "Photo backing"), T("الأبيض", "White"), T("اللون الثاني", "Second"), T("المميز", "Accent"), T("النص", "Ink"), T("الظل", "Shadow")], sw: [0, 1, 4, 5], ink: (p) => [p[4], p[5]],
+    fonts: [["TVina", "vina-sans", 400], ["TSulphur", "sulphur-point", 700]] },
+  34: { data: TF_DATA, pals: TF_PALS, ar: TF_AR, up: { GUESS: 0.3, LOU: 0.12, DER: 0.3, DISTANCE: 0.2 }, pick: "tf", paperFile: "fashion-texture.webp",
+    names: () => [T("اللون الأول", "Main"), T("اللون الثاني", "Second"), T("الأبيض", "White"), T("الورق", "Paper"), T("الرمادي", "Grey"), T("الداكن", "Dark")], sw: [0, 1, 3, 5], ink: (p) => [p[0], p[5]],
+    fonts: [["TSlack", "slackey", 400], ["TInst", "instrument-sans", 600]], imgs: ["b1", "b2", "b3", "b4", "b5", "b6"] },
+};
+for (const s of Object.values(TS_SETS)) s.stories = s.data.stories.map((id) => s.data.comps[id]);
+let TS = TS_SETS[33];
+const tsOn = (i = S.tpl) => i in TS_SETS;
+function tsFonts(set = TS_SETS[S.tpl] || TS_SETS[33]) {
+  return (set.ready ||= (async () => {
     const face = (fam, font, w, sub, range) => new FontFace(fam, `url(https://cdn.jsdelivr.net/npm/@fontsource/${font}@5/files/${font}-${sub}-${w}-normal.woff2)`, { weight: String(w), unicodeRange: range }).load().then((f) => document.fonts.add(f));
     const la = "U+0000-00FF,U+2000-206F", ar = "U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF";
-    const img = new Image(); img.crossOrigin = "anonymous"; img.src = TS_AT + "paper.webp";
-    await Promise.all([face("TVina", "vina-sans", 400, "latin", la), face("TSulphur", "sulphur-point", 700, "latin", la), face("TCairo", "cairo", 700, "arabic", ar), face("TCairo", "cairo", 900, "arabic", ar), face("TLale", "lalezar", 400, "arabic", ar), img.decode().then(() => (tsPaper = img))]);
-  })().catch((e) => { tsReady = null; console.warn("torn paper assets", e); }));
+    const pic = (name) => { const img = new Image(); img.crossOrigin = "anonymous"; img.src = TS_AT + name; return img.decode().then(() => img); };
+    set.img ||= {};
+    await Promise.all([...set.fonts.map(([fam, font, w]) => face(fam, font, w, "latin", la)), face("TCairo", "cairo", 700, "arabic", ar), face("TCairo", "cairo", 900, "arabic", ar), face("TLale", "lalezar", 400, "arabic", ar), pic(set.paperFile).then((i) => (set.paper = i)), ...(set.imgs || []).map((n) => pic(n + ".webp").then((i) => (set.img[n] = i)))]);
+  })().catch((e) => { set.ready = null; console.warn("torn paper assets", e); }));
 }
 /* ---- keyframes ---- */
 function tsBez(x1, x2, y1, y2, u) {
   let lo = 0, hi = 1, s = u; for (let i = 0; i < 24; i++) { s = (lo + hi) / 2; const x = 3 * (1 - s) * (1 - s) * s * x1 + 3 * (1 - s) * s * s * x2 + s * s * s; if (x < u) lo = s; else hi = s; }
   return 3 * (1 - s) * (1 - s) * s * y1 + 3 * (1 - s) * s * s * y2 + s * s * s;
 }
+const tsHash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const tsNoise = (x) => { const i = Math.floor(x), f = x - i, a = tsHash(i), b = tsHash(i + 1); return (a + (b - a) * f * f * (3 - 2 * f)) * 2 - 1; };
 function tsVal(p, t) {
-  if (!p || !p.k) return p;
+  if (!p || !p.k) {
+    if (p && p.wig) return p.v.map((v, j) => v + p.wig[1] * tsNoise(t * p.wig[0] * 2 + j * 17 + v * 0.013));
+    if (p && p.rnd) { const r = p.rnd[0] + (p.rnd[1] - p.rnd[0]) * tsHash(Math.floor(t * 6) + p.v[0]); return p.v.map(() => r); }
+    if (p && p.drift) return p.v.map((v, j) => v + p.drift[j] * t);
+    return p;
+  }
   const k = p.k, first = k[0][0], last = k[k.length - 1][0];
   if (p.loop && t > last && last > first) t = first + ((t - first) % (last - first));
   if (t <= first) return k[0][1]; if (t >= last) return k[k.length - 1][1];
@@ -109,7 +142,7 @@ function tsShadow(g, fx, scale, pal) {
 }
 /* a shape layer, painted once in its own space (its shadow turns with it, as in After Effects) and kept while nothing inside moves */
 const tsSprites = new WeakMap();
-const tsMoves = (o) => Array.isArray(o) ? o.some(tsMoves) : !!o && typeof o === "object" && (!!o.k || Object.values(o).some(tsMoves));
+const tsMoves = (o) => Array.isArray(o) ? o.some(tsMoves) : !!o && typeof o === "object" && (!!(o.k || o.wig || o.rnd || o.drift) || Object.values(o).some(tsMoves));
 function tsShapeLayer(g, l, t, pal) {
   const q = Math.min(2, Math.ceil(tsScale(g) * 20) / 20); if (!q) return;
   l.moves ??= tsMoves(l.shapes);
@@ -134,7 +167,7 @@ function tsWrap(g, str, max) {
 }
 /* lines and size for the words: paragraph text wraps inside its box, and words longer than the original shrink to keep its room */
 function tsLayout(g, d, orig, str) {
-  const tall = d.font.startsWith("Vina"), arabic = /[\u0600-\u06FF]/.test(str), latin = tall ? "400 0px TVina, TCairo, sans-serif" : "700 0px TSulphur, TCairo, sans-serif";
+  const tall = /^(Vina|Slackey)/.test(d.font), arabic = /[\u0600-\u06FF]/.test(str), latin = d.font.startsWith("Slackey") ? "400 0px TSlack, TCairo, sans-serif" : d.font.startsWith("Instrument") ? "600 0px TInst, TCairo, sans-serif" : tall ? "400 0px TVina, TCairo, sans-serif" : "700 0px TSulphur, TCairo, sans-serif";
   const set = (ar, size) => { g.font = (ar ? (tall ? "400 0px TLale, TCairo, sans-serif" : "700 0px TCairo, sans-serif") : latin).replace(" 0px", ` ${size}px`); g.letterSpacing = ar ? "0px" : (d.track / 1000) * size + "px"; };
   const widest = (l) => Math.max(1, ...l.map((s) => g.measureText(s).width)), max = d.box ? d.box[0] * 1.04 : Infinity;
   set(false, d.size); const was = tsWrap(g, orig, max), room = d.box ? max : widest(was) * 1.06;
@@ -150,7 +183,7 @@ function tsText(g, l, t, o, layers) {
   o.text(src.s, l, (str, place) => {
     g.save(); g.textBaseline = "alphabetic"; g.textAlign = "left";
     const F = tsLayout(g, d, src.s, str), { lines, size, lead, arabic } = F;
-    if (arabic) F.y -= (TS_UP[src.s] || 0) * size;
+    if (arabic) F.y -= (TS.up[src.s] || 0) * size;
     g.direction = arabic ? "rtl" : "ltr";
     place?.(d.just === 7413 ? F.x : d.just === 7414 ? F.x - F.width : F.x - F.width / 2, F.y - size, F.width, size * 1.25 + (lines.length - 1) * lead);
     g.fillStyle = l.fx.fill !== undefined ? o.pal[l.fx.fill] : `rgb(${d.fill.map((x) => Math.round(x * 255))})`;
@@ -161,27 +194,47 @@ function tsText(g, l, t, o, layers) {
     lines.forEach((line, row) => {
       const w = g.measureText(line).width, x0 = F.x + (d.just === 7413 ? (arabic ? F.width - w : 0) : d.just === 7414 ? -w : -w / 2), y = F.y + row * lead;
       const at = (s, x) => { g.textAlign = arabic ? "right" : "left"; g.fillText(s, x, y); };
-      if (!d.pop && shown >= 1) return at(line, arabic ? x0 + w : x0);
-      if (arabic && !d.pop) { if (shown > 0) { g.save(); g.beginPath(); g.rect(x0 + w * (1 - shown) - 4, y - size * 1.3, w * shown + 8, size * 2); g.clip(); at(line, x0 + w); g.restore(); } return; }
+      const acin = d.acin, loose = d.pop || acin || d.jit;
+      if (!loose && shown >= 1) return at(line, arabic ? x0 + w : x0);
+      if (arabic && !loose) { if (shown > 0) { g.save(); g.beginPath(); g.rect(x0 + w * (1 - shown) - 4, y - size * 1.3, w * shown + 8, size * 2); g.clip(); at(line, x0 + w); g.restore(); } return; }
       /* letter by letter (Arabic: word by word, so the letters stay joined) */
       const units = arabic ? line.split(" ") : [...line]; let done = "";
       for (const u of units) {
         const before = g.measureText(done).width; done += u; const x = arabic ? x0 + w - before : x0 + before; if (arabic) done += " ";
         const i = ++n, since = t - l.in - (d.pop?.delay || 0) * i, amt = d.pop ? (since >= 0 ? Math.exp(-8 * since) : 1) : 0;
         if ((d.reveal && (i - 1) / total >= shown) || amt > 0.98) continue;
-        g.save(); g.globalAlpha *= 1 - amt; g.textAlign = arabic ? "right" : "left"; g.fillText(u, x + (d.pop?.x || 0) * amt, y + (d.pop?.y || 0) * amt); g.restore();
+        const [sc, al, dy] = tsUnit(d, t - l.in, i - 1, total);
+        if (al <= 0.01) continue;
+        g.save(); g.globalAlpha *= (1 - amt) * al; g.textAlign = arabic ? "right" : "left";
+        if (sc !== 1 || dy) { const mid = x + (arabic ? -0.5 : 0.5) * g.measureText(u).width; g.translate(mid, y + dy); g.scale(sc, sc); g.translate(-mid, -y); }
+        g.fillText(u, x + (d.pop?.x || 0) * amt, y + (d.pop?.y || 0) * amt); g.restore();
       }
     });
     g.restore();
   });
 }
+/* one letter (Arabic: word) of a title: [size, opacity, drop]. acin is Animation Composer's "overshoot" entrance, jit its wiggle preset */
+function tsUnit(d, t, i, n) {
+  let sc = 1, al = 1, dy = 0;
+  if (d.acin) {
+    const [dur, rev, random, freq, py] = d.acin, step = 0.5 / n, span = 1 - step * (n - 1);
+    const at = random ? Array.from({ length: n }, (_, k) => k).sort((a, b) => tsHash(a + 5) - tsHash(b + 5)).indexOf(i) : rev ? n - 1 - i : i;
+    const u = (t / dur - at * step) / span;
+    const r = u <= 0 ? 1 : u >= 1 ? 0 : (Math.cos(u * freq * Math.PI * 2) / Math.exp(u * 4)) * (u < 0.8 ? 1 : 1 - (u - 0.8) / 0.2);
+    sc = 1 - r; al = 1 - Math.max(0, Math.min(1, r)); dy = py * r;
+  }
+  if (d.jit) sc *= 0.95 + 0.1 * tsHash(Math.floor(t * 6) * 31 + i);
+  return [sc, al, dy];
+}
 /* ---- compositions ---- */
 const tsStill = new Map();
+/* is the person of this comp cut out? the social project draws their paper outline as a shape, the fashion one marks the comp */
+const tsSticker = (comp) => TS.cut ? comp.layers.some((l) => l.type === "shape" && /^Vector (99|10\d)$/.test(l.n)) : !!comp.sticker;
 /* the pictures a story asks for, in the order it lists them */
 function tsSlots(comp, out = []) {
   const media = comp.layers.filter((l) => l.type === "media");
-  if (media.length) out.push({ comp, sticker: comp.layers.some((l) => l.type === "shape" && /^Vector (99|10\d)$/.test(l.n)) });
-  comp.layers.forEach((l) => { if (l.type === "comp") tsSlots(TS_DATA.comps[l.src], out); });
+  if (media.length) out.push({ comp, sticker: tsSticker(comp) });
+  comp.layers.forEach((l) => { if (l.type === "comp" && l.on) tsSlots(TS.data.comps[l.src], out); });
   return out;
 }
 function tsDrawLayer(g, comp, l, t, o) {
@@ -189,21 +242,27 @@ function tsDrawLayer(g, comp, l, t, o) {
   if (l.type === "null" || t < l.in - 1e-4 || t >= l.out - 1e-4) return;
   const slot = comp.media && o.slots.findIndex((s) => s.comp === comp);
   /* a cut-out person brings their own paper outline: the outline cut for the sample person is left out */
-  if (l.type === "shape" && comp.sticker && /^Vector (99|10\d)$/.test(l.n) && o.slots.some((s) => s.comp === comp)) return;
+  if (l.type === "shape" && TS.cut && tsSticker(comp) && /^Vector (99|10\d)$/.test(l.n) && o.slots.some((s) => s.comp === comp)) return;
   g.save();
   g.globalAlpha *= tsVal(l.o, t) / 100;
-  if (l.type === "media") { o.media(g, o.slots.findIndex((s) => s.comp === comp), comp.w, comp.h, comp.sticker, o.up); g.restore(); return; }
+  if (l.blend) g.globalCompositeOperation = l.blend;
+  if (l.type === "media") {
+    if (!TS.cut) { const m = tsMatrix(layers, l, t); g.transform(m.a, m.b, m.c, m.d, m.e, m.f); }
+    o.media(g, o.slots.findIndex((s) => s.comp === comp), comp.w, comp.h, tsSticker(comp), o.up); g.restore(); return;
+  }
   const m = tsMatrix(layers, l, t); g.transform(m.a, m.b, m.c, m.d, m.e, m.f);
   if (l.type === "shape") tsShapeLayer(g, l, t, o.pal);
   else if (l.type === "text") tsText(g, l, t, o, layers);
-  else if (l.type === "paper") { if (tsPaper) g.drawImage(tsPaper, 0, 0, l.w, l.h); else { g.fillStyle = "#e9e7e2"; g.fillRect(0, 0, l.w, l.h); } }
+  else if (l.type === "img") { const i = TS.img?.[l.file]; if (i) g.drawImage(i, 0, 0, l.w, l.h); }
+  else if (l.type === "paper") { if (TS.paper) g.drawImage(TS.paper, 0, 0, l.w, l.h); else { g.fillStyle = "#e9e7e2"; g.fillRect(0, 0, l.w, l.h); } }
   else if (l.type === "solid") { g.fillStyle = l.fx.fill !== undefined ? o.pal[l.fx.fill] : `rgb(${l.color.map((x) => Math.round(x * 255))})`; g.fillRect(0, 0, l.w, l.h); }
   else if (l.type === "comp") {
-    const child = TS_DATA.comps[l.src], q = Math.min(1.5, Math.ceil(tsScale(g) * 20) / 20); if (q) {
+    if (l.gray && S.tfGray) g.filter = "grayscale(1)";
+    const child = TS.data.comps[l.src], q = Math.min(1.5, Math.ceil(tsScale(g) * 20) / 20); if (q) {
       if (l.fx.shadow) tsShadow(g, l.fx, tsScale(g), o.pal);
       if (child.still ??= tsIsStill(child)) {
         /* paper sheets: the only change over time is which tiles are showing */
-        const key = l.src + "|" + q + "|" + o.pal.join() + "|" + child.layers.map((c) => +(t - l.st >= c.in && t - l.st < c.out)).join("") + !!tsPaper;
+        const key = S.tpl + l.src + "|" + q + "|" + o.pal.join() + "|" + child.layers.map((c) => +(t - l.st >= c.in && t - l.st < c.out)).join("") + !!TS.paper;
         let c = tsStill.get(key);
         if (!c) { c = document.createElement("canvas"); c.width = Math.ceil(child.w * q); c.height = Math.ceil(child.h * q); const k = c.getContext("2d"); k.scale(q, q); tsComp(k, child, t - l.st, o); tsStill.set(key, c); if (tsStill.size > 24) tsStill.delete(tsStill.keys().next().value); }
         g.drawImage(c, 0, 0, child.w, child.h);
@@ -214,10 +273,9 @@ function tsDrawLayer(g, comp, l, t, o) {
   }
   g.restore();
 }
-const tsIsStill = (c) => c.layers.every((l) => l.type !== "media" && l.type !== "text" && !tsMoves([l.a, l.p, l.s, l.r, l.o, l.shapes]) && (l.type !== "comp" || tsIsStill(TS_DATA.comps[l.src])));
+const tsIsStill = (c) => c.layers.every((l) => l.type !== "media" && l.type !== "text" && !tsMoves([l.a, l.p, l.s, l.r, l.o, l.shapes]) && (l.type !== "comp" || tsIsStill(TS.data.comps[l.src])));
 function tsComp(g, comp, t, o) {
   comp.media ??= comp.layers.some((l) => l.type === "media");
-  comp.sticker ??= comp.media && comp.layers.some((l) => l.type === "shape" && /^Vector (99|10\d)$/.test(l.n));
   for (let i = comp.layers.length - 1; i >= 0; i--) {
     const l = comp.layers[i]; if (!l.on) continue;
     if (l.matte === undefined) { tsDrawLayer(g, comp, l, t, o); continue; }
@@ -229,26 +287,27 @@ function tsComp(g, comp, t, o) {
   }
 }
 /* story n at time t, on a 1080 x 1920 page */
-function tsDraw(g, n, t, o) { const comp = tsStories[n]; tsComp(g, comp, t, { ...o, slots: tsSlots(comp) }); }
+function tsDraw(g, n, t, o) { const comp = TS.stories[n]; tsComp(g, comp, t, { ...o, slots: tsSlots(comp) }); }
 
 /* ---- the studio's side ---- */
 function tsPages(g, t) {
+  TS = TS_SETS[S.tpl];
   const P = pages(); let pi = P.findIndex((p) => t < p.b); if (pi < 0) pi = P.length - 1;
-  const p = P[pi], n = S.ts >= 0 ? S.ts : pi % tsStories.length, a = Math.min(9.95, (t - p.a) * Math.max(1, 4.5 / Math.max(0.5, p.b - p.a))), pal = S.pals[33], src = sources(), mine = src.length && src[0] !== demoM ? src : [];
-  const first = tsStories.slice(0, n).reduce((s, c) => s + tsSlots(c).length, 0);
+  const p = P[pi], n = S[TS.pick] >= 0 ? S[TS.pick] : pi % TS.stories.length, a = Math.min(9.95, (t - p.a) * Math.max(1, 4.5 / Math.max(0.5, p.b - p.a))), pal = S.pals[S.tpl], src = sources(), mine = src.length && src[0] !== demoM ? src : [];
+  const first = TS.stories.slice(0, n).reduce((s, c) => s + tsSlots(c).length, 0);
   g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0); g.fillStyle = pal[0]; g.fillRect(0, 0, W, H);
   tsDraw(g, n, a, {
     pal,
     up: g.canvas === cv || (live && g.canvas.frameBuf && g.canvas.width === cv.width && g.canvas.height === cv.height) ? new DOMMatrix() : null,
-    text: (str, l, fn) => { const { key, str: s, k } = own(`${n}\u2063${str}`); if (!s) return; g.save(); g.scale(k, k); hold(g, key); try { fn(s, (x, y, w, h) => reg(g, key, x, y, w, h)); } finally { release(g); g.restore(); } },
+    text: (str, l, fn) => { const { key, str: s, k } = own(`${n}\u2063${(l.text.ar && (S.segs.length ? /[\u0600-\u06FF]/.test(S.segs[0].text) : UI() !== "en") && l.text.ar) || str}`); if (!s) return; g.save(); g.scale(k, k); hold(g, key); try { fn(s, (x, y, w, h) => reg(g, key, x, y, w, h)); } finally { release(g); g.restore(); } },
     media: (g, i, w, h, sticker, up) => tsMedia(g, `s${n}-${i}`, mine.length ? mine[(first + i) % mine.length] : null, n + i, w, h, sticker, up),
   });
-  if (S.segs.length && !S.capOff) { const s = segAt(t); if (s) caption(g, s, t, [90, 1780, 900, 130, 44], { text: "#fff", accent: pal[4], bg1: pal[5] }); }
+  if (S.segs.length && !S.capOff) { const s = segAt(t); if (s) caption(g, s, t, [90, 1780, 900, 130, 44], { text: "#fff", accent: TS.ink(pal)[0], bg1: TS.ink(pal)[1] }); }
   g.restore();
 }
 /* one picture of a story: a cut-out person gets the torn white outline of the originals; any other picture fills its frame */
 function tsMedia(g, name, auto_, n, w, h, sticker, up) {
-  const key = "33:" + name, m = S.slots[key] || auto_;
+  const key = S.tpl + ":" + name, m = S.slots[key] || auto_;
   if (!sticker) {
     const use = m || otDemo(n, false), p = S.pan[key], z = panZ(1, p, [1, 0.5, 0.4]);
     tsHit(g, up, key, use, 0, 0, w, h, z, 1); return drawMedia(g, use, 0, 0, w, h, z, 1);
@@ -263,6 +322,7 @@ function tsMedia(g, name, auto_, n, w, h, sticker, up) {
     const fit = m ? Math.min((w * 0.96) / iw, (h * 0.97) / ih) : (h * 1.2) / ih, bw = iw * fit * k, bh = ih * fit * k, x = (w - bw) / 2, y = m ? h - bh : h - bh * 0.92;
     tsHit(g, up, key, m || otDemo(n, true), x, y, bw, bh, [k, 0.5, 0.5, p?.dx || 0, p?.dy || 0], 1);
     const sil = tsSil(img), r = Math.max(10, w * 0.018);
+    if (!TS.cut) { g.save(); g.shadowColor = "#0007"; g.shadowBlur = 24; g.drawImage(sil, x, y, bw, bh); g.restore(); }
     for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, j = r * (0.85 + 0.3 * ((i * 7) % 5) / 4); g.drawImage(sil, x + Math.cos(a) * j, y + Math.sin(a) * j, bw, bh); }
     g.drawImage(img, x, y, bw, bh);
   }
@@ -280,8 +340,10 @@ function tsHit(g, up, key, use, x, y, w, h, z, push) {
   const tf = up.multiply(g.getTransform()); HITS.push({ key, w, h, use, z, base: 1, push, q: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([u, v]) => { const q = tf.transformPoint(new DOMPoint(u, v)); return [q.x, q.y]; }) });
 }
 function tsLook() {
-  const pal = S.pals[33], names = [T("الورق", "Paper"), T("خلفية الصور", "Photo backing"), T("الأبيض", "White"), T("اللون الثاني", "Second"), T("المميز", "Accent"), T("النص", "Ink"), T("الظل", "Shadow")];
-  return `<h2>${T("التصميم", "Design")}</h2><div class="tplrow" style="margin-bottom:12px"><button class="btn ${S.ts < 0 ? "pri" : ""}" data-ts="-1">${T("التسعة بالتناوب", "All nine in turn")}</button>${tsStories.map((_, i) => `<button class="btn ${S.ts === i ? "pri" : ""}" data-ts="${i}">${String(i + 1).padStart(2, "0")}</button>`).join("")}</div>
-  <h2>${T("الألوان", "Colours")}</h2><div class="tplrow">${TS_PALS.map((p, i) => `<button class="tplpal ${p.join() === pal.join() ? "on" : ""}" data-p="${i}">${[p[0], p[1], p[4], p[5]].map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("")}</div>
-  <div class="tplrow" style="margin-top:10px">${names.map((n, i) => `<label class="mu"><input type="color" data-c="${i}" value="${pal[i]}"> ${n}</label>`).join("")}</div>`;
+  TS = TS_SETS[S.tpl];
+  const pal = S.pals[S.tpl], names = TS.names(), pick = S[TS.pick];
+  return `<h2>${T("التصميم", "Design")}</h2><div class="tplrow" style="margin-bottom:12px"><button class="btn ${pick < 0 ? "pri" : ""}" data-ts="-1">${T("التسعة بالتناوب", "All nine in turn")}</button>${TS.stories.map((_, i) => `<button class="btn ${pick === i ? "pri" : ""}" data-ts="${i}">${String(i + 1).padStart(2, "0")}</button>`).join("")}</div>
+  <h2>${T("الألوان", "Colours")}</h2><div class="tplrow">${TS.pals.map((p, i) => `<button class="tplpal ${p.join() === pal.join() ? "on" : ""}" data-p="${i}">${TS.sw.map((j) => `<i style="background:${p[j]}"></i>`).join("")}</button>`).join("")}</div>
+  <div class="tplrow" style="margin-top:10px">${names.map((n, i) => `<label class="mu"><input type="color" data-c="${i}" value="${pal[i]}"> ${n}</label>`).join("")}</div>${TS.cut ? "" : `
+  <div class="tplrow" style="margin-top:10px"><label class="mu"><input type="checkbox" data-a="tfGray" ${S.tfGray ? "checked" : ""}> ${T("الصور أبيض وأسود", "Black and white photos")}</label></div>`}`;
 }

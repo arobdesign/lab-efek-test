@@ -1,6 +1,6 @@
 # Torn Paper Social Stories: After Effects project -> torn_data.json (what torn.js draws).
 # usage: python3 torn_extract.py "Torn Paper Social Stories.aep" torn_data.json
-import py_aep, sys, json
+import py_aep, sys, json, re
 pr = py_aep.parse(sys.argv[1]).project
 comps = list(pr.compositions)
 COL = ["Color BG 1", "Color BG 2", "Color 1", "Color 2", "Color 3", "Color 4", "Color 5"]
@@ -12,7 +12,15 @@ def ease(e): return [R(float(e.speed)), R(float(e.influence))]
 def prop(p, dims=None):
     """static value, or {k:[[t,v,out,in,easeIn,easeOut]],loop}"""
     cut = lambda v: v[:dims] if dims and isinstance(v, (list, tuple)) else v
-    if not p.keyframes: return R(cut(p.value))
+    if not p.keyframes:
+        e = (getattr(p, "expression", "") or "") if getattr(p, "expression_enabled", False) else ""
+        m = re.match(r"\s*wiggle\(([\d.]+),\s*([\d.]+)\)", e)
+        if m: return {"v": R(cut(p.value)), "wig": [float(m[1]), float(m[2])]}
+        m = re.search(r"posterizeTime\(6\);\s*s = random\(([\d.]+),([\d.]+)\)", e)
+        if m: return {"v": R(cut(p.value)), "rnd": [float(m[1]), float(m[2])]}
+        m = re.match(r"\s*value \+ \[0, -time\*([\d.]+)\]", e)
+        if m: return {"v": R(cut(p.value)), "drift": [0, -float(m[1])]}
+        return R(cut(p.value))
     ks = [[R(k.time), R(cut(k.value)), int(k.out_interpolation_type), int(k.in_interpolation_type),
            ease(k.in_temporal_ease[0]), ease(k.out_temporal_ease[0])] for k in p.keyframes]
     o = {"k": ks}
@@ -22,6 +30,8 @@ def colour(p):
     if p.expression and p.expression_enabled:
         for i, n in enumerate(COL):
             if '"%s"' % n in p.expression: return i
+        m = re.search(r'effect\("Shape (\d)"\)', p.expression)
+        if m: return int(m[1]) - 1
     return R(p.value[:3])
 def get(g, name):
     for p in g:
@@ -75,7 +85,14 @@ def text(l):
         sel = list(get(an, "ADBE Text Selectors")); pp = get(an, "ADBE Text Animator Properties")
         if not sel: continue
         names = {p.match_name: p for p in pp}
-        if "Expressible" in sel[0].match_name:
+        if an.name.startswith("WIGGLE"): o["jit"] = 1; continue
+        if "Expressible" in sel[0].match_name and an.name.startswith("AC IN"):
+            mk = [k.time for k in (getattr(l.marker, "keyframes", None) or []) if getattr(k.value, "comment", "") == "TR In"]
+            c = {}
+            for e in get(l, "ADBE Effect Parade"):
+                if "MHAC" in e.match_name: c = {x.name: x.value for x in e if hasattr(x, "value") and x.is_modified}
+            if mk: o["acin"] = [R(mk[0] - l.in_point), int(c.get("Reversed Order", 0)), int(c.get("Randomized Order", 0)), c.get("Frequency", 100) / 100, c.get("Position", [0, 0])[1]]
+        elif "Expressible" in sel[0].match_name:
             ex = next((p.expression for p in sel[0] if p.expression and "delay" in p.expression), "")
             if ex:
                 pos = names.get("ADBE Text Position 3D")
@@ -90,6 +107,8 @@ def text(l):
 def leaf(c): return len(c.layers) == 1 and getattr(c.layers[0], "source", None) is not None and c.layers[0].source.name.startswith("DELETE")
 ids = {c.id: "c%d" % i for i, c in enumerate(comps)}
 out = {"comps": {}, "palette": []}
+out_names = {ids[c.id]: c.name for c in comps}
+sticker = set()
 for c in comps:
     if leaf(c): continue
     layers = list(c.layers)
@@ -98,6 +117,9 @@ for c in comps:
     for l in layers:
         o = {"n": l.name, "in": R(l.in_point), "out": R(l.out_point), "st": R(l.start_time), "on": int(bool(l.enabled))}
         t = l.transform
+        bm = getattr(l, "blending_mode", None)
+        if bm is not None and int(bm) == 5227: o["blend"] = "soft-light"
+        if get(l, "ADBE Effect Parade") is not None and any(e.enabled and e.match_name == "ADBE HUE SATURATION" for e in get(l, "ADBE Effect Parade")): o["gray"] = 1
         o["a"] = prop(t.anchor_point, 2); o["p"] = prop(t.position, 2); o["s"] = prop(t.scale, 2); o["r"] = prop(t.rotation); o["o"] = prop(t.opacity)
         if l.parent is not None: o["par"] = idx[l.parent.id]
         if int(l.track_matte_type) != 5012 and l.track_matte_layer is not None: o["matte"] = idx[l.track_matte_layer.id]; o["inv"] = int(int(l.track_matte_type) == 5014)
@@ -110,13 +132,16 @@ for c in comps:
             o["w"], o["h"] = src.width, src.height
             if src.id in ids and leaf(src): o["type"] = "media"
             elif src.id in ids: o["type"] = "comp"; o["src"] = ids[src.id]
-            elif src.name.startswith("Paper"): o["type"] = "paper"
+            elif src.name.startswith("Paper") or src.name == "TEXTURE.png": o["type"] = "paper"
+            elif src.name.lower().startswith("asset"): o["type"] = "img"; o["file"] = "b" + src.name.split()[1].split(".")[0]
             elif src.name.startswith("DELETE"): o["type"] = "media"
             elif hasattr(src, "main_source") and hasattr(src.main_source, "color"):
                 o["type"] = "solid"; o["color"] = R(list(src.main_source.color)[:3])
                 if src.name.startswith(("Control", "CHANGE COLOR")): o["type"] = "null"
             else: o["type"] = "null"
         L.append(o)
+    for o in L:  # a "v2" copy under a picture is its hand-cut paper outline: the studio cuts its own
+        if o["type"] == "comp" and "par" in o and out_names.get(o["src"], "").endswith(" v2"): o["on"] = 0; sticker.add(L[o["par"]]["src"])
     out["comps"][ids[c.id]] = {"name": c.name, "w": c.width, "h": c.height, "d": R(c.duration), "layers": L}
     if c.name == "All Stories":
         out["stories"] = [ids[l.source.id] for l in sorted([l for l in layers if l.name.startswith("Stories")], key=lambda l: l.in_point)]
@@ -124,4 +149,5 @@ for c in comps:
         if l.name.startswith("CHANGE COLOR"):
             E = get(l, "ADBE Effect Parade")
             out["palette"] = [R(get(e, "ADBE Color Control-0001").value[:3]) for e in E]
+for i in sticker: out["comps"][i]["sticker"] = 1
 json.dump(out, open(sys.argv[2], "w"), separators=(",", ":"), ensure_ascii=False)
