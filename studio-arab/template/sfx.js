@@ -12,6 +12,7 @@ function sfxCues() {
     const n = Math.max(1, Math.round((p.b - p.a) / 2.6));
     if (S.tpl !== 30) for (let j = 1; j < n; j++) out.push({ t: p.a + (j * (p.b - p.a)) / n, k: "thock" });
   });
+  if (S.tpl === 32) return [{ t: 0.12, k: "pop" }, ...P.slice(1).map((p) => ({ t: p.a - 0.18, k: "whoosh" })), ...(S.sp.hand ? spTapTimes().map((t) => ({ t, k: "click" })) : [])].filter((c) => c.t >= 0 && c.t < S.dur);
   return out.filter((c) => c.t >= 0 && c.t < S.dur);
 }
 function sfxSynth(ac, out, at, k) {
@@ -28,6 +29,7 @@ function sfxSynth(ac, out, at, k) {
   else if (k === "swish") { noise("bandpass", 4200, 700, 0.36, 1.6); env(0.36, 0.14, 0.36); }
   else if (k === "rise") { noise("highpass", 500, 5200, 0.36, 0.7); env(0.24, 0.32, 0.38); }
   else if (k === "boom") { tone(130, 46, 0.34); env(0.5, 0.008, 0.36); }
+  else if (k === "click") { tone(2100, 900, 0.035); env(0.3, 0.002, 0.05); }
   else if (k === "pop") { tone(760, 330, 0.1); env(0.22, 0.006, 0.13); }
   else { tone(230, 90, 0.09); env(0.2, 0.004, 0.11); }
 }
