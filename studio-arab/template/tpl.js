@@ -65,7 +65,7 @@ function drawMedia(g, m, x, y, w, h, z, push) {
    Page changes move to the start of the nearest sentence, so a sentence is not cut in half. */
 function pages() {
   if (S.tpl === 30) return piPages();
-  if (S.tpl === 31) { const d = S.dur || 30, n = Math.max(1, Math.min(60, Math.round(d / 8))); return Array.from({ length: n }, (_, i) => ({ a: (i * d) / n, b: ((i + 1) * d) / n })); }
+  if (S.tpl === 31) { const d = S.dur || 30, n = Math.max(3, Math.min(60, Math.round(d / 6))); return Array.from({ length: n }, (_, i) => ({ a: (i * d) / n, b: ((i + 1) * d) / n })); }
   if (S.tpl === 32) { const d = S.dur || 30, n = Math.max(1, Math.min(60, Math.round(d / 9))); return Array.from({ length: n }, (_, i) => ({ a: (i * d) / n, b: ((i + 1) * d) / n })); }
   if (S.tpl === 29) { const d = S.dur || 30, n = Math.max(1, Math.min(60, Math.round(d / 8))); return Array.from({ length: n }, (_, i) => ({ a: (i * d) / n, b: ((i + 1) * d) / n })); }
   if (S.tpl === 27) { const d = S.dur || 30, n = Math.max(1, Math.min(60, Math.round(d / 7))); return Array.from({ length: n }, (_, i) => ({ a: (i * d) / n, b: ((i + 1) * d) / n })); }
@@ -4496,7 +4496,7 @@ function badges() {
 function paint() { if (!S.on) return; HITS = []; TXT = []; live = true; try { draw(cg, S.t); } finally { live = false; } badges(); frameSel(); { const e = editing && TXT.filter((h) => h.key === editing).pop(); if (e) { cg.save(); cg.setTransform(1, 0, 0, 1, 0, 0); cg.strokeStyle = "#38bdf8"; cg.lineWidth = 3; cg.setLineDash([10, 6]); cg.beginPath(); e.q.forEach(([x, y], i) => (i ? cg.lineTo(x, y) : cg.moveTo(x, y))); cg.closePath(); cg.stroke(); cg.restore(); } } $('[data-a="seek"]', stage).value = S.dur ? (S.t / S.dur) * 1000 : 0; $('[data-a="tm"]', stage).textContent = fmt(S.t) + " / " + fmt(S.dur || 0); }
 /* PAPERINK */
 /* POSTERS */
-/* ---------- template 31: "year rewind", a poster collage with 2.5D parallax; its loose elements live in posters.js ---------- */
+/* ---------- template 31: "poster, 3 scenes" (year rewind, how to, warning), poster collages with 2.5D parallax that take turns; their loose elements live in posters.js ---------- */
 const PAL31 = [["#ffc63a", "#5a2c17", "#b0622c", "#f1ece0"], ["#57e6ff", "#123a5c", "#2b77a8", "#eef8ff"], ["#ff6fa5", "#471448", "#a83a7d", "#fff0f6"], ["#c8f04b", "#10351f", "#2f7a46", "#f2f8e6"]];
 let rwP = null;
 const rwFonts = () => (rwP ||= window.POSTERS.fonts("https://cdn.jsdelivr.net/npm/@fontsource/", "@5").catch((e) => { rwP = null; console.warn("rewind fonts", e); }));
@@ -4518,14 +4518,15 @@ function rwCut(m) {
   return c.el;
 }
 /* one of the three people of the poster: its own picture if given, else the clip; a tap swaps it, drag and corners move and size it */
-function rwPerson(g, i, w) {
-  const key = "31:p" + i, src = sources(), m = S.slots[key] || src[i % Math.max(1, src.length)], real = !!m && m !== demoM;
+function rwPerson(g, who, w, style = "torn", t = 0) {
+  /* who: 0, 1, 2 are the rewind people; "p3" and "p4" are the person of the how-to and warning scenes (the clip unless swapped) */
+  const i = typeof who === "string" ? 0 : who, key = "31:" + (typeof who === "string" ? who : "p" + who), src = sources(), m = S.slots[key] || src[i % Math.max(1, src.length)], real = !!m && m !== demoM;
   const img = (real && rwCut(m)) || (real ? m.el : otDemo(i, true).el);
-  if (!real) { /* the stand-in silhouette sits in the middle of its picture */ const k = (w * 1.5) / 540; window.POSTERS.person(g, img, 540 * k, "torn"); }
+  if (!real) { /* the stand-in silhouette sits in the middle of its picture */ const k = (w * 1.5) / 540; window.POSTERS.person(g, img, 540 * k, style, t); }
   const iw = img.videoWidth || img.width, ih = img.videoHeight || img.height, p = S.pan[key], k = p?.k ?? 1;
   const bw = real ? Math.min(w, (w * 1.35 * iw) / ih) : w, bh = real ? (bw * ih) / iw : w * 1.3, dx = (p?.dx || 0) * bw, dy = (p?.dy || 0) * bh;
   g.save(); g.translate(dx, dy);
-  if (real) window.POSTERS.person(g, img, bw * k, "torn");
+  if (real) window.POSTERS.person(g, img, bw * k, style, t);
   if (g.canvas === cv || (live && g.canvas.frameBuf && g.canvas.width === cv.width && g.canvas.height === cv.height)) {
     const tf = g.getTransform(), x = (-bw * k) / 2, y = -bh * k;
     HITS.push({ key, w: bw, h: bh, use: real ? m : otDemo(i, true), z: [k, 0.5, 0.5, p?.dx || 0, p?.dy || 0], base: 1, push: 1, q: [[x, y], [x + bw * k, y], [x + bw * k, 0], [x, 0]].map(([u, v]) => { const q = tf.transformPoint(new DOMPoint(u, v)); return [q.x, q.y]; }) });
@@ -4535,16 +4536,16 @@ function rwPerson(g, i, w) {
 /* every text of the poster can be tapped to change its words and size, and dragged */
 function rwEdit(g, def, [x, y, w, h], fn) { const { key, str, k } = own(def); if (!str) return; g.save(); g.scale(k, k); reg(g, key, x, y, w, h); hold(g, key); try { fn(str); } finally { release(g); g.restore(); } }
 function rewindPages(g, t) {
-  const P = pages(), pi = Math.max(0, P.findIndex((p) => t < p.b)), p = P[pi] || P[P.length - 1], a = t - p.a, src = sources(), pics = (src.length ? src : [demo()]).map((m) => m.el), s = segAt(t), pal = S.pals[31], ar = T("ar", "en") === "ar";
+  let pi = pages().findIndex((p) => t < p.b); const P = pages(); if (pi < 0) pi = P.length - 1; const p = P[pi], scene = pi % 3, a = (t - p.a) * pace(p), src = sources(), pics = (src.length ? src : [demo()]).map((m) => m.el), s = segAt(t), pal = S.pals[31], ar = T("ar", "en") === "ar";
   g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
-  window.POSTERS.templates[0].draw(g, a, {
-    ar, dur: Math.max(4, p.b - p.a), pics, pal, edit: rwEdit, person: rwPerson,
-    caption: (g) => { if (!s) return false; caption(g, s, t, [90, 1610, 900, 220, 62], { text: "#fff", accent: pal[0], bg1: "#1c0f0a" }); return true; },
+  window.POSTERS.templates[scene].draw(g, a, {
+    ar, dur: Math.max(4.5, p.b - p.a), pics, pal, edit: rwEdit, person: rwPerson,
+    caption: (g) => { if (!s) return false; caption(g, s, t, scene === 0 ? [90, 1610, 900, 220, 62] : [90, 1520, 900, 220, 62], { text: "#fff", accent: pal[0], bg1: "#1c0f0a" }); return true; },
   });
   g.restore();
 }
 const tplNames0 = () => [T("١ · إبداع نيون", "1 · Neon showcase"), T("٢ · كولاج المجلة", "2 · Magazine collage"), T("٣ · أخبار وإعلانات", "3 · News and announcements"), T("٤ · رياضة وحماس", "4 · Sports"), T("٥ · تسويق ومعلومات", "5 · Marketing insights"), T("٦ · أزياء الشارع", "6 · Street fashion"), T("٧ · مال وأعمال", "7 · Money and business"), T("٨ · مشروع ناشئ", "8 · Startup"), T("٩ · جريء وحيوي", "9 · Vibrant and bold"), T("١٠ · أزياء ريلز", "10 · Fashion reels"), T("١١ · بودكاست", "11 · Podcast"), T("١٢ · إطارات متعددة", "12 · Multi frame"), T("١٣ · قصص رقمية", "13 · Digital stories"), T("١٤ · نفق الشعار", "14 · Logo tunnel"), T("١٥ · ستوريز متحركة", "15 · Kinetic stories")];
-const tplNames = () => [...tplNames0(), T("١٦ · شاشات متعددة", "16 · Multi screen"), T("١٧ · بودكاست توك شو", "17 · Podcast talk show"), T("١٨ · ريلز أزياء", "18 · Fashion reels"), T("١٩ · انتقالات العناصر", "19 · Object transitions"), T("٢٠ · قصص ريترو", "20 · Retro stories"), T("٢١ · بنتو", "21 · Bento"), T("٢٢ · بيكلبول", "22 · Pickleball"), T("٢٣ · تخفيضات أزياء التسعينات", "23 · 90s fashion sale"), T("٢٤ · لوحات المدينة", "24 · Urban billboard"), T("٢٥ · خط سائل", "25 · Liquid typography"), T("٢٦ · هولوغرام الساعة", "26 · Watch hologram"), T("٢٧ · صورة ثلاثية الأبعاد", "27 · 3D photo"), T("٢٨ · عناوين ممطوطة", "28 · Stretched titles"), "", T("٣٠ · مشروع ناشئ ستوري", "30 · Business startup"), T("٣١ · ورق وحبر", "31 · Paper & ink"), T("٣٢ · شريط السنة", "32 · Year rewind"), T("٣٣ · شاشات زجاجية باليد", "33 · Spatial UI with hand")];
+const tplNames = () => [...tplNames0(), T("١٦ · شاشات متعددة", "16 · Multi screen"), T("١٧ · بودكاست توك شو", "17 · Podcast talk show"), T("١٨ · ريلز أزياء", "18 · Fashion reels"), T("١٩ · انتقالات العناصر", "19 · Object transitions"), T("٢٠ · قصص ريترو", "20 · Retro stories"), T("٢١ · بنتو", "21 · Bento"), T("٢٢ · بيكلبول", "22 · Pickleball"), T("٢٣ · تخفيضات أزياء التسعينات", "23 · 90s fashion sale"), T("٢٤ · لوحات المدينة", "24 · Urban billboard"), T("٢٥ · خط سائل", "25 · Liquid typography"), T("٢٦ · هولوغرام الساعة", "26 · Watch hologram"), T("٢٧ · صورة ثلاثية الأبعاد", "27 · 3D photo"), T("٢٨ · عناوين ممطوطة", "28 · Stretched titles"), "", T("٣٠ · مشروع ناشئ ستوري", "30 · Business startup"), T("٣١ · ورق وحبر", "31 · Paper & ink"), T("٣٢ · بوستر ٣ مشاهد", "32 · Poster, 3 scenes"), T("٣٣ · شاشات زجاجية باليد", "33 · Spatial UI with hand")];
 const groups = () => [[T("سوشيال وأزياء", "Social and fashion"), [32, 31, 30, 29, 27, 25, 24, 23, 22, 20, 19, 18, 17, 16, 15, 14, 11, 10, 9, 8, 5, 1, 0]], [T("أعمال وتسويق", "Business and marketing"), [13, 12, 4, 6, 7]], [T("أخبار ورياضة", "News and sports"), [21, 2, 3]]];
 const PANELS = () => [["pick", "🗂️", T("١ · القالب", "1 · Template")], ["media", "⬆️", T("٢ · المقطع", "2 · Your clip")], ["look", "🎨", T("٣ · التصميم", "3 · Design")], ["text", "💬", T("٤ · النص", "4 · Text")]];
 const nextB = (to, label) => `<button class="btn pri tplnext" data-panel="${to}">${label} ${T("←", "→")}</button>`;
@@ -4555,7 +4556,7 @@ function drawThumbs() {
   if (sig !== thumbSig) {
     const keep = { tpl: S.tpl, dur: S.dur, segs: S.segs, pos: S.pos }, c = document.createElement("canvas"); c.width = 216; c.height = 384; const g = c.getContext("2d");
     S.dur = 12; S.segs = []; S.pos = {};
-    try { thumbs = tplNames().map((name, i) => { if (!name) return ""; S.tpl = i; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 216, 384); try { draw(g, i === 32 ? 3.7 : i === 31 ? 4.6 : i === 29 ? 5 : i === 30 ? 2.8 : i === 28 ? 3 : i === 27 ? 2.6 : i === 26 ? 2.4 : i === 25 ? 4.4 : i === 24 ? 3 : i === 23 ? 3 : i === 22 ? 3.2 : i === 21 ? 5 : i === 20 ? 2.6 : i === 19 ? 2.9 : i === 18 ? 2.78 : i === 9 ? 1.9 : i >= 11 ? 3.6 : 4.3); } catch (e) { console.warn("thumbnail", i, e); } return c.toDataURL("image/jpeg", 0.8); }); }
+    try { thumbs = tplNames().map((name, i) => { if (!name) return ""; S.tpl = i; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 216, 384); try { draw(g, i === 32 ? 3.7 : i === 31 ? 3.2 : i === 29 ? 5 : i === 30 ? 2.8 : i === 28 ? 3 : i === 27 ? 2.6 : i === 26 ? 2.4 : i === 25 ? 4.4 : i === 24 ? 3 : i === 23 ? 3 : i === 22 ? 3.2 : i === 21 ? 5 : i === 20 ? 2.6 : i === 19 ? 2.9 : i === 18 ? 2.78 : i === 9 ? 1.9 : i >= 11 ? 3.6 : 4.3); } catch (e) { console.warn("thumbnail", i, e); } return c.toDataURL("image/jpeg", 0.8); }); }
     finally { Object.assign(S, keep); }
     thumbSig = sig;
   }

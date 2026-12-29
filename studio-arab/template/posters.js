@@ -23,6 +23,13 @@
   const noShadow = (g) => { g.shadowColor = "transparent"; g.shadowBlur = 0; g.shadowOffsetY = 0; };
 
   /* ---------- grain and paper, made once ---------- */
+  const sprites = new Map();
+  /* a w x h picture painted once around its middle, then stamped */
+  function sprite(g, key, w, h, fn) {
+    let c = sprites.get(key);
+    if (!c) { c = document.createElement("canvas"); c.width = Math.ceil(w); c.height = Math.ceil(h); const k = c.getContext("2d"); k.translate(w / 2, h / 2); fn(k); sprites.set(key, c); if (sprites.size > 40) sprites.delete(sprites.keys().next().value); }
+    g.drawImage(c, -w / 2, -h / 2, w, h);
+  }
   const cache = {};
   function canvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
   function grain() {
@@ -64,18 +71,20 @@
     return m[color].c;
   }
   /* drawn w wide, its bottom middle at (0,0); style: torn (paper edge), sketch (yellow pencil line), glow */
+  const rims = new WeakMap();
   function person(g, img, w, style, t = 0) {
-    if (!img) return; const h = (w * img.height) / img.width, x = -w / 2, y = -h;
-    g.save();
-    if (style === "torn") {
-      const s = silhouette(img, "#f3efe6"); shadow(g, 40, 14); g.drawImage(s, x, y, w, h); noShadow(g);
-      for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU, r = 11 + rnd(i + 3) * 9; g.drawImage(s, x + Math.cos(a) * r, y + Math.sin(a) * r, w, h); }
-    } else if (style === "sketch") {
-      const s = silhouette(img, "#ffd93b"), j = Math.floor(t * 8);
-      for (let i = 0; i < 20; i++) { const a = (i / 20) * TAU, r = 14 + rnd(i + j) * 4; g.drawImage(s, x + Math.cos(a) * r, y + Math.sin(a) * r, w, h); }
-      const k = silhouette(img, "#0b1518"); for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; g.drawImage(k, x + Math.cos(a) * 8, y + Math.sin(a) * 8, w, h); }
-    } else if (style === "glow") { shadow(g, 70, 0, "rgba(255,170,60,.85)"); g.drawImage(img, x, y, w, h); noShadow(g); }
-    g.drawImage(img, x, y, w, h); g.restore();
+    if (!img) return; const h = (w * img.height) / img.width, v = img._v || 0, j = style === "sketch" ? Math.floor(t * 8) % 3 : 0, key = style + j + ":" + Math.round(w);
+    let m = rims.get(img); if (!m) rims.set(img, (m = {}));
+    let r = m[key];
+    if (!r || r.v !== v) {
+      const pad = 90, c = r?.c || canvas(1, 1); c.width = Math.ceil((w + pad * 2) / 2); c.height = Math.ceil((h + pad * 2) / 2); const k = c.getContext("2d"); k.setTransform(0.5, 0, 0, 0.5, pad / 2, pad / 2);
+      const ring = (color, n, rad) => { const sil_ = silhouette(img, color); for (let i = 0; i < n; i++) { const a = (i / n) * TAU, d = rad(i); k.drawImage(sil_, Math.cos(a) * d, Math.sin(a) * d, w, h); } };
+      if (style === "torn") { k.save(); shadow(k, 20, 7); k.drawImage(silhouette(img, "#f3efe6"), 0, 0, w, h); k.restore(); ring("#f3efe6", 22, (i) => 11 + rnd(i + 3) * 9); }
+      else if (style === "sketch") { ring("#ffd93b", 16, (i) => 14 + rnd(i + j) * 4); ring("#0b1518", 12, () => 8); }
+      else if (style === "glow") { k.save(); shadow(k, 36, 0, "rgba(255,170,60,.85)"); k.drawImage(silhouette(img, "#c9772e"), 0, 0, w, h); k.restore(); }
+      m[key] = r = { c, v, pad };
+    }
+    g.drawImage(r.c, -w / 2 - r.pad, -h - r.pad, r.c.width * 2, r.c.height * 2); g.drawImage(img, -w / 2, -h, w, h);
   }
 
   /* ---------- elements ---------- */
@@ -83,7 +92,7 @@
   const el = (id, tpl, en, ar, box, def, draw) => { E.push({ id, tpl, en, ar, box, def, draw }); };
   const byId = (id) => E.find((e) => e.id === id);
   const L = (o, k) => (o.ar ? o[k + "_ar"] ?? o[k] : o[k]);
-  const HIT = { "rw-year": [780, 390, 0], "rw-label": [620, 130, 0], "rw-note": [360, 210, 35], "rw-stat": [380, 200, 0], "rw-scribble": [400, 250, 0], caption: [900, 180, 0] };
+  const HIT = { "rw-year": [780, 390, 0], "rw-label": [620, 130, 0], "rw-note": [360, 210, 35], "rw-stat": [380, 200, 0], "rw-scribble": [400, 250, 0], caption: [900, 180, 0], "rec-badge": [260, 140, 0], "rec-title": [880, 520, 0], "rec-sub": [820, 150, 0], brand: [300, 150, 0], "wr-brush": [740, 280, 0], "wr-big": [780, 300, 0], "wr-strip": [640, 170, 0], tag: [280, 130, 0] };
   function use(g, id, t, o) {
     const e = byId(id), p = Object.assign({}, e.def, o), b = HIT[id];
     if (!p.edit || !b) return e.draw(g, t, p);
@@ -169,7 +178,7 @@
   };
   el("q-3d", "howto", "Gold 3D question mark", "علامة استفهام ذهبية 3D", [240, 320], { size: 300, rot: 0 }, (g, t, o) => {
     const p = back(t / 0.55); if (!p) return; g.save(); g.scale(p, p); g.rotate(o.rot + 0.09 * Math.sin(t * 2.2 + o.rot * 9)); g.translate(0, 9 * Math.sin(t * 2.6 + o.rot * 5)); if (o.ar) g.scale(-1, 1);
-    extrude(g, qShape(o.size), o.size * 0.085, "#ffe866", "#d99a06", "#8a5a02", o.size, o.size * 0.035); g.restore();
+    sprite(g, "q" + o.size, o.size * 1.5, o.size * 1.8, (k) => extrude(k, qShape(o.size), o.size * 0.085, "#ffe866", "#d99a06", "#8a5a02", o.size, o.size * 0.035)); g.restore();
   });
   el("spark", "howto", "Hand-drawn attention lines", "خطوط انتباه مرسومة", [200, 200], { color: "#ffd93b" }, (g, t, o) => {
     const p = out(t / 0.4), j = 1 + 0.06 * Math.sin(t * 9); g.scale(j, j);
@@ -185,10 +194,11 @@
 
   /* --- warning --- */
   el("wr-brush", "warning", "Brush-painted top word", "كلمة علوية بفرشاة", [760, 320], { text: "BAD", text_ar: "احذر", color: "#ffc928" }, (g, t, o) => {
-    const str = L(o, "text"), p = out(t / 0.55); if (!p) return; g.save(); g.rotate(-0.045); g.beginPath(); const rtl = isAr(str); g.rect(rtl ? 450 - 900 * p : -450, -240, 900 * p, 480); g.clip(); shadow(g, 14, 10); const px = write(g, str, 0, 0, "brush", 280, o.color, 720); noShadow(g);
-    const c = cache.ink || (cache.ink = canvas(900, 420)), k = c.getContext("2d"); k.clearRect(0, 0, 900, 420); k.direction = rtl ? "rtl" : "ltr"; k.textAlign = "center"; k.textBaseline = "middle"; k.font = font("brush", px); k.fillStyle = "#000"; k.fillText(str, 450, 210);
-    k.globalCompositeOperation = "source-in"; for (let i = 0; i < 420; i++) { k.fillStyle = "rgba(120,62,0,.55)"; k.fillRect(rnd(i) * 900, rnd(i + 900) * 420, 2 + rnd(i + 5) * 5, 2 + rnd(i + 8) * 9); } k.globalCompositeOperation = "source-over";
-    g.drawImage(c, -450, -210); g.restore();
+    const str = L(o, "text"), p = out(t / 0.55); if (!p) return; g.save(); g.rotate(-0.045); g.beginPath(); const rtl = isAr(str); g.rect(rtl ? 450 - 900 * p : -450, -240, 900 * p, 480); g.clip();
+    sprite(g, "brush" + str + o.color, 900, 480, (k) => { shadow(k, 14, 10); const px = write(k, str, 0, 0, "brush", 280, o.color, 720); noShadow(k);
+      const c = canvas(900, 420), x = c.getContext("2d"); x.direction = rtl ? "rtl" : "ltr"; x.textAlign = "center"; x.textBaseline = "middle"; x.font = font("brush", px); x.fillStyle = "#000"; x.fillText(str, 450, 210);
+      x.globalCompositeOperation = "source-in"; for (let i = 0; i < 420; i++) { x.fillStyle = "rgba(120,62,0,.55)"; x.fillRect(rnd(i) * 900, rnd(i + 900) * 420, 2 + rnd(i + 5) * 5, 2 + rnd(i + 8) * 9); } k.drawImage(c, -450, -210); });
+    g.restore();
   });
   el("wr-big", "warning", "Huge white word", "كلمة كبيرة بيضاء", [800, 330], { text: "AUDIO", text_ar: "الضجيج" }, (g, t, o) => {
     const p = back(t / 0.45); if (!p) return; g.save(); g.scale(2 - p, 2 - p); g.globalAlpha *= clamp(p * 1.4); shadow(g, 30, 16); g.direction = isAr(L(o, "text")) ? "rtl" : "ltr";
@@ -201,17 +211,19 @@
   const tri = (s) => (g) => { const r = s * 0.1, P = [[0, -0.48 * s], [0.52 * s, 0.4 * s], [-0.52 * s, 0.4 * s]]; g.beginPath(); g.moveTo((P[0][0] + P[2][0]) / 2, (P[0][1] + P[2][1]) / 2); for (let i = 0; i < 3; i++) g.arcTo(...P[i], ...P[(i + 1) % 3], r); g.closePath(); };
   el("warn-3d", "warning", "3D warning triangle", "مثلث تحذير 3D", [320, 300], { size: 280, rot: 0 }, (g, t, o) => {
     const p = back(t / 0.55); if (!p) return; const s = o.size; g.save(); g.scale(p, p); g.rotate(o.rot + 0.07 * Math.sin(t * 2.4 + o.rot * 7)); g.translate(0, 10 * Math.sin(t * 2 + o.rot * 3));
+    sprite(g, "tri" + s, s * 1.6, s * 1.6, (g) => {
     extrude(g, tri(s), s * 0.09, "#ffd93b", "#f0a000", "#9a5b00", s);
-    g.fillStyle = "#3a2312"; g.beginPath(); g.moveTo(-0.065 * s, -0.17 * s); g.quadraticCurveTo(0, -0.23 * s, 0.065 * s, -0.17 * s); g.lineTo(0.032 * s, 0.13 * s); g.quadraticCurveTo(0, 0.16 * s, -0.032 * s, 0.13 * s); g.closePath(); g.fill(); g.beginPath(); g.arc(0, 0.25 * s, 0.062 * s, 0, TAU); g.fill(); g.restore();
+    g.fillStyle = "#3a2312"; g.beginPath(); g.moveTo(-0.065 * s, -0.17 * s); g.quadraticCurveTo(0, -0.23 * s, 0.065 * s, -0.17 * s); g.lineTo(0.032 * s, 0.13 * s); g.quadraticCurveTo(0, 0.16 * s, -0.032 * s, 0.13 * s); g.closePath(); g.fill(); g.beginPath(); g.arc(0, 0.25 * s, 0.062 * s, 0, TAU); g.fill();
+    }); g.restore();
   });
   el("x-3d", "warning", "3D red X button", "زر خطأ أحمر 3D", [260, 280], { size: 240 }, (g, t, o) => {
     const p = back(t / 0.5); if (!p) return; const s = o.size; g.save(); g.scale(p, p); g.translate(0, 8 * Math.sin(t * 2.8));
-    extrude(g, (c) => { c.beginPath(); c.arc(0, 0, s / 2, 0, TAU); }, s * 0.09, "#ff6a5c", "#b90f14", "#5a070c", s);
+    sprite(g, "x" + s, s * 1.6, s * 1.6, (k) => extrude(k, (c) => { c.beginPath(); c.arc(0, 0, s / 2, 0, TAU); }, s * 0.09, "#ff6a5c", "#b90f14", "#5a070c", s));
     g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = s * 0.03; g.beginPath(); g.arc(0, 0, s * 0.38, 0, TAU); g.stroke();
     g.strokeStyle = "#fff"; g.lineWidth = s * 0.09; g.lineCap = "round"; const k = s * 0.14; g.rotate((1 - out((t - 0.2) / 0.4)) * 2); g.beginPath(); g.moveTo(-k, -k); g.lineTo(k, k); g.moveTo(k, -k); g.lineTo(-k, k); g.stroke(); g.restore();
   });
   el("tape", "warning", "Moving hazard tape", "شريط تحذير متحرك", [1080, 200], { len: 1500, angle: 0.3, dir: 1 }, (g, t, o) => {
-    const p = out(t / 0.6); if (!p) return; const w = o.len, h = 108; g.save(); g.rotate(o.angle); g.translate((1 - p) * -w * o.dir, 0); shadow(g, 24, 12); g.fillStyle = "#ffc420"; g.fillRect(-w / 2, -h / 2, w, h); noShadow(g);
+    const p = out(t / 0.6); if (!p) return; const w = o.len, h = 108; g.save(); g.rotate(o.angle); g.translate((1 - p) * -w * o.dir, 0); g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(-w / 2 + 4, -h / 2 + 14, w, h); g.fillStyle = "#ffc420"; g.fillRect(-w / 2, -h / 2, w, h);
     g.beginPath(); g.rect(-w / 2, -h / 2, w, h); g.clip(); g.fillStyle = "#1d1610"; const off = (((t * 60 * o.dir) % 130) + 130) % 130;
     for (let x = -w / 2 - 260 + off; x < w / 2 + 130; x += 130) { g.beginPath(); g.moveTo(x, h / 2); g.lineTo(x + 62, h / 2); g.lineTo(x + 62 + h, -h / 2); g.lineTo(x + h, -h / 2); g.closePath(); g.fill(); }
     g.restore();
@@ -235,9 +247,19 @@
     const n = grain(), ox = Math.floor(rnd(Math.floor(t * 12)) * 40), oy = Math.floor(rnd(Math.floor(t * 12) + 9) * 40); g.save(); g.globalAlpha = 0.55; g.drawImage(n, -ox * 4, -oy * 4, W + 160, H + 160); g.restore();
   }
   function bottomFade(g, color, from = 1400) { const gr = g.createLinearGradient(0, from, 0, H); gr.addColorStop(0, color + "00"); gr.addColorStop(1, color + "f0"); g.fillStyle = gr; g.fillRect(-80, from, W + 160, H - from + 80); }
-  function soft(g, px, fn) { g.save(); if ("filter" in g) g.filter = `blur(${px}px)`; fn(); g.restore(); }
+  function soft(g, px, fn, key) {
+    let c = sprites.get(key);
+    if (!c) { const k = 1 / Math.max(2, px); c = canvas(Math.round((W + 240) * k), Math.round((H + 240) * k)); const x = c.getContext("2d"); x.setTransform(k, 0, 0, k, 120 * k, 120 * k); fn(x); sprites.set(key, c); }
+    g.drawImage(c, -120, -120, W + 240, H + 240);
+  }
 
   const T = [];
+  /* a near object, out of focus: painted small once, stamped large, popping in and floating */
+  function blurred(g, x, y, size, key, t, fn) {
+    const p = back(t / 0.55); if (!p) return; let c = sprites.get(key);
+    if (!c) { c = canvas(size / 4, size / 4); const k = c.getContext("2d"); k.setTransform(0.25, 0, 0, 0.25, size / 8, size / 8); fn(k); sprites.set(key, c); }
+    g.save(); g.translate(x, y + 9 * Math.sin(t * 2.3)); g.scale(p, p); g.drawImage(c, -size / 2, -size / 2, size, size); g.restore();
+  }
   const cards = new WeakMap();
   function drawCard(g, img, tilt) {
     let c = img && cards.get(img);
@@ -267,7 +289,7 @@
     } });
   T.push({ id: "howto", en: "How to (camera)", ar: "كيف تصوّر", elements: ["rec-frame", "rec-badge", "rec-title", "q-3d", "spark", "rec-sub", "brand"],
     draw(g, t, d) {
-      const C = cam(t, d.dur), o = { ar: d.ar };
+      const C = cam(t, d.dur), o = { ar: d.ar, edit: d.edit };
       g.fillStyle = "#06131a"; g.fillRect(0, 0, W, H);
       layer(g, C, 0.12, () => {
         for (let i = -2; i < 24; i++) { const x = i * 52 + Math.sin(t * 0.8 + i) * 5, gr = g.createLinearGradient(x, 0, x + 52, 0), k = 0.4 + 0.6 * rnd(i + 2); gr.addColorStop(0, "rgba(10,52,70,.9)"); gr.addColorStop(0.5, `rgba(${30 * k},${150 * k},${178 * k},.95)`); gr.addColorStop(1, "rgba(8,38,54,.9)"); g.fillStyle = gr; g.fillRect(x, -60, 53, H + 120); }
@@ -275,33 +297,33 @@
       });
       const top = g.createLinearGradient(0, 0, 0, 800); top.addColorStop(0, "rgba(3,8,11,.95)"); top.addColorStop(1, "rgba(3,8,11,0)"); g.fillStyle = top; g.fillRect(0, 0, W, 800);
       layer(g, C, 0.35, () => at(g, 870, 960, 1, () => use(g, "q-3d", t - 1.3, { ar: d.ar, size: 390, rot: 0.14 })));
-      layer(g, C, 0.65, () => at(g, 540, 2020 + (1 - out((t - 0.2) / 0.7)) * 800, 1, () => person(g, d.people[0], 1010, "sketch", t)));
+      layer(g, C, 0.65, () => at(g, 540, 2020 + (1 - out((t - 0.2) / 0.7)) * 800, 1, () => (d.person ? d.person(g, "p3", 1010, "sketch", t) : person(g, d.people[0], 1010, "sketch", t))));
       layer(g, C, 0.5, () => at(g, 540, 620, 1, () => use(g, "rec-title", t - 0.7, o)));
       bottomFade(g, "#03090c", 1330);
       layer(g, C, 1.0, () => { at(g, 180, 1150, 1, () => use(g, "q-3d", t - 1.55, { ar: d.ar, size: 300, rot: -0.2 })); at(g, 150, 900, 1, () => use(g, "spark", t - 1.9, o)); at(g, 900, 300, 1, () => use(g, "q-3d", t - 1.8, { ar: d.ar, size: 140, rot: 0.25 })); });
-      layer(g, C, 1.5, () => soft(g, 3, () => at(g, 885, 1400, 1, () => use(g, "q-3d", t - 2.05, { ar: d.ar, size: 230, rot: 0.1 }))));
-      layer(g, C, 0.9, () => { at(g, 540, 1585, 1, () => use(g, "rec-sub", t - 1.9, o)); at(g, 540, 1765, 0.9, () => use(g, "brand", t - 2.5, o)); });
+      layer(g, C, 1.5, () => blurred(g, 885, 1400, 420, "fq" + d.ar, t - 2.05, (k) => use(k, "q-3d", 9, { ar: d.ar, size: 230, rot: 0.1 })));
+      layer(g, C, 0.9, () => { if (d.caption?.(g)) return; at(g, 540, 1585, 1, () => use(g, "rec-sub", t - 1.9, o)); at(g, 540, 1765, 0.9, () => use(g, "brand", t - 2.5, o)); });
       g.fillStyle = "rgba(0,0,0,.2)"; for (let y = 0; y < H; y += 9) g.fillRect(0, y, W, 3);
       layer(g, C, 0.2, () => { at(g, 540, 960, 1, () => use(g, "rec-frame", t, o)); at(g, 540, 200, 1, () => use(g, "rec-badge", t - 0.3, o)); });
       finish(g, t, 0.6);
     } });
   T.push({ id: "warning", en: "Warning", ar: "تحذير", elements: ["wr-brush", "wr-big", "wr-strip", "warn-3d", "x-3d", "tape", "tag", "cross"],
     draw(g, t, d) {
-      const C = cam(t, d.dur), o = { ar: d.ar };
+      const C = cam(t, d.dur), o = { ar: d.ar, edit: d.edit };
       g.fillStyle = "#1a0b07"; g.fillRect(0, 0, W, H);
       layer(g, C, 0.12, () => {
         const sky = g.createRadialGradient(780, 850, 40, 600, 1000, 1100); sky.addColorStop(0, "#ffb060"); sky.addColorStop(0.3, "#b0481c"); sky.addColorStop(1, "#1a0905"); g.fillStyle = sky; g.fillRect(-60, -60, W + 120, H + 120);
-        soft(g, 5, () => { for (let i = 0; i < 14; i++) { const left = i % 2 === 0, w = 70 + rnd(i) * 90, x = left ? rnd(i + 3) * 330 - 60 : W - rnd(i + 4) * 330, y = 520 + rnd(i + 8) * 500; g.fillStyle = `rgba(30,9,5,${0.5 + rnd(i + 2) * 0.35})`; g.fillRect(x, y, w, H); for (let k = 0; k < 9; k++) { g.fillStyle = "rgba(255,170,80,.55)"; g.fillRect(x + 14, y + 40 + k * 82, 16, 26); } } });
+        soft(g, 5, (k) => { for (let i = 0; i < 14; i++) { const left = i % 2 === 0, w = 70 + rnd(i) * 90, x = left ? rnd(i + 3) * 330 - 60 : W - rnd(i + 4) * 330, y = 520 + rnd(i + 8) * 500; k.fillStyle = `rgba(30,9,5,${0.5 + rnd(i + 2) * 0.35})`; k.fillRect(x, y, w, H); for (let n = 0; n < 9; n++) { k.fillStyle = "rgba(255,170,80,.55)"; k.fillRect(x + 14, y + 40 + n * 82, 16, 26); } } }, "city");
         g.save(); g.globalCompositeOperation = "lighter"; for (let i = 0; i < 5; i++) { g.fillStyle = "rgba(255,190,110,.06)"; g.beginPath(); g.moveTo(1180, 380); g.lineTo(150 + i * 190 + Math.sin(t + i) * 40, H); g.lineTo(240 + i * 190 + Math.sin(t + i) * 40, H); g.fill(); } g.restore();
       });
       const top = g.createLinearGradient(0, 0, 0, 820); top.addColorStop(0, "rgba(14,6,4,.97)"); top.addColorStop(1, "rgba(14,6,4,0)"); g.fillStyle = top; g.fillRect(0, 0, W, 820);
       layer(g, C, 0.35, () => { at(g, 860, 1010, 1, () => use(g, "tape", t - 0.6, { angle: -0.62, len: 900, dir: -1 })); at(g, 200, 1290, 1, () => use(g, "tape", t - 0.75, { angle: -0.62, len: 800, dir: 1 })); });
       layer(g, C, 0.5, () => { at(g, 540, 505, 1, () => use(g, "wr-big", t - 0.75, o)); at(g, 530, 275, 1, () => use(g, "wr-brush", t - 0.35, o)); at(g, 560, 725, 1, () => use(g, "wr-strip", t - 1.25, o)); at(g, 895, 250, 1, () => use(g, "cross", t - 1.5, o)); });
-      layer(g, C, 0.75, () => at(g, 540, 1975 + (1 - out((t - 0.15) / 0.7)) * 800, 1, () => person(g, d.people[0], 930, "glow")));
+      layer(g, C, 0.75, () => at(g, 540, 1975 + (1 - out((t - 0.15) / 0.7)) * 800, 1, () => (d.person ? d.person(g, "p4", 930, "glow", t) : person(g, d.people[0], 930, "glow"))));
       bottomFade(g, "#220a08", 1400);
-      layer(g, C, 0.95, () => { at(g, 140, 420, 1, () => use(g, "warn-3d", t - 1.55, { size: 200, rot: -0.2 })); at(g, 865, 870, 1, () => use(g, "x-3d", t - 1.75, { size: 250 })); at(g, 180, 1130, 1, () => use(g, "x-3d", t - 1.95, { size: 165 })); at(g, 165, 940, 1, () => use(g, "tag", t - 2.1, o)); at(g, 900, 1180, 1, () => use(g, "tag", t - 2.35, { ar: d.ar, text: "ECHO|FAIL", text_ar: "صدى|مزعج" })); });
-      layer(g, C, 1.1, () => at(g, 540, 1665, 1, () => use(g, "caption", t - 2.2, { ar: d.ar, text: "SOUND MATTERS MORE|THAN YOU THINK", text_ar: "الصوت أهم|مما تتوقع" })));
-      layer(g, C, 1.55, () => { at(g, 120, 1850, 1.15, () => use(g, "tape", t - 1.0, { angle: 0.42, len: 900, dir: 1 })); soft(g, 4, () => at(g, 955, 1800, 1, () => use(g, "warn-3d", t - 1.9, { size: 420, rot: 0.3 }))); });
+      layer(g, C, 0.95, () => { at(g, 140, 420, 1, () => use(g, "warn-3d", t - 1.55, { size: 200, rot: -0.2 })); at(g, 865, 870, 1, () => use(g, "x-3d", t - 1.75, { size: 250 })); at(g, 180, 1130, 1, () => use(g, "x-3d", t - 1.95, { size: 165 })); at(g, 165, 940, 1, () => use(g, "tag", t - 2.1, o)); at(g, 900, 1180, 1, () => use(g, "tag", t - 2.35, { ...o, text: "ECHO|FAIL", text_ar: "صدى|مزعج" })); });
+      layer(g, C, 1.1, () => d.caption?.(g) || at(g, 540, 1665, 1, () => use(g, "caption", t - 2.2, { ...o, text: "SOUND MATTERS MORE|THAN YOU THINK", text_ar: "الصوت أهم|مما تتوقع" })));
+      layer(g, C, 1.55, () => { at(g, 120, 1850, 1.15, () => use(g, "tape", t - 1.0, { angle: 0.42, len: 900, dir: 1 })); blurred(g, 955, 1800, 720, "ft", t - 1.9, (k) => use(k, "warn-3d", 9, { size: 420, rot: 0.3 })); });
       finish(g, t, 0.5);
     } });
 
