@@ -4,6 +4,9 @@ src,dst=sys.argv[1],sys.argv[2]; here=pathlib.Path(__file__).parent
 s=open(src,encoding='utf-8',newline='').read()
 m=re.search(r'window\.__WDGZ="([A-Za-z0-9+/=]+)"',s); page=gzip.decompress(base64.b64decode(m.group(1))).decode()
 page=re.sub(r'<script type="module" data-swtpl>.*?</script>','',page,flags=re.S)
+# a new clip on the Templates page must not ask where the cartoon should play (that is for Talk to cartoon only)
+ask='if (to !== file || !pt || !pe("#finfo").textContent) return;'
+if ask+' if (document.body.classList.contains("tplmode")) return;' not in page: assert page.count(ask)==1, 'place question not found'; page=page.replace(ask,ask+' if (document.body.classList.contains("tplmode")) return;')
 logo='data:image/svg+xml;base64,'+base64.b64encode((here/'logo.svg').read_bytes()).decode()
 js=(here/'tpl.js').read_text().replace('/* MATTE */',(here/'matte.js').read_text()).replace('/* PAPERINK */',(here/'paperink.js').read_text()).replace('/* SPATIAL */',(here/'spatial.js').read_text()).replace('/* TPLSFX */',(here/'sfx.js').read_text()).replace('/* POSTERS */',(here/'posters.js').read_text()).replace('/* TORN */',(here/'torn.js').read_text().replace('/* TORNDATA */null',(here/'torn_data.json').read_text()).replace('/* FASHDATA */null',(here/'tornfash_data.json').read_text())).replace('__LOGO__',logo); assert '</script' not in js
 # tpl.js runs inside one function, where a second declaration of a name silently replaces the first (it broke the neon template once)

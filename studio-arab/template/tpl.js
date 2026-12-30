@@ -145,6 +145,7 @@ function auto(str) {
   if (S.tpl === 27) { const [d, w] = str.split("\u2063"); return stWord(+d - 1, w); }
   if (S.tpl === 29) return bzWord(str.split("\u2063")[1]);
   if (S.tpl === 32) return spWord(str);
+  if (S.tpl === 31) return str.slice(str.indexOf("\u2063") + 1);
   if (tsOn()) { const w = str.split("\u2063")[1], arabic = S.segs.length ? /[\u0600-\u06FF]/.test(S.segs[0].text) : UI() !== "en"; return (arabic && TS_SETS[S.tpl].ar[w]) || w; }
   if (S.tpl !== 14 || !S.segs.length) return str;
   /* the two invitations stay invitations, in the script of the speech */
@@ -4555,12 +4556,12 @@ function rwPerson(g, who, w, style = "torn", t = 0) {
   g.restore();
 }
 /* every text of the poster can be tapped to change its words and size, and dragged */
-function rwEdit(g, def, [x, y, w, h], fn) { const { key, str, k } = own(def); if (!str) return; g.save(); g.scale(k, k); reg(g, key, x, y, w, h); hold(g, key); try { fn(str); } finally { release(g); g.restore(); } }
+function rwEdit(g, def, [x, y, w, h], fn, page) { const { key, str, k } = own(page + "\u2063" + def); if (!str) return; g.save(); g.scale(k, k); reg(g, key, x, y, w, h); hold(g, key); try { fn(str); } finally { release(g); g.restore(); } }
 function rewindPages(g, t) {
   let pi = pages().findIndex((p) => t < p.b); const P = pages(); if (pi < 0) pi = P.length - 1; const p = P[pi], scene = pi % 3, a = (t - p.a) * pace(p), src = sources(), pics = (src.length ? src : [demo()]).map((m) => m.el), s = segAt(t), pal = S.pals[31], ar = T("ar", "en") === "ar";
   g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
   window.POSTERS.templates[scene].draw(g, a, {
-    ar, dur: Math.max(4.5, p.b - p.a), pics, pal, edit: rwEdit, person: rwPerson,
+    ar, dur: Math.max(4.5, p.b - p.a), pics, pal, edit: (g, def, box, fn) => rwEdit(g, def, box, fn, pi), person: rwPerson,
     caption: (g) => { if (!s) return false; caption(g, s, t, scene === 0 ? [90, 1610, 900, 220, 62] : [90, 1520, 900, 220, 62], { text: "#fff", accent: pal[0], bg1: "#1c0f0a" }); return true; },
   });
   g.restore();
@@ -4750,16 +4751,31 @@ $('[data-a="seek"]', stage).oninput = (e) => seek((e.target.value / 1000) * (S.d
 function wav16k() { const sr = 16000, n = Math.floor(Math.min(S.dur, 300) * sr), a = S.buf.getChannelData(0), r = S.buf.sampleRate / sr, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
   for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, a[Math.floor(i * r)] || 0)) * 32767, true); return b; }
-const PROMPT = () => `Transcribe this clip for on-screen captions. Write the words exactly as spoken, in the language spoken (Arabic in Arabic script; do not translate). Split into short sentences of at most 9 words, in time order. For each give start and end in seconds, text, kw (the single most important word, copied exactly from text) and wt (start time in seconds of every word of text, same count as the words). Also give titles: 8 different short headlines of 1 or 2 words each about what is said, in the language spoken, most important first; never invent prices, discounts or numbers. The clip is ${S.dur.toFixed(1)} seconds long.`;
-const SCHEMA = { type: "OBJECT", properties: { segments: { type: "ARRAY", items: { type: "OBJECT", properties: { start: { type: "NUMBER" }, end: { type: "NUMBER" }, text: { type: "STRING" }, kw: { type: "STRING" }, els: { type: "ARRAY", items: { type: "STRING" } }, wt: { type: "ARRAY", items: { type: "NUMBER" } } }, required: ["start", "end", "text", "kw"] } }, titles: { type: "ARRAY", items: { type: "STRING" } } }, required: ["segments", "titles"] };
+const PROMPT = () => `Transcribe this clip for on-screen captions. Write the words exactly as spoken, in the language spoken (do not translate). Each language is written in its own native script: Arabic speech, in any dialect, MUST be written in Arabic letters, never romanised, transliterated or in Arabizi; this holds for text, kw and titles. Give lang: the ISO 639-1 code of the main language spoken. Split into short sentences of at most 9 words, in time order. For each give start and end in seconds, text, kw (the single most important word, copied exactly from text) and wt (start time in seconds of every word of text, same count as the words). Also give titles: 8 different short headlines of 1 or 2 words each about what is said, in the language spoken, most important first; never invent prices, discounts or numbers. The clip is ${S.dur.toFixed(1)} seconds long.`;
+const SCHEMA = { type: "OBJECT", properties: { segments: { type: "ARRAY", items: { type: "OBJECT", properties: { start: { type: "NUMBER" }, end: { type: "NUMBER" }, text: { type: "STRING" }, kw: { type: "STRING" }, els: { type: "ARRAY", items: { type: "STRING" } }, wt: { type: "ARRAY", items: { type: "NUMBER" } } }, required: ["start", "end", "text", "kw"] } }, titles: { type: "ARRAY", items: { type: "STRING" } }, lang: { type: "STRING" } }, required: ["segments", "titles", "lang"] };
 const pend = {}; let rid = 0;
 addEventListener("message", (e) => { const d = e.data || {}; if (d.type === "fx-asr-res" && pend[d.id]) { const p = pend[d.id]; delete pend[d.id]; d.error ? p.no(new Error(d.error)) : p.ok(d.data); } if (d.type === "fx-lang") setTimeout(() => { ui(); paint(); }, 0); if (d.type === "tpl-view" && e.source === parent) { setMode(!!d.on); if (d.on && d.pick != null) pickTpl(d.pick); } });
 const askAI = (wav, prompt = PROMPT(), schema = SCHEMA) => new Promise((ok, no) => { if (parent === window) return no(new Error(T("افتح هذه الصفحة من داخل الاستوديو", "Open this page from inside the studio"))); const id = "tpl" + ++rid; pend[id] = { ok, no }; parent.postMessage({ type: "fx-asr", id, wav, prompt, schema }, "*"); setTimeout(() => { if (pend[id]) { delete pend[id]; no(new Error(T("انتهت المهلة", "Timed out"))); } }, 320000); });
+/* the reading sometimes writes Arabic speech in Latin letters: ask again, and if it still does, have the lines rewritten in Arabic letters */
+const romanised = (res) => { if (!/^ar/i.test(res?.lang || "")) return false; const s = (res.segments || []).map((x) => x.text).join(""), ar = (s.match(/[\u0600-\u06FF]/g) || []).length, latin = (s.match(/[A-Za-z]/g) || []).length; return latin > ar; };
+async function readClip() {
+  const wav = wav16k(); let res = await askAI(wav);
+  if (!romanised(res)) return res;
+  res = await askAI(wav, PROMPT() + " Your previous answer wrote the Arabic speech in Latin letters. That is wrong: write it in Arabic letters.");
+  if (!romanised(res)) return res;
+  const segs = res.segments || [], titles = res.titles || [], lines = [...segs.flatMap((x) => [x.text, x.kw || ""]), ...titles];
+  const out = await askAI(silence(), `Ignore the audio, it is silent. The JSON below is Arabic speech written in Latin letters. Rewrite every item in Arabic letters, keeping the same words in the same order and the same number of words; do not translate. Words that really are English stay in Latin letters. Return one item for every i.\n${JSON.stringify(lines.map((text, i) => ({ i, text })))}`, FILL_SCHEMA);
+  const ar = new Map((out?.texts || []).map((x) => [x.i, x.text?.trim()]));
+  segs.forEach((x, i) => { x.text = ar.get(2 * i) || x.text; x.kw = ar.get(2 * i + 1) || x.kw; });
+  res.titles = titles.map((t, i) => ar.get(2 * segs.length + i) || t);
+  if (romanised(res)) throw new Error(T("خرج النص بحروف لاتينية، اضغط «اكتب كلامي» مرة أخرى", "The words came out in Latin letters, press “Write my words” again"));
+  return res;
+}
 /* ---------- AI writes the template's own texts too (headlines, labels, buttons), from what is said in the clip ---------- */
 const FILL_SCHEMA = { type: "OBJECT", properties: { texts: { type: "ARRAY", items: { type: "OBJECT", properties: { i: { type: "INTEGER" }, text: { type: "STRING" } }, required: ["i", "text"] } } }, required: ["texts"] };
 const fillPrompt = (speech, list) => `Ignore the audio, it is silent. You are writing the on-screen texts of a vertical video template so that they are about this video. What is said in the video:
 """${speech}"""
-Below are the template's placeholder texts as JSON. Rewrite every one so it fits what is said, in the SAME language as the speech (Arabic speech means Arabic script, also for English placeholders). Rules: keep about the same number of characters and words as the placeholder (never longer than it by more than 3 characters); keep every line break and every "|" separator in the same number; a single big word stays a single word; small labels and buttons stay short labels and buttons; keep numbers, dates, times, web addresses and account names that are not about the placeholder's topic unchanged; never invent prices, discounts, numbers, names or contact details that are not in the speech. Do not return the placeholder's own topic (fashion, sale, podcast and so on) unless the speech is about it. Return one item for every i.
+Below are the template's placeholder texts as JSON. Rewrite every one so it fits what is said, in the SAME language as the speech (Arabic speech means Arabic script, also for English placeholders). An item that has "said" belongs to one scene: write it about the words in "said", which are what is spoken while it is on screen, so different scenes get different texts. Rules: keep about the same number of characters and words as the placeholder (never longer than it by more than 3 characters); keep every line break and every "|" separator in the same number; a single big word stays a single word; small labels and buttons stay short labels and buttons; keep numbers, dates, times, web addresses and account names that are not about the placeholder's topic unchanged; never invent prices, discounts, numbers, names or contact details that are not in the speech. Do not return the placeholder's own topic (fashion, sale, podcast and so on) unless the speech is about it. Return one item for every i.
 ${JSON.stringify(list)}`;
 const silence = () => { const n = 8000, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true); return b; };
@@ -4789,18 +4805,21 @@ async function fillTexts() {
   if (!filled.has(segs)) filled.set(segs, new Set());
   filled.get(segs).add(sig);
   const found = await findSlots(); if (S.tpl !== tpl) return void filled.get(segs).delete(sig);
-  const want = [...found].filter(([key, def]) => S.txt[key]?.text == null && !keepText(String(def))), defs = [...new Set(want.map(([, def]) => String(def)))];
-  if (!defs.length) return;
+  const want = [...found].filter(([key, def]) => S.txt[key]?.text == null && !keepText(String(def)));
+  /* template 32 (tpl 31) writes each scene from its own part of the speech; the others write once from all of it */
+  const P = tpl === 31 ? pages() : null, pageOf = (key) => (P ? +key.slice(key.indexOf("|") + 1).split("\u2063")[0] : -1), id = ([key, def]) => pageOf(key) + "\u2063" + def;
+  const items = new Map(want.map((w) => { const p = P?.[pageOf(w[0])], said = p && segs.filter((s) => s.end > p.a && s.start < p.b).map((s) => s.text).join(" "); return [id(w), said ? { text: String(w[1]), said } : { text: String(w[1]) }]; })), ids = [...items.keys()];
+  if (!ids.length) return;
   toast(T("الذكاء يكتب نصوص القالب…", "AI is writing the template's texts…"));
   try {
     const speech = segs.map((s) => s.text).join(" ").slice(0, 4000), out = new Map();
-    for (let a = 0; a < defs.length; a += 80) {
-      const part = defs.slice(a, a + 80), res = await askAI(silence(), fillPrompt(speech, part.map((text, i) => ({ i, text }))), FILL_SCHEMA);
+    for (let a = 0; a < ids.length; a += 80) {
+      const part = ids.slice(a, a + 80), res = await askAI(silence(), fillPrompt(speech, part.map((k, i) => ({ i, ...items.get(k) }))), FILL_SCHEMA);
       for (const x of res?.texts || []) if (part[x.i] != null && x.text?.trim()) out.set(part[x.i], x.text.trim());
     }
     if (n !== loadN || S.segs !== segs) return;
     if (!out.size) throw new Error("AI");
-    for (const [key, def] of want) { let text = out.get(String(def)); if (!text || S.txt[key]?.text != null) continue; if (/[A-Z]/.test(def) && String(def) === String(def).toUpperCase()) text = text.toUpperCase(); Object.assign((S.txt[key] ||= {}), { text, ai: true }); }
+    for (const w of want) { const [key, def] = w; let text = out.get(id(w)); if (!text || S.txt[key]?.text != null) continue; if (/[A-Z]/.test(def) && String(def) === String(def).toUpperCase()) text = text.toUpperCase(); Object.assign((S.txt[key] ||= {}), { text, ai: true }); }
     thumbSig = ""; paint(); toast(T("نصوص القالب جاهزة ✓ اضغط أي نص لتعديله", "Template texts ready ✓ Tap any text to edit it"));
   } catch (e) { toast(T("لم تُكتب نصوص القالب: ", "Couldn't write the template's texts: ") + (e?.message || e), true); }
 }
@@ -4808,7 +4827,7 @@ async function fillTexts() {
 function dropFilled() { for (const o of Object.values(S.txt)) if (o.ai) { delete o.text; delete o.ai; } }
 async function analyse() {
   if (S.busy) return; S.busy = true; ui(); const n = loadN;
-  try { const res = await askAI(wav16k()); if (n !== loadN) throw new Error(T("تغيّر المقطع", "The clip changed")); const list = (res?.segments || []).filter((s) => s.text && s.end > s.start).sort((a, b) => a.start - b.start); if (!list.length) throw new Error(T("لم يُفهم الكلام في المقطع", "No speech was understood")); list.heads = res.titles || []; dropFilled(); S.segs = list; toast(T("جاهز ✓", "Ready ✓")); }
+  try { const res = await readClip(); if (n !== loadN) throw new Error(T("تغيّر المقطع", "The clip changed")); const list = (res?.segments || []).filter((s) => s.text && s.end > s.start).sort((a, b) => a.start - b.start); if (!list.length) throw new Error(T("لم يُفهم الكلام في المقطع", "No speech was understood")); list.heads = res.titles || []; dropFilled(); S.segs = list; toast(T("جاهز ✓", "Ready ✓")); }
   catch (e) { toast(T("لم ينجح التحليل: ", "Analysis failed: ") + (e?.message || e), true); }
   S.busy = false; ui(); seek(Math.min(S.dur, S.segs[0] ? S.segs[0].start + 1.6 : 2.2));
   queueFill();
