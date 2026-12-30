@@ -1400,10 +1400,12 @@ function otModel() {
     try { otSeg = await make("GPU"); } catch { otSeg = await make("CPU"); }
   })().catch((e) => { otSegP = null; console.warn("cut-out model", e); }));
 }
+const otKey = {};
 const otSmall = document.createElement("canvas"), otMask = document.createElement("canvas");
 let otSeen = { sig: "" };
 /* where the person is in the drawn frame: a soft mask and the middle height of the person (in 1920 units); null when there is nobody */
 function otPerson(frame, sig) {
+  if (!mtOff) { const d = mtCut(otKey, frame, sig); return d?.box && d.found < 0.9 ? { mask: d.mask, mid: ((d.box[1] + d.box[3]) / 2) * 1920 } : null; }
   if (!otSeg) return null;
   if (otSeen.sig === sig) return otSeen.r;
   otSmall.width = 256; otSmall.height = 456; const k = otSmall.getContext("2d"); k.drawImage(frame, 0, 0, 256, 456);
@@ -3638,6 +3640,7 @@ let reCutting = false;
 function reCut(m) {
   if (m.wg) return null;
   if (otSeeThrough(m)) return m.el;
+  if (!mtOff) return mtCut(m, m.el, m.video ? Math.round(m.el.currentTime * 30) : 0)?.el || null;
   if (!otSeg) return null;
   const at = m.video ? Math.round(m.el.currentTime * 30) : 0, had = reCuts.get(m);
   if (had && had.at === at) return had.el;
@@ -4501,6 +4504,7 @@ function badges() {
   cg.restore();
 }
 function paint() { if (!S.on) return; HITS = []; TXT = []; live = true; try { draw(cg, S.t); } finally { live = false; } badges(); frameSel(); { const e = editing && TXT.filter((h) => h.key === editing).pop(); if (e) { cg.save(); cg.setTransform(1, 0, 0, 1, 0, 0); cg.strokeStyle = "#38bdf8"; cg.lineWidth = 3; cg.setLineDash([10, 6]); cg.beginPath(); e.q.forEach(([x, y], i) => (i ? cg.lineTo(x, y) : cg.moveTo(x, y))); cg.closePath(); cg.stroke(); cg.restore(); } } $('[data-a="seek"]', stage).value = S.dur ? (S.t / S.dur) * 1000 : 0; $('[data-a="tm"]', stage).textContent = fmt(S.t) + " / " + fmt(S.dur || 0); }
+/* MATTE */
 /* PAPERINK */
 /* POSTERS */
 /* TORN */
@@ -4525,11 +4529,20 @@ function rwCut(m) {
   }
   return c.el;
 }
+/* the whole picture, for while there is no cut-out: the poster draws silhouettes, which a video element cannot give */
+const rwStills = new WeakMap();
+function rwStill(m) {
+  if (!m.video) return m.el;
+  if (mtBusy() || !m.el.videoWidth) return null;
+  let c = rwStills.get(m); if (!c) rwStills.set(m, (c = document.createElement("canvas")));
+  c.width = m.el.videoWidth; c.height = m.el.videoHeight; c.getContext("2d").drawImage(m.el, 0, 0); c._v = (c._v || 0) + 1; return c;
+}
 /* one of the three people of the poster: its own picture if given, else the clip; a tap swaps it, drag and corners move and size it */
 function rwPerson(g, who, w, style = "torn", t = 0) {
   /* who: 0, 1, 2 are the rewind people; "p3" and "p4" are the person of the how-to and warning scenes (the clip unless swapped) */
   const i = typeof who === "string" ? 0 : who, key = "31:" + (typeof who === "string" ? who : "p" + who), src = sources(), m = S.slots[key] || src[i % Math.max(1, src.length)], real = !!m && m !== demoM;
-  const img = (real && rwCut(m)) || (real ? m.el : otDemo(i, true).el);
+  const img = (real && rwCut(m)) || (real ? rwStill(m) : otDemo(i, true).el);
+  if (!img) return; /* the cut-out is still being made */
   if (!real) { /* the stand-in silhouette sits in the middle of its picture */ const k = (w * 1.5) / 540; window.POSTERS.person(g, img, 540 * k, style, t); }
   const iw = img.videoWidth || img.width, ih = img.videoHeight || img.height, p = S.pan[key], k = p?.k ?? 1;
   const bw = real ? Math.min(w, (w * 1.35 * iw) / ih) : w, bh = real ? (bw * ih) / iw : w * 1.3, dx = (p?.dx || 0) * bw, dy = (p?.dy || 0) * bh;
@@ -4730,7 +4743,7 @@ function play() {
 }
 const seekVideo = (m, t) => new Promise((ok) => { const v = m.el, x = vt(m, t); if (Math.abs(v.currentTime - x) < 0.001 && v.readyState >= 2) return ok(); const done = () => { clearTimeout(h); v.removeEventListener("seeked", done); ok(); }, h = setTimeout(done, 1500); v.addEventListener("seeked", done); v.currentTime = x; });
 let seekN = 0;
-async function seek(t) { stop(); S.t = t; const n = ++seekN; paint(); await Promise.all(videos(t).map((m) => (m.ready || Promise.resolve()).then(() => seekVideo(m, t)))); if (n === seekN) paint(); }
+async function seek(t) { stop(); S.t = t; const n = ++seekN; paint(); await Promise.all(videos(t).map((m) => (m.ready || Promise.resolve()).then(() => seekVideo(m, t)))); if (n === seekN) { paint(); if (mtBusy()) await mtSettle(() => n === seekN && paint()); } }
 $('[data-a="play"]', stage).onclick = () => (S.playing ? stop() : play());
 $('[data-a="seek"]', stage).oninput = (e) => seek((e.target.value / 1000) * (S.dur || 0));
 /* ---------- AI: through the studio page, like the 3D tab ---------- */
@@ -4822,7 +4835,7 @@ async function exportMp4() {
     const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
     const o = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() }); const vs = new CanvasSource(c, { codec: vc, quality: QUALITY_HIGH }), as = new AudioBufferSource({ codec: ac, quality: QUALITY_HIGH }); o.addVideoTrack(vs, { frameRate: 30 }); o.addAudioTrack(as); await o.start();
     const N = Math.ceil(S.dur * 30);
-    for (let i = 0; i < N; i++) { if (cancel) { await o.cancel?.(); throw new Error(T("أُلغي التصدير", "Export cancelled")); } const t = i / 30; await Promise.all(videos(t).map((m) => seekVideo(m, t))); draw(g, t); await vs.add(t, 1 / 30); if (i % 5 === 0) { modal(true, `${i + 1} / ${N}`, (i / N) * 0.97); await new Promise((r) => setTimeout(r, 0)); } }
+    for (let i = 0; i < N; i++) { if (cancel) { await o.cancel?.(); throw new Error(T("أُلغي التصدير", "Export cancelled")); } const t = i / 30; await Promise.all(videos(t).map((m) => seekVideo(m, t))); draw(g, t); if (mtBusy()) await mtSettle(() => draw(g, t)); await vs.add(t, 1 / 30); if (i % 5 === 0) { modal(true, `${i + 1} / ${N}`, (i / N) * 0.97); await new Promise((r) => setTimeout(r, 0)); } }
     await as.add(await sfxMix(clipBuf())); await o.finalize();
     const blob = new Blob([o.target.buffer], { type: "video/mp4" }), name = (S.file?.name || (S.tpl === 25 && wgBase()?.name) || (S.tpl === 26 && "3d-photo") || "story").replace(/\.[^.]+$/, "") + "-story.mp4";
     if (parent !== window) parent.postMessage({ type: "fx-save", data: blob, filename: name }, "*"); else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); }

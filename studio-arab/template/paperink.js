@@ -181,6 +181,7 @@ const piCuts = new WeakMap();
 function piCut(m) {
   if (m.wg) return null;
   if (otSeeThrough(m)) return m.el;
+  if (!mtOff) return reCut(m);
   if (!piSeg) return reCut(m);
   const at = m.video ? Math.round(m.el.currentTime * 30) : 0, had = piCuts.get(m);
   if (had && had.at === at) return had.el;
@@ -213,11 +214,18 @@ function piCut(m) {
 }
 const piMedia = (pi) => { const src = sources(), m = src[pi % src.length], key = "p" + (pi % 4); return { m, key, use: S.slots[S.tpl + ":" + key] || m }; };
 const piCanCut = (pi) => { const { use } = piMedia(pi); return S.reCutOff !== true && !!use && !!piCut(use); };
+/* how much lower the person has to stand so the head stays under the words; measured once per picture so a clip does not jump */
+function piRoom(use, key, top) {
+  const box = mtEntries.get(use)?.done?.box; if (box && use.headAt == null) use.headAt = box[1];
+  if (use.headAt == null || S.pan[S.tpl + ":" + key]) return 0;
+  const { mh, sh } = view(use, W, H, 1, 1), head = 230 + ((use.headAt * mh - (mh - sh) * 0.5) / sh) * H;
+  return Math.max(0, Math.min(620, top + 150 - head));
+}
 /* black and white, the background taken away, standing on the bottom of the box */
 function piPerson(g, a, pi, top) {
-  const { m, key } = piMedia(pi), q = out((a - 0.05) / 0.6), z = 1 + 0.008 * Math.min(a, 6);
-  g.save(); g.globalAlpha *= clamp(q * 2); g.translate(0, 230 + (1 - q) * 320);
-  g.beginPath(); g.rect(0, top - 230, W, H - top + 230); g.clip(); g.filter = "grayscale(1) contrast(1.14) brightness(1.05)";
+  const { m, key, use } = piMedia(pi), q = out((a - 0.05) / 0.6), z = 1 + 0.008 * Math.min(a, 6);
+  g.save(); g.globalAlpha *= clamp(q * 2); const room = piRoom(use, key, top); g.translate(0, 230 + room + (1 - q) * 320);
+  g.beginPath(); g.rect(0, top - 230 - room, W, H - top + 230 + room); g.clip(); g.filter = "grayscale(1) contrast(1.14) brightness(1.05)";
   g.translate(540, H); g.scale(z, z); g.translate(-540, -H);
   reCutting = "pi"; slot(g, key, m, 0, 0, W, H, [1, 0.5, 0.5], 1); reCutting = false;
   g.restore();
@@ -226,7 +234,12 @@ function piPerson(g, a, pi, top) {
 function piFrame(g, a, pi, x, y, w, h, r, push = 1.04) {
   const { m, key, use } = piMedia(pi);
   g.save(); g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = "#6f6c68"; g.fill(); g.clip();
-  if (use) { g.filter = "grayscale(1) contrast(1.12)"; slot(g, key, m, x, y, w, h, [push + 0.015 * Math.min(a, 6), 0.5, 0.3], 1); }
+  if (use) {
+    /* never cut the top of the head off: the window looks higher when the head sits high in the picture */
+    const zoom = push + 0.015 * Math.min(a, 6); let fy = 0.3;
+    if (use.headAt != null) { const { mh, sh } = view(use, w, h, zoom, 1); if (mh - sh > 1) fy = Math.max(0, Math.min(0.3, ((use.headAt - 0.035) * mh) / (mh - sh))); }
+    g.filter = "grayscale(1) contrast(1.12)"; slot(g, key, m, x, y, w, h, [zoom, 0.5, fy], 1);
+  }
   g.restore();
 }
 /* a rounded block of colour, and the picture cut to a rounded window in front of it */
@@ -246,7 +259,7 @@ function piRound(g, a, pi, cx, cy, r) {
   g.save(); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.clip(); g.filter = "grayscale(1) contrast(1.12)";
   slot(g, key, m, cx - r, cy - r, r * 2, r * 2, [1.05 + 0.02 * Math.min(a, 6), 0.5, 0.3], 1); g.restore();
 }
-function piDisc(g, x, y, r, col, q) { if (q <= 0) return; g.save(); g.fillStyle = col; g.beginPath(); g.arc(x, y, r * back(q), 0, 7); g.fill(); g.restore(); }
+function piDisc(g, x, y, r, col, q) { if (q <= 0) return; g.save(); g.fillStyle = col; g.beginPath(); g.arc(x, y, Math.max(0, r * back(q)), 0, 7); g.fill(); g.restore(); }
 
 /* ---------- things that picture what is being said: the studio's own 3D objects (elements.js) ---------- */
 /* words about ideas rather than things, so that a sentence with nothing to hold still gets a picture */
@@ -421,11 +434,209 @@ function piFigure(g, a, t, say, c) {
   piLine2(g, t, before, 0, Math.max(1, first), say, 380, 920, 100, c.ink, piBold);
   piLine2(g, t, after, last + 1, Math.max(1, say.all.length - last - 1), say, say.els.length ? 1450 : 1550, 920, 110, c.ink, piBold);
 }
-const PI_SCENES = { portrait: piPortrait, hero: piHero, window: piWindow, list: piList, spot: piSpot, split: piSplit, flood: piFlood, grid: piGrid, chat: piChat, sheets: piSheets, figure: piFigure };
-const PI_ORDER = ["portrait", "hero", "split", "grid", "spot", "window", "list", "flood", "chat", "sheets"];
+
+/* ---------- story scenes: things drawn by code that act out the words ---------- */
+const PI_TAU = Math.PI * 2;
+/* a white paper dove; its wings beat */
+function piDove(g, x, y, s, t, seed, col = "#f8f4ea", tilt = -0.12) {
+  const f = Math.sin(t * 9 + seed * 7);
+  g.save(); g.translate(x, y); g.rotate(tilt + Math.sin(t * 2 + seed) * 0.08); g.scale(s, s); g.fillStyle = col;
+  g.shadowColor = "rgba(20,10,0,.25)"; g.shadowBlur = 18; g.shadowOffsetY = 10;
+  const wing = (k, far) => { g.save(); g.globalAlpha *= far ? 0.72 : 1; g.translate(far ? 14 : -6, -6); g.scale(1, k); g.beginPath(); g.moveTo(-34, 4); g.quadraticCurveTo(-30, -62, 30, -112); g.quadraticCurveTo(20, -78, 46, -84); g.quadraticCurveTo(30, -56, 50, -54); g.quadraticCurveTo(34, -28, 36, 2); g.closePath(); g.fill(); g.restore(); };
+  wing(f * 0.9 + 0.15, true);
+  g.beginPath(); g.moveTo(-104, -14); g.quadraticCurveTo(-78, -40, -58, -20); g.quadraticCurveTo(-20, -18, 30, -4); g.lineTo(108, -30); g.lineTo(94, -2); g.lineTo(112, 16); g.lineTo(46, 22); g.quadraticCurveTo(-26, 46, -66, 6); g.quadraticCurveTo(-84, -4, -104, -14); g.fill();
+  wing(f, false); g.restore();
+}
+/* a flock crossing the page */
+function piFlock(g, t, a, n, y, spread, dir = -1, size = 1) {
+  for (let i = 0; i < n; i++) {
+    const u = a * (0.16 + 0.05 * rnd(i + 2)) + rnd(i + 11) * 0.55 - 0.18, x = dir < 0 ? W + 200 - u * (W + 500) : -200 + u * (W + 500);
+    g.save(); g.translate(x, y + (rnd(i + 5) - 0.5) * spread - u * 140); g.scale(-dir, 1); piDove(g, 0, 0, (0.55 + 0.75 * rnd(i + 8)) * size, t, i); g.restore();
+  }
+}
+/* the ball: red, with its patches turning */
+function piBall(g, x, y, r, c, spin) {
+  if (r < 1) return;
+  g.save(); g.translate(x, y);
+  g.beginPath(); g.arc(0, 0, r, 0, PI_TAU); g.clip();
+  g.fillStyle = c.red; g.fillRect(-r, -r, r * 2, r * 2);
+  g.fillStyle = "rgba(20,8,8,.55)"; g.strokeStyle = "rgba(255,240,235,.4)"; g.lineWidth = Math.max(2, r * 0.025);
+  const pent = (px, py, pr, rot) => { g.beginPath(); for (let k = 0; k < 5; k++) { const a = rot + (k * PI_TAU) / 5; g[k ? "lineTo" : "moveTo"](px + pr * Math.cos(a), py + pr * Math.sin(a)); } g.closePath(); };
+  const turn = ((spin % 1) + 1) % 1;
+  for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) {
+    const lon = (i + turn) * 1.05, lat = j * 0.95 + (i % 2) * 0.45, z = Math.cos(lon) * Math.cos(lat); if (z <= 0.05) continue;
+    const px = r * Math.sin(lon) * Math.cos(lat), py = r * Math.sin(lat);
+    g.save(); g.translate(px, py); g.scale(0.35 + 0.65 * z, 0.35 + 0.65 * z); pent(0, 0, r * 0.25, i + j); g.fill(); g.stroke();
+    for (let k = 0; k < 5; k++) { const a = i + j + (k * PI_TAU) / 5; g.beginPath(); g.moveTo(r * 0.25 * Math.cos(a), r * 0.25 * Math.sin(a)); g.lineTo(r * 0.55 * Math.cos(a), r * 0.55 * Math.sin(a)); g.stroke(); }
+    g.restore();
+  }
+  const sh = g.createRadialGradient(-r * 0.4, -r * 0.45, r * 0.05, 0, 0, r * 1.05);
+  sh.addColorStop(0, "rgba(255,255,255,.55)"); sh.addColorStop(0.35, "rgba(255,255,255,0)"); sh.addColorStop(1, "rgba(0,0,0,.62)");
+  g.fillStyle = sh; g.fillRect(-r, -r, r * 2, r * 2); g.restore();
+}
+/* one executive chair seen from the front, seat foot at 0,0 */
+function piChair(g, x, y, s, rot = 0) {
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s);
+  const gr = g.createLinearGradient(-90, -360, 90, 0); gr.addColorStop(0, "#4a4542"); gr.addColorStop(0.5, "#24201f"); gr.addColorStop(1, "#0d0b0b");
+  g.fillStyle = gr; g.strokeStyle = "rgba(255,240,230,.18)"; g.lineWidth = 3;
+  g.beginPath(); g.roundRect(-88, -360, 176, 250, 60); g.fill(); g.stroke();
+  g.beginPath(); g.roundRect(-112, -128, 224, 62, 28); g.fill(); g.stroke();
+  for (const d of [-1, 1]) { g.beginPath(); g.roundRect(d * 118 - 18, -190, 36, 104, 18); g.fill(); g.stroke(); }
+  g.fillRect(-14, -68, 28, 62); g.beginPath(); g.ellipse(0, 0, 100, 20, 0, 0, PI_TAU); g.fill();
+  g.restore();
+}
+/* words about ... ; the first match decides the scene */
+const PI_STORY = [
+  ["table", /اجتماع|نجتمع|يجتمع|قاده|القاده|قرار|نقرر|يقرر|فريق|طاوله|meet|leader|decide|decision|team|table/],
+  ["globe", /سلام|عالم|العالم|دول|دوله|بلد|بلاد|مكان|كوكب|الارض|peace|world|country|countries|global|everywhere|earth/],
+  ["kite", /اطفال|طفل|عيال|صغير|صغار|جيل|اجيال|فرح|سعاد|حياه|حلم|child|kid|generation|happy|joy|life|dream/],
+  ["doodle", /بيت|بيوت|عائله|اسره|اهل|مدرسه|home|house|family|school/],
+  ["chat", /رساله|رسائل|جوال|هاتف|تلفون|اتصل|وصلتوا|طمنوني|message|phone|call|text|chat/],
+  ["ball", /كره|مباراه|لعب|رياض|هدف|اتمني|امنيه|ball|match|game|sport|goal|wish/],
+];
+const PI_NO = /حرب|وقف|اوقف|توقف|ممنوع|خطا|غلط|مشكله|war|stop|never|wrong|problem|fail/;
+const piSaid = (say) => piNorm(say.all.join(" "));
+/* a red line struck through the key word when the sentence says no to something */
+function piStrike(g, t, say, y, size, col) {
+  if (!PI_NO.test(piSaid(say))) return;
+  const q = out((t - (say.at[say.k] ?? say.from) - 0.45) / 0.3); if (q <= 0) return;
+  g.save(); g.strokeStyle = col; g.lineCap = "round"; g.lineWidth = size * 0.11; g.beginPath(); g.moveTo(170, y + size * 0.12); g.lineTo(170 + 740 * q, y + size * 0.12 - 70 * q); g.stroke(); g.restore();
+}
+/* the red sun behind the speaker, the sentence set like a magazine cover */
+function piSun(g, a, t, say, c, pi) {
+  const q = out(a / 0.7), r = Math.max(0, 450 * back(clamp(a / 0.7))) * (1 + 0.025 * Math.min(a, 6));
+  piDisc(g, 540, 1180, r, c.red, 1);
+  g.save(); g.strokeStyle = c.ink; g.globalAlpha = 0.45 * q; g.lineWidth = 4; g.beginPath(); g.arc(540, 1180, r + 46, -Math.PI / 2, -Math.PI / 2 + PI_TAU * q); g.stroke(); g.restore();
+  piStack(g, t, say, 450, { text: c.ink, key: c.red, big: 220 });
+  piStrike(g, t, say, 450, 220, c.ink);
+  if (piCanCut(pi)) piPerson(g, a, pi, 640); else piRound(g, a, pi, 540, 1180, 400);
+  piFlock(g, t, a, 4, 900, 500, -1, 0.7);
+}
+/* a wall of the key word running behind the speaker */
+function piWall(g, a, t, say, c, pi) {
+  g.fillStyle = c.ink; g.fillRect(-60, -60, W + 120, H + 120);
+  ptGlow(g, 540, 1050, 900, c.red, 0.75 * out(a / 0.6));
+  g.save(); g.direction = rtlOf(say.big) ? "rtl" : "ltr"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = piBold(290); g.fillStyle = c.red;
+  const w = g.measureText(say.big).width + 90;
+  for (let row = 0; row < 6; row++) {
+    const dir = row % 2 ? 1 : -1, q = out((a - row * 0.07) / 0.6); if (q <= 0) continue;
+    g.globalAlpha = (row % 2 ? 0.42 : 0.7) * q;
+    const off = ((t * 70 * dir + row * 173) % w + w) % w;
+    for (let x = -w + off; x < W + w; x += w) g.fillText(say.big, x, 230 + row * 320 + (1 - q) * 120);
+  }
+  g.restore();
+  const person = piCanCut(pi);
+  if (person) piPerson(g, a, pi, 420); else piCard(g, a, 0.05, c, pi, 540, 900, 720, 880, -0.025);
+  const low = g.createLinearGradient(0, 1400, 0, H); low.addColorStop(0, "rgba(0,0,0,0)"); low.addColorStop(1, "rgba(0,0,0,.85)"); g.fillStyle = low; g.fillRect(-60, 1400, W + 120, H - 1340);
+  piStack(g, t, say, 1610, { text: "#f8f4ea", key: "#ffffff", glow: "rgba(0,0,0,.6)", big: 200 });
+}
+/* a globe of dots turning, red places lit, doves leaving it */
+function piGlobe(g, a, t, say, c) {
+  const q = out(a / 0.8), R = 440 * (0.7 + 0.3 * back(clamp(a / 0.8))), cx = 540, cy = 1210, spin = t * 0.45;
+  ptGlow(g, cx, cy, R * 1.55, c.red, 0.28 * q);
+  g.save(); g.globalAlpha *= q; g.strokeStyle = "rgba(248,244,234,.28)"; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, R + 14, 0, PI_TAU); g.stroke();
+  const tilt = -0.35, ct = Math.cos(tilt), st = Math.sin(tilt);
+  for (let la = -80; la <= 80; la += 5) {
+    const lat = (la * Math.PI) / 180, n = Math.max(8, Math.round(72 * Math.cos(lat)));
+    for (let i = 0; i < n; i++) {
+      const base = (i / n) * PI_TAU, lon = base + spin, x = Math.cos(lat) * Math.sin(lon), y0 = -Math.sin(lat), z0 = Math.cos(lat) * Math.cos(lon), y = y0 * ct - z0 * st, z = y0 * st + z0 * ct; if (z < 0) continue;
+      /* broad soft blobs stand in for land */
+      const land = Math.sin(base * 2 + lat * 3.1) + Math.sin(base * 3.7 - lat * 2.3 + 1.7) + Math.sin(base * 1.3 + lat * 5.2 + 4) > 0.35;
+      const hot = land && rnd(i * 7 + la * 13) > 0.94;
+      g.globalAlpha = q * (land ? 0.35 + 0.65 * z : 0.1 + 0.12 * z);
+      g.fillStyle = hot ? c.red : "#f8f4ea"; g.beginPath(); g.arc(cx + x * R, cy + y * R, (land ? 7 : 3.5) * (0.55 + 0.45 * z) * (hot ? 1.5 : 1), 0, PI_TAU); g.fill();
+    }
+  }
+  g.restore();
+  piStack(g, t, say, 450, { text: "#f8f4ea", key: "#ffffff", glow: "rgba(255,246,225,.55)", big: 220 });
+  piStrike(g, t, say, 450, 220, c.red);
+  piFlock(g, t, a, 9, 1420, 620, -1, 0.85);
+}
+/* a dark hall of empty chairs and one red ball rolling towards us */
+function piHall(g, a, t, say, c) {
+  g.fillStyle = "#0e0b0b"; g.fillRect(-60, -60, W + 120, H + 120);
+  const beam = g.createLinearGradient(0, 700, 0, H); beam.addColorStop(0, "rgba(255,246,232,.75)"); beam.addColorStop(1, "rgba(255,246,232,.02)");
+  g.fillStyle = beam; g.beginPath(); g.moveTo(490, 760); g.lineTo(590, 760); g.lineTo(940, H + 60); g.lineTo(140, H + 60); g.fill();
+  ptGlow(g, 540, 780, 420, "#fff4e4", 0.4);
+  for (let i = 0; i < 4; i++) {
+    const k = out((a - 0.1 - (3 - i) * 0.09) / 0.6), s = 0.36 + i * i * 0.15 + i * 0.11, y = 900 + i * i * 82 + i * 90;
+    g.save(); g.globalAlpha *= k; for (const d of [-1, 1]) piChair(g, 540 + d * (150 + i * 135 + i * i * 14 + (1 - k) * 260), y, s, d * -0.05); g.restore();
+  }
+  const roll = out(a / 2.2), r = 55 + 110 * roll, y = 1000 + 560 * roll;
+  g.save(); g.globalAlpha = 0.3; g.translate(0, (y + r) * 2 - 8); g.scale(1, -1); piBall(g, 540, y, r, c, -a * 0.6); g.restore();
+  g.save(); g.fillStyle = "rgba(0,0,0,.45)"; g.beginPath(); g.ellipse(540, y + r, r * 0.9, r * 0.17, 0, 0, PI_TAU); g.fill(); g.restore();
+  piBall(g, 540, y, r, c, (1 - roll) * 3);
+  piStack(g, t, say, 470, { text: "#f8f4ea", key: "#ffffff", glow: "rgba(255,246,225,.7)", big: 220 });
+  piStrike(g, t, say, 470, 220, c.red);
+}
+/* seen from above: the chairs gather round the ball */
+function piTable(g, a, t, say, c) {
+  g.fillStyle = "#0e0b0b"; g.fillRect(-60, -60, W + 120, H + 120);
+  const cx = 540, cy = 1230, q = out(a / 0.9);
+  ptGlow(g, cx, cy, 640, "#fff4e4", 0.75 * q);
+  g.save(); g.translate(cx, cy); g.rotate((1 - q) * 0.9 + t * 0.09);
+  for (let i = 0; i < 10; i++) {
+    const k = out((a - i * 0.06) / 0.55); if (k <= 0) continue;
+    g.save(); g.rotate((i / 10) * PI_TAU); g.translate(0, -(330 + (1 - k) * 600)); g.globalAlpha *= k; g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 30; g.shadowOffsetY = 14;
+    g.fillStyle = "#cfc8bd"; g.beginPath(); g.roundRect(-72, -46, 144, 120, 34); g.fill(); g.shadowColor = "transparent";
+    g.fillStyle = "#8d867d"; g.beginPath(); g.roundRect(-84, -86, 168, 56, 28); g.fill(); g.fillStyle = "#a9a298"; for (const d of [-1, 1]) { g.beginPath(); g.roundRect(d * 88 - 14, -32, 28, 88, 14); g.fill(); }
+    g.restore();
+  }
+  g.restore();
+  piBall(g, cx, cy, 86 * back(clamp((a - 0.35) / 0.5)), c, t * 0.25);
+  piStack(g, t, say, 450, { text: "#f8f4ea", key: "#ffffff", glow: "rgba(255,246,225,.6)", big: 210 });
+}
+/* chalk on a dark board: a house, the sun and a family draw themselves */
+function piDoodle(g, a, t, say, c) {
+  g.fillStyle = "#171414"; g.fillRect(-60, -60, W + 120, H + 120);
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(255,255,255,${0.02 + 0.05 * rnd(i)})`; g.fillRect(rnd(i + 1) * W, rnd(i + 2) * H, 2 + rnd(i + 3) * 3, 2); }
+  const chalk = "#efeae0", boil = Math.floor(t * 8);
+  const line = (pts, at, dur = 0.35, col = chalk, w = 9) => {
+    const fine = []; for (let i = 1; i < pts.length; i++) for (let k = i > 1 ? 1 : 0; k <= 8; k++) { const u = k / 8, n = fine.length + boil * 97 + i * 13; fine.push([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u + (rnd(n) - 0.5) * 5, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u + (rnd(n + 0.5) - 0.5) * 5]); }
+    piStroke(g, fine, (a - at) / dur, col, w);
+  };
+  const ring = (x, y, r, at, dur = 0.3, col = chalk) => line(Array.from({ length: 15 }, (_, i) => [x + r * Math.cos((i / 14) * PI_TAU - 1.6), y + r * Math.sin((i / 14) * PI_TAU - 1.6)]), at, dur, col);
+  line([[130, 1230], [320, 1050], [510, 1230]], 0.1); line([[170, 1200], [170, 1500], [470, 1500], [470, 1200]], 0.35, 0.45); line([[280, 1500], [280, 1370], [360, 1370], [360, 1500]], 0.7); line([[200, 1270], [270, 1270], [270, 1335], [200, 1335], [200, 1270]], 0.85); line([[400, 1140], [400, 1080], [440, 1080], [440, 1175]], 0.95);
+  ring(850, 930, 72, 0.5, 0.4, c.red); for (let i = 0; i < 8; i++) { const u = (i / 8) * PI_TAU; line([[850 + 100 * Math.cos(u), 930 + 100 * Math.sin(u)], [850 + 148 * Math.cos(u), 930 + 148 * Math.sin(u)]], 0.85 + i * 0.05, 0.15, c.red); }
+  [[620, 1270, 1], [760, 1240, 1.12], [890, 1350, 0.7]].forEach(([x, y, s], i) => {
+    const at = 1.0 + i * 0.25, hip = y + 150 * s; ring(x, y, 36 * s, at); line([[x, y + 36 * s], [x, hip]], at + 0.12, 0.2); line([[x - 55 * s, y + 110 * s], [x, y + 65 * s], [x + 55 * s, y + 110 * s]], at + 0.2, 0.2); line([[x - 45 * s, 1500], [x, hip], [x + 45 * s, 1500]], at + 0.3, 0.2);
+  });
+  line([[90, 1512], [1000, 1500]], 0.3, 0.8);
+  const roll = out((a - 1.7) / 0.8); if (roll > 0) piBall(g, 1160 - roll * 200, 1462, 44, c, -roll * 2);
+  piStack(g, t, say, 450, { text: chalk, key: "#ffffff", big: 210 });
+  piStrike(g, t, say, 450, 210, c.red);
+}
+/* paper hills and sea, the red sun, a child flying a kite */
+function piKite(g, a, t, say, c) {
+  const q = out(a / 0.7);
+  piDisc(g, 560, 1150, 400 * (1 + 0.02 * Math.min(a, 6)), c.red, clamp(a / 0.6));
+  const hill = (y, amp, col, seed, drift) => {
+    g.save(); g.translate(0, (1 - q) * (700 + seed * 60)); g.shadowColor = "rgba(30,15,5,.28)"; g.shadowBlur = 26; g.shadowOffsetY = -8; g.fillStyle = col; g.beginPath(); g.moveTo(-60, H + 60);
+    for (let x = -60; x <= W + 60; x += 30) g.lineTo(x, y + amp * Math.sin(x / 190 + seed * 2 + t * drift) + amp * 0.35 * Math.sin(x / 73 + seed));
+    g.lineTo(W + 60, H + 60); g.fill(); g.restore();
+  };
+  hill(1380, 34, "#b9ad98", 1, 0.5); hill(1470, 30, "#8f8779", 2, -0.7); hill(1575, 26, "#6b655c", 3, 0.9);
+  const kx = 800 + 55 * Math.sin(t * 1.4), ky = 930 + 40 * Math.sin(t * 2.1) + (1 - q) * 500;
+  const hx = 392, hy = 1540;
+  g.save(); g.strokeStyle = c.ink; g.lineWidth = 3; g.beginPath(); g.moveTo(hx, hy + (1 - q) * 500); g.quadraticCurveTo((hx + kx) / 2 + 90, (hy + ky) / 2 + 120, kx, ky + 60); g.stroke();
+  g.translate(kx, ky); g.rotate(0.35 + 0.12 * Math.sin(t * 2.4));
+  g.shadowColor = "rgba(30,15,5,.35)"; g.shadowBlur = 24; g.shadowOffsetY = 14;
+  g.fillStyle = c.red; g.beginPath(); g.moveTo(0, -130); g.lineTo(92, -20); g.lineTo(0, 110); g.lineTo(-92, -20); g.fill(); g.shadowColor = "transparent";
+  g.strokeStyle = "#fbf8f1"; g.lineWidth = 6; g.beginPath(); g.moveTo(0, -130); g.lineTo(0, 110); g.moveTo(-92, -20); g.lineTo(92, -20); g.stroke();
+  g.strokeStyle = c.ink; g.lineWidth = 3; let px = 0, py = 110;
+  for (let i = 1; i <= 4; i++) { const x = Math.sin(t * 5 - i) * 28 + i * 8, y = 110 + i * 68; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); g.fillStyle = c.ink; g.beginPath(); g.moveTo(x - 22, y - 12); g.lineTo(x + 22, y + 12); g.lineTo(x + 22, y - 12); g.lineTo(x - 22, y + 12); g.fill(); px = x; py = y; }
+  g.restore();
+  /* the child, seen from behind */
+  g.save(); g.translate(300, 1700 + (1 - q) * 500); g.fillStyle = c.ink; g.strokeStyle = c.ink; g.lineCap = "round";
+  g.beginPath(); g.arc(0, -250, 54, 0, PI_TAU); g.fill(); g.beginPath(); g.roundRect(-52, -196, 104, 130, [44, 44, 16, 16]); g.fill();
+  g.lineWidth = 30; g.beginPath(); g.moveTo(-24, -76); g.lineTo(-36, 10); g.moveTo(24, -76); g.lineTo(34, 10); g.moveTo(-42, -168); g.lineTo(-82, -92); g.moveTo(42, -168); g.lineTo(92, -160); g.stroke(); g.restore();
+  piStack(g, t, say, 450, { text: c.ink, key: c.red, big: 210 });
+}
+const PI_SCENES = { sun: piSun, wall: piWall, globe: piGlobe, ball: piHall, table: piTable, doodle: piDoodle, kite: piKite, portrait: piPortrait, hero: piHero, window: piWindow, list: piList, spot: piSpot, split: piSplit, flood: piFlood, grid: piGrid, chat: piChat, sheets: piSheets, figure: piFigure };
+const PI_ORDER = ["wall", "globe", "sun", "doodle", "split", "ball", "window", "kite", "sun", "table", "portrait", "flood", "chat", "sheets"];
 /* how many things a layout needs before it can be used */
-const PI_NEEDS = { hero: 1, spot: 1, grid: 2, list: 2, chat: 1 };
-/* every page gets the next layout that suits what is said, never one of the last three */
+const PI_NEEDS = { hero: 1, spot: 1, grid: 2, list: 2 };
+/* what is said picks its scene; otherwise the next one in the round that was not just used */
 function piKinds(P) {
   const kinds = [];
   let turn = 0;
@@ -433,12 +644,14 @@ function piKinds(P) {
     const say = piSays(P, i);
     if (piNumbers(say)) { kinds.push("figure"); continue; }
     const n = say.els.length, fits = (k) => n >= (PI_NEEDS[k] || 0) && !kinds.slice(-3).includes(k);
+    const story = !P[i].segs ? null : PI_STORY.find(([k, re]) => re.test(piSaid(say)) && !kinds.slice(-2).includes(k));
+    if (story && i) { kinds.push(story[0]); continue; }
     let j = 0; while (j < PI_ORDER.length - 1 && !fits(PI_ORDER[(turn + j) % PI_ORDER.length])) j++;
     kinds.push(PI_ORDER[(turn + j) % PI_ORDER.length]); turn += j + 1;
   }
   return kinds;
 }
-const PI_DARK = { spot: 1 };
+const PI_DARK = { spot: 1, wall: 1, globe: 1, ball: 1, table: 1, doodle: 1 };
 
 /* the small print: a rule across the head of the page */
 function piChrome(g, pi, c, light) {
@@ -458,6 +671,8 @@ function piScene(g, t, P, pi, c) {
   PI_SCENES[kind](g, a, t, say, c, pi);
   g.restore();
   piChrome(g, pi, c, dark || flood || kind === "split");
+  /* a little film grain ties the drawn things and the footage together */
+  g.save(); for (let i = 0, f = Math.floor(t * 12); i < 260; i++) { g.fillStyle = rnd(i + f * 13) > 0.5 ? "rgba(255,255,255,.14)" : "rgba(0,0,0,.14)"; g.fillRect(rnd(i * 3 + f) * W, rnd(i * 7 + f * 5) * H, 3, 3); } g.restore();
 }
 /* the last moments: the call to follow, on a red page */
 function piEnd(g, a, c) {
@@ -465,26 +680,50 @@ function piEnd(g, a, c) {
   g.save(); g.globalAlpha = out((a - 0.45) / 0.4); piText(g, S.cta.trim(), 540, 900, 900, 170, "#fff8ee", piBig(S.cta)); g.restore();
   piStroke(g, piLine(200, 880, 1060, 4), (a - 0.8) / 0.5, "#fff8ee", 10);
 }
-/* page changes, four in turn: push up, a rounded colour panel sweeping across, push sideways, a zoom through the page */
+/* page changes, seven in turn: the red sun swallows the page, push up, a flock sweeps across, a printer's dot dissolve, a rounded colour panel, whip sideways, a zoom through the page */
 const piA = document.createElement("canvas");
 function piSmear(g, b, at, P, i, c, x, y, z, blur, alpha = 1) {
   const k = g.canvas.width / W, ky = g.canvas.height / H, h = piA.getContext("2d");
   h.setTransform(k, 0, 0, ky, 0, 0); h.clearRect(0, 0, W, H); piScene(h, at, P, i, c);
   g.save(); g.globalAlpha = alpha; if (blur > 1) g.filter = `blur(${blur * k}px)`; g.translate(540 + x, 960 + y); g.scale(z, z); g.drawImage(piA, -540, -960, W, H); g.restore();
 }
+const PI_TURNS = ["iris", "up", "flock", "dots", "panel", "side", "zoom"];
 function piTurn(g, t, P, pi, c, q) {
-  const e = ez(q), smear = Math.sin(clamp(q) * Math.PI) * 26, kind = (pi - 1) % 4, was = P[pi].a - 0.001;
+  const e = ez(q), smear = Math.sin(clamp(q) * Math.PI) * 26, kind = PI_TURNS[(pi - 1) % PI_TURNS.length], was = P[pi].a - 0.001;
   if (piA.width !== g.canvas.width || piA.height !== g.canvas.height) { piA.width = g.canvas.width; piA.height = g.canvas.height; }
-  if (kind === 0 || kind === 2) {
-    const up = kind === 0;
+  const either = () => piScene(g, q < 0.5 ? was : t, P, q < 0.5 ? pi - 1 : pi, c);
+  if (kind === "up" || kind === "side") {
+    const up = kind === "up";
     piSmear(g, piA, was, P, pi - 1, c, up ? 0 : -e * W, up ? -e * H : 0, 1, smear);
     piSmear(g, piA, t, P, pi, c, up ? 0 : (1 - e) * W, up ? (1 - e) * H : 0, 1, smear);
-  } else if (kind === 1) {
-    piScene(g, q < 0.5 ? was : t, P, q < 0.5 ? pi - 1 : pi, c);
+  } else if (kind === "panel") {
+    either();
     [[c.ink, 0], [c.red, 0.09]].forEach(([col, lag]) => {
       const u = ez((q - lag) / (1 - 0.09)), x = W + 60 - u * (2 * W + 520);
       g.save(); g.fillStyle = col; g.beginPath(); g.roundRect(x, -40, W + 340, H + 80, 160); g.fill(); g.restore();
     });
+  } else if (kind === "iris") {
+    /* a red disc grows over the page, then opens on the next one */
+    if (q < 0.5) { piScene(g, was, P, pi - 1, c); piDisc(g, 540, 1180, 1500 * ez(q * 2), c.red, 1); }
+    else {
+      g.fillStyle = c.red; g.fillRect(0, 0, W, H);
+      g.save(); g.beginPath(); g.arc(540, 1180, Math.max(1, 1500 * ez(q * 2 - 1)), 0, PI_TAU); g.clip(); piScene(g, t, P, pi, c); g.restore();
+    }
+  } else if (kind === "flock") {
+    /* a torn sheet rides across with the doves and leaves the next page behind */
+    either();
+    const x = W + 250 - ez(q) * (2 * W + 500);
+    g.save(); g.translate(x + W / 2, H / 2); g.rotate(0.05); piScrap(g, W + 260, H + 260, 41, c.paper, 0.45); g.restore();
+    for (let i = 0; i < 16; i++) piDove(g, x + 120 + rnd(i) * 900 - q * 300, 80 + rnd(i + 4) * 1760, 1 + rnd(i + 9) * 1.5, t, i, i % 4 ? c.ink : c.red);
+  } else if (kind === "dots") {
+    either();
+    const cell = 150;
+    g.save(); g.fillStyle = c.ink;
+    for (let y = 0; y <= H / cell + 1; y++) for (let x = 0; x <= W / cell + 1; x++) {
+      const lag = (x / (W / cell) + y / (H / cell)) * 0.12, u = clamp((q - lag) / 0.76), r = cell * 0.82 * ez(1 - Math.abs(u * 2 - 1)) * (q > 0.4 && q < 0.6 ? 1.08 : 1);
+      if (r > 1) { g.beginPath(); g.arc(x * cell + (y % 2) * cell * 0.5 - cell * 0.25, y * cell, r, 0, PI_TAU); g.fill(); }
+    }
+    g.restore();
   } else {
     piSmear(g, piA, t, P, pi, c, 0, 0, 0.86 + 0.14 * e, smear * 0.6);
     piSmear(g, piA, was, P, pi - 1, c, 0, 0, 1 + 1.6 * e, smear, 1 - e);
@@ -492,7 +731,7 @@ function piTurn(g, t, P, pi, c, q) {
 }
 function paperPages(g, t) {
   const P = pages(); let pi = P.findIndex((p) => t >= p.a && t < p.b); if (pi < 0) pi = P.length - 1;
-  const [paper, ink, red] = S.pals[S.tpl], c = { paper, ink, red }, wipe = (t - P[pi].a) / 0.45;
+  const [paper, ink, red] = S.pals[S.tpl], c = { paper, ink, red }, wipe = (t - P[pi].a) / 0.55;
   g.save(); g.setTransform(g.canvas.width / W, 0, 0, g.canvas.height / H, 0, 0);
   if (pi > 0 && wipe < 1) piTurn(g, t, P, pi, c, wipe); else piScene(g, t, P, pi, c);
   const end = S.cta.trim() ? t - ((S.dur || 20) - 2.4) : -1; if (end > 0) piEnd(g, end, c);
