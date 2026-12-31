@@ -8,8 +8,7 @@ function wav16k() {
 const el=id=>document.getElementById(id)
 let english=new URLSearchParams(window.__motionQuery??location.search).get('lang')==='en',busy=false
 const tr=(ar,en)=>english?en:ar
-const arabNames='ميكروفون موجة نص خطّ-زمني هاتف تنزيل قلب عملة شجرة فانوس هدية تقويم محفظة رسم-بياني ميزان صاروخ كأس رمز'.split(' ')
-const names=Object.fromEntries(objects.map((o,i)=>[o,arabNames[i]]))
+const names={'microphone':'ميكروفون','waveform':'موجة صوت','text-card':'بطاقة نص','timeline':'خط زمني','phone':'هاتف','download':'تنزيل','laptop':'حاسوب','chat':'محادثة','notification':'إشعار','folder':'مجلد','checklist':'قائمة مهام','chart':'رسم بياني','button':'زر','comment':'تعليق','coin':'عملة','clock':'ساعة','heart':'قلب','book':'كتاب','bulb':'مصباح','rocket':'صاروخ','map':'خريطة','calendar':'تقويم','gift':'هدية','key':'مفتاح','door':'باب','tree':'شجرة','mosque':'مسجد','lantern':'فانوس','scales':'ميزان','trophy':'كأس','wallet':'محفظة','shield':'درع','mail':'رسالة','globe':'كرة أرضية','fallback':'نص وأيقونة'}
 ;[[themes,'جرافيت كريمي حبر رمل'],[layouts,'وسط أعلى أسفل'],[transitions,'انزلاق ارتفاع دوران تقريب ميل هبوط موجات سطور مسارات شاشة تحميل تأكيد'],[actions,'نبض تأرجح ارتداد تسجيل تفريغ تصفح تشغيل تنزيل']].forEach(([a,s])=>a.forEach((x,i)=>names[x]=s.split(' ')[i]))
 function status(msg){el('status').textContent=msg}
 function rows(){
@@ -90,6 +89,7 @@ async function record(){
  if(!chunks.length)throw Error(tr('تعذر التصدير','No video data'))
  blob=new Blob(chunks,{type})
  }
+ if(window.motionHost){window.motionHost.save(blob,'motion.'+(type.includes('mp4')?'mp4':'webm'));status(tr('تم التصدير','Export complete'));return}
  const a=el('result')
  if(a.href)URL.revokeObjectURL(a.href)
  a.href=URL.createObjectURL(blob);a.download='motion.'+(type.includes('mp4')?'mp4':'webm')
@@ -122,3 +122,38 @@ addEventListener('message',e=>{
  if(e.data?.type==='motion-stop'&&!busy)stop()
  if(e.data?.type==='motion-lang'&&plan){english=e.data.lang==='en';language()}
 })
+
+// Used by bridge.js when Motion runs inside Talk to cartoon.
+let analysed=false
+window.motionAPI={
+ get plan(){return plan},get duration(){return duration},get time(){return cursor/30},get playing(){return playing},
+ get analysed(){return analysed},get hasVoice(){return !!voice},
+ async load(file){
+  stop();audioContext??=new AudioContext()
+  const buffer=await audioContext.decodeAudioData(await file.arrayBuffer())
+  voice=buffer;analysed=false;track=null
+  setPlan([{end:buffer.duration,ar:english?'Your audio is ready':'صوتك جاهز',object:'microphone',action:'record'}]);paint(0)
+  return buffer.duration
+ },
+ async analyse(){
+  requireVoice();stop();lock(true)
+  try{apply(await askAI(wav16k(),planPrompt(voice.duration),PLAN_SCHEMA));analysed=true}finally{lock(false)}
+ },
+ update(i,key,value){
+  const edit={...plan[i],[key]:value}
+  if(key==='ar'){edit.wt=[];edit.key=0}
+  setPlan(plan.map((p,j)=>i===j?edit:p))
+ },
+ theme(id){const at=cursor;setPlan(plan.map(p=>({...p,theme:id})));paint(at)},
+ options(kind,lang){
+  const all=kind==='object'?objects:transitions
+  return all.map(x=>[x,lang==='en'?x.replace(/-/g,' '):names[x]||x.replace(/-/g,' ')])
+ },
+ language(lang){english=lang==='en'},
+ seek(t){stop();paint(Math.round(t*30))},
+ toggle(){play()},pause(){stop()},
+ async export(){
+  if(!el('format').options.length)throw Error(tr('استخدم كروم للتصدير','Use Chrome for export'))
+  const f=el('format');f.selectedIndex=0;await record()
+ }
+}
