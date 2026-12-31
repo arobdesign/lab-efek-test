@@ -1,192 +1,121 @@
-// Motion is a style inside Talk to cartoon: same upload, analyse button, preview, scene list and export.
-// The drawing engine runs in a frame laid over the preview; this file only drives it. Runs in the Talk to cartoon document.
+// Motion slides inside the cartoon video. The analyse step marks some sentences as motion slides; those frames are
+// drawn by the Motion engine (a hidden frame) into the same canvas, so preview and export are one video.
+// Runs in the Talk to cartoon document.
 ;(()=>{
  const $=s=>document.querySelector(s)
- const inputs=$('.wd-inputs'),stage=$('.wd-preview-well .stage'),scenes=$('.wd-scenes'),exp=$('#exp'),ai=$('#ai')
- if(!inputs||!stage||!scenes||!exp||!ai||$('#motionSeg'))return
+ const segs=$('#segs'),card=$('#ai')?.closest('.card')
+ if(!segs||!card||window.__slide)return
  const make=(tag,attrs={},...kids)=>{const e=Object.assign(document.createElement(tag),attrs);e.append(...kids);return e}
- let lang='ar',on=false,api=null,loading=null,file=null,motionFile=null,cartoonFile=null,busy=false,raf=0
- const tr=(ar,en)=>lang==='en'?en:ar
+ const lang=()=>$('#wdLang')?.value==='en'?'en':'ar'
+ const tr=(ar,en)=>lang()==='en'?en:ar
+ const names=window.__slideNames
+ const palettes={grafit:['جرافيت','Graphite','#C6FF3D'],krem:['كريمي','Cream','#FF5A1F'],tinta:['حبر','Ink','#4D5BFF'],pasir:['رمل','Sand','#E8C27A']}
+ let theme='grafit',engine=null,loading=null,key='',shots=[]
 
- document.head.append(make('style',{textContent:`
- #motionSeg{display:flex;gap:4px;padding:4px;border:1px solid var(--ln);background:var(--pn);border-radius:999px;margin:0 0 12px}
- #motionSeg button{flex:1;border:0;border-radius:999px;background:transparent;color:var(--mu);padding:9px 6px;font:700 13px inherit;cursor:pointer}
- #motionSeg button[aria-pressed=true]{background:var(--ac);color:#002b3d}
- #motionFrame{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:inherit;pointer-events:none}
- .wd-preview-well .stage{position:relative}
- body:not(.motion-on) .motion-only{display:none!important}
- #motionAI{display:flex;justify-content:center;align-items:center}
- .motion-on #out{visibility:hidden}
- .motion-on #exp,.motion-on #ai,.motion-on #split,.motion-on #aiNote,.motion-on #kota,.motion-on #hc,.motion-on #capset,.motion-on #aierr,.motion-on #aibar,
- .motion-on #play,.motion-on #seek,.motion-on #tm,.motion-on #finfo,.motion-on #finfo~div,.motion-on #segs,.motion-on .wd-track,.motion-on .wd-timeline{display:none!important}
- #motionAI{width:100%;min-height:54px;font-size:17px;font-weight:700}
- #motionPalette{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
- #motionPalette button{border:1px solid var(--ln);background:var(--pn);color:var(--tx);border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
- #motionPalette button[aria-pressed=true]{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
- #motionStatus{margin-top:10px;font-size:13px;color:var(--mu);min-height:18px}
- #motionSeek{flex:1;min-width:0}
- .mrow{border:1px solid var(--ln);border-radius:14px;padding:10px;margin-bottom:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
- .mrow>button,.mrow>.wide{grid-column:1/-1}
- .mrow label{display:grid;gap:2px;font-size:12px;color:var(--mu);min-width:0}
- .mrow :is(input,select){width:100%;min-width:0;box-sizing:border-box;background:var(--pn);color:var(--tx);border:1px solid var(--ln);border-radius:8px;padding:6px;font:inherit;font-size:13px}
- .mrow>button{justify-self:start;background:none;border:0;color:var(--ac);cursor:pointer;font:inherit;padding:0}
- `}))
+ // What the AI is told and what it may answer.
+ window.__slideSchema=schema=>{
+  const p=schema.properties.segments.items.properties
+  p.slide={type:'STRING'} // no enum: keeps the answer schema small; unknown values count as none
+  p.label={type:'STRING'}
+ }
+ window.__slideHint=`
+MOTION SLIDES: the finished video mixes the character's scenes with full-screen motion-graphic slides (big animated words and one object, no character). For every segment also set slide. Choose a slide object when the sentence is mainly about a thing, a number, a list, a tool, an idea or a conclusion: ${Object.keys(names).join(', ')}, or fallback (words and icon, for abstract ideas). Use none when the sentence is about people, what someone does or feels, a story, prayer or the Quran. The first segment is always none. Aim for a third to a half of the segments as slides when the words allow it, never more than two slides in a row. label: a very short title for the slide in the spoken language, or an empty string. Invent no facts.`
 
- const cartoonBtn=make('button',{type:'button',id:'styleCartoon'}),motionBtn=make('button',{type:'button',id:'motionChoice'})
- const seg=make('div',{id:'motionSeg'},cartoonBtn,motionBtn)
- $('.wd-input-title').after(seg)
- const info=make('div',{className:'mu motion-only',id:'motionInfo'});$('#drop').after(info)
- const aiBtn=make('button',{type:'button',className:'btn pri motion-only',id:'motionAI'})
- const colourTitle=make('div',{className:'mu motion-only',style:'margin-top:14px'}),palette=make('div',{className:'motion-only',id:'motionPalette'})
- const status=make('div',{className:'motion-only',id:'motionStatus'})
- ai.closest('.card').append(aiBtn,colourTitle,palette,status)
- const playBtn=make('button',{type:'button',className:'btn motion-only',id:'motionPlay',textContent:'▶'})
- const seek=make('input',{type:'range',className:'motion-only',id:'motionSeek',min:0,max:1000,value:0})
- const time=make('span',{className:'mu motion-only',id:'motionTime',dir:'ltr'})
- $('#play').parentNode.append(playBtn,seek,time)
- const list=make('div',{className:'motion-only',id:'motionRows'});scenes.append(list)
- const save=make('button',{type:'button',className:exp.className+' motion-only',id:'motionExp'});exp.after(save)
- const palettes={grafit:['جرافيت','Graphite'],krem:['كريمي','Cream'],tinta:['حبر','Ink'],pasir:['رمل','Sand']}
+ const isSlide=s=>s&&!s.quran&&s.slide&&s.slide!=='none'&&(s.slide==='fallback'||s.slide in names)
 
- function engine(){
-  if(loading)return loading
-  loading=(async()=>{
-   const frame=make('iframe',{id:'motionFrame',className:'motion-only',title:'Motion',allow:'autoplay'})
-   const query='<script>window.__motionQuery="?embedded=1&lang='+lang+'"<\/script><style>body{display:block!important;padding:0!important;min-height:0!important;height:100dvh;overflow:hidden}main{position:static!important;width:100%!important;height:100%}main canvas{width:100%;height:100%;border:0!important;border-radius:0!important}footer,section{display:none!important}</style>'
-   const html=(await window.__motionHTML()).replace('</style>\n<main>',()=>'</style>'+query+'\n<main>')
+ function load(){
+  return loading??=(async()=>{
+   const frame=make('iframe',{title:'Motion',tabIndex:-1})
+   frame.setAttribute('aria-hidden','true')
+   frame.style.cssText='position:fixed;left:-10000px;top:0;width:360px;height:640px;border:0;visibility:hidden'
+   const html=await window.__motionHTML()
    const loaded=new Promise(ok=>frame.onload=ok)
-   frame.srcdoc=html;stage.append(frame);await loaded
-   const w=frame.contentWindow
-   await w.ready
-   w.motionHost={save:saveFile}
-   api=w.motionAPI
-   new w.MutationObserver(()=>status.textContent=w.document.getElementById('status').textContent).observe(w.document.getElementById('status'),{childList:true,characterData:true,subtree:true})
-   return api
-  })().catch(e=>{loading=null;$('#motionFrame')?.remove();status.textContent=String(e?.message||e);throw e})
-  return loading
+   frame.srcdoc=html;document.body.append(frame);await loaded
+   await frame.contentWindow.ready
+   engine=frame.contentWindow;key=''
+   redraw()
+  })().catch(e=>{loading=null;console.warn('motion slides',e)})
  }
- // Downloads go through the studio page, the same way the cartoon export does (Canvas blocks them here).
- function saveFile(blob,name){
-  if(parent!==window)parent.postMessage({type:'fx-save',data:blob,filename:name},'*')
-  else make('a',{href:URL.createObjectURL(blob),download:name}).click()
+ const wanted=()=>(window.WADH?.SEGS||[]).some(isSlide)
+ window.__slideReady=async()=>{if(wanted())await load()}
+ const redraw=()=>{const s=$('#seek');if(s&&window.WADH?.SEGS.length&&$('#play').textContent==='▶')s.dispatchEvent(new Event('input'))}
+
+ // One plan covering the whole clip, so the engine shares the clip's clock. Only slide entries are ever drawn.
+ function plan(list){
+  const next=list.map(s=>[s.start,s.end,s.slide,s.ar,s.label,s.quran]).join('|')+theme
+  if(next===key)return
+  const out=[];shots=[]
+  for(const s of list){
+   const slide=isSlide(s)?s.slide:null,prev=shots.at(-1)
+   const ar=String(s.ar||s.en||'…').trim().replace(/\s+/g,' ').slice(0,180)||'…'
+   // Neighbouring pieces of one sentence with the same object stay on one slide.
+   if(slide&&prev?.slide===slide&&(out.at(-1).ar+' '+ar).length<=60){prev.end=out.at(-1).end=s.end;out.at(-1).ar+=' '+ar;out.at(-1).key=out.at(-1).ar.split(' ').length-1;continue}
+   if(s.end-(out.at(-1)?.end??0)<1/30)continue
+   const n=out.length
+   shots.push({start:prev?.end??0,end:s.end,slide})
+   out.push({end:s.end,ar,key:ar.split(' ').length-1,object:slide||'fallback',label:s.label||'',theme,
+    action:['pulse','swing','bounce'][n%3],transition:['zoom','slide','lift','tilt','drop','spin'][n%6]})
+  }
+  if(!out.length)return
+  engine.setPlan(out);key=next
  }
 
- function refresh(){
-  const ready=!!api&&!busy
-  aiBtn.disabled=!ready||!api.hasVoice
-  save.disabled=!ready||!api.analysed
-  playBtn.disabled=seek.disabled=!ready
-  cartoonBtn.disabled=motionBtn.disabled=busy
-  list.inert=palette.inert=busy
+ // Called for every frame. True = this moment is a slide and it is already drawn.
+ window.__slide=(list,t,ctx)=>{
+  if(!list.length||!list.some(isSlide))return false
+  if(!engine){load();return false}
+  plan(list)
+  const shot=shots.find(s=>t<s.end)||shots.at(-1)
+  if(!shot?.slide)return false
+  engine.render(t)
+  const c=ctx.canvas,w=c.width,h=c.height
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.filter='none';ctx.shadowColor='transparent'
+  ctx.drawImage(engine.document.querySelector('canvas'),0,0,w,h)
+  // slanted panel over the cuts, so slide and scene join
+  const panel=(x0,x1)=>{const k=w/1080;ctx.fillStyle=palettes[theme][2];ctx.beginPath();ctx.moveTo(x0*k,0);ctx.lineTo(x1*k,0);ctx.lineTo((x1-380)*k,h);ctx.lineTo((x0-380)*k,h);ctx.fill()}
+  const i=shots.indexOf(shot),since=t-shot.start,left=shot.end-t
+  if(i>0&&since<.3)panel((1-(1-since/.3)**3)*1500,1500)
+  if(shots[i+1]&&left<.16)panel(0,(1-left/.16)**2*1500)
+  ctx.restore()
+  return true
  }
- function select(value,pairs,change){
-  const s=make('select',{dir:'auto'})
-  for(const [v,name] of pairs)s.add(new Option(name,v))
-  s.value=value;s.onchange=()=>change(s.value);return s
- }
- function run(fn){try{status.textContent='';fn()}catch(e){status.textContent=String(e?.message||e)}render()}
- function render(){
-  list.replaceChildren()
-  if(!api||!api.analysed){list.append(make('div',{className:'mu',textContent:tr('ارفع مقطعاً ثم اضغط «حلّل بالذكاء» لتظهر المشاهد','Upload a clip, then press Analyse to see the scenes')}));return refresh()}
-  const plan=api.plan
-  plan.forEach((s,i)=>{
-   const jump=make('button',{type:'button',dir:'ltr',textContent:'▶ '+s.start.toFixed(1)+' – '+s.end.toFixed(1),onclick:()=>{api.seek(s.start+.3*(s.end-s.start));tick()}})
-   const field=(ar,en,control,wide)=>make('label',{className:wide?'wide':''},tr(ar,en),control)
-   const set=(key,value)=>run(()=>{api.update(i,key,value);api.seek(s.start+.7*(s.end-s.start))})
-   const text=(key,value)=>make('input',{dir:'auto',value:value||'',onchange:e=>set(key,e.target.value)})
-   list.append(make('div',{className:'mrow'},jump,
-    field('النص','Text',text('ar',s.ar),true),
-    field('العنصر','Object',select(s.object,api.options('object',lang),v=>set('object',v))),
-    field('الانتقال','Transition',select(s.transition,api.options('transition',lang),v=>set('transition',v))),
-    field('كلمة بارزة','Focus word',select(s.key,s.ar.split(' ').map((w,n)=>[n,w]),v=>set('key',+v))),
-    field('العنوان','Label',text('label',s.label))))
-  })
-  for(const b of palette.children)b.setAttribute('aria-pressed',plan.every(s=>s.theme===b.dataset.theme))
-  refresh()
- }
+
+ // Controls: slide colour for the video, and on every scene a choice between cartoon and a slide.
+ document.head.append(make('style',{textContent:`
+ #slideColours{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+ #slideColours button{border:1px solid var(--ln);background:var(--pn);color:var(--tx);border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+ #slideColours button[aria-pressed=true]{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
+ .seg select.slide-pick{width:100%;margin-top:6px}
+ `}))
+ const title=make('div',{className:'mu',style:'margin-top:14px'}),colours=make('div',{id:'slideColours'})
+ card.append(title,colours)
  for(const id of Object.keys(palettes)){
   const b=make('button',{type:'button'});b.dataset.theme=id
-  b.onclick=async()=>{await engine();run(()=>api.theme(id))}
-  palette.append(b)
+  b.onclick=()=>{theme=id;labels();redraw()}
+  colours.append(b)
  }
  function labels(){
-  lang=$('#wdLang')?.value==='en'?'en':'ar'
-  cartoonBtn.textContent=tr('🎨 كرتون','🎨 Cartoon');motionBtn.textContent=tr('✨ موشن','✨ Motion')
-  aiBtn.textContent=tr('✨ حلّل بالذكاء','✨ Analyse with AI')
-  colourTitle.textContent=tr('الألوان','Colours')
-  save.textContent=tr('تصدير الفيديو','Export video')
-  for(const b of palette.children)b.textContent=palettes[b.dataset.theme][lang==='en'?1:0]
-  if(!motionFile)info.textContent=''
-  cartoonBtn.setAttribute('aria-pressed',!on);motionBtn.setAttribute('aria-pressed',on)
-  if(api){api.language(lang);render()}
+  title.textContent=tr('ألوان شرائح الموشن','Motion slide colours')
+  for(const b of colours.children){b.textContent=palettes[b.dataset.theme][lang()==='en'?1:0];b.setAttribute('aria-pressed',b.dataset.theme===theme)}
  }
-
- function tick(){
-  if(!api)return
-  seek.value=Math.round(api.time/api.duration*1000)||0
-  time.textContent=api.time.toFixed(1)+' / '+api.duration.toFixed(1)
-  playBtn.textContent=api.playing?'❚❚':'▶'
- }
- function loop(){if(!on)return;tick();raf=requestAnimationFrame(loop)}
- playBtn.onclick=()=>api&&api.toggle()
- seek.oninput=()=>api&&api.seek(seek.value/1000*api.duration)
-
- async function give(f){
-  if(!api||f===motionFile)return
-  info.textContent=tr('جارٍ قراءة الصوت…','Reading the audio…')
-  try{const seconds=await api.load(f);motionFile=f;info.textContent=f.name+' · '+seconds.toFixed(1)+'s'}
-  catch(e){motionFile=null;info.textContent=tr('تعذر قراءة الصوت من هذا الملف','Could not read audio from this file')}
-  render()
- }
- async function show(motion){
-  if(busy||motion===on)return
-  on=motion
-  document.body.classList.toggle('motion-on',on)
-  labels()
-  if(on){
-   window.WADH?.stop()
-   try{await engine()}catch{return}
-   if(file)await give(file)
-   render();cancelAnimationFrame(raf);loop()
-  }else{
-   api?.pause();cancelAnimationFrame(raf)
-   if(file&&file!==cartoonFile){cartoonFile=file;window.WADH?.loadFile(file)}
+ function decorate(){
+  for(const row of segs.querySelectorAll('.seg')){
+   if(row.querySelector('.slide-pick'))continue
+   const s=window.WADH.SEGS[+row.dataset.i];if(!s)continue
+   const pick=make('select',{className:'slide-pick'})
+   pick.setAttribute('aria-label',tr('شريحة موشن','Motion slide'))
+   pick.add(new Option(tr('🎨 مشهد كرتون','🎨 Cartoon scene'),'none'))
+   for(const [id,ar] of [...Object.entries(names),['fallback','نص وأيقونة']])
+    pick.add(new Option('✨ '+tr('موشن: '+ar,'Motion: '+(id==='fallback'?'words and icon':id.replace(/-/g,' '))),id))
+   pick.value=isSlide(s)?s.slide:'none'
+   pick.onclick=e=>e.stopPropagation()
+   pick.onchange=async()=>{s.slide=pick.value;if(s.slide!=='none'){s.quran=false;await load()}window.WADH.seek(s.start+.7*(s.end-s.start))}
+   row.lastElementChild.append(pick)
   }
+  if(wanted())load()
  }
- cartoonBtn.onclick=()=>show(false);motionBtn.onclick=()=>show(true)
-
- // One upload for both styles. In Motion the file goes to the Motion engine, not to the cartoon.
- const take=(e,f)=>{
-  if(!f)return
-  file=f
-  if(!on){cartoonFile=f;return}
-  e.preventDefault();e.stopImmediatePropagation()
-  if(busy)return
-  engine().then(()=>give(f))
- }
- addEventListener('change',e=>{if(e.target.id==='file'){take(e,e.target.files[0]);if(on)e.target.value=''}},true)
- addEventListener('drop',e=>{if(e.target.closest?.('#drop'))take(e,e.dataTransfer?.files[0])},true)
-
- async function work(fn){
-  busy=true;refresh()
-  try{await fn()}catch(e){status.textContent=String(e?.message||e)}
-  busy=false;render()
- }
- aiBtn.onclick=()=>work(async()=>{status.textContent=tr('جارٍ التحليل…','Analysing…');await api.analyse();status.textContent=tr('جاهز ✓','Ready ✓')})
- save.onclick=()=>work(async()=>{await api.export()})
-
- // The engine asks for the AI through this page; pass it on to the studio and bring the answer back.
- const pending=new Set()
- addEventListener('message',e=>{
-  const d=e.data,frame=$('#motionFrame')
-  if(e.source===parent){
-   if(d?.type==='fx-lang')setTimeout(labels)
-   if(d?.type==='tpl-view'&&d.on)show(false)
-   if(d?.type==='fx-asr-res'&&pending.delete(d.id))frame?.contentWindow.postMessage(d,'*')
-  }else if(frame&&e.source===frame.contentWindow&&d?.type==='fx-asr'&&typeof d.id==='string'&&d.id.startsWith('motion-')){
-   pending.add(d.id);parent.postMessage(d,'*')
-  }
- })
+ new MutationObserver(decorate).observe(segs,{childList:true})
+ addEventListener('message',e=>{if(e.data?.type==='fx-lang')setTimeout(labels)})
  $('#wdLang')?.addEventListener('change',()=>setTimeout(labels))
- labels()
+ labels();decorate()
 })()
