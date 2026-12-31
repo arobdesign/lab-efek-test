@@ -1,0 +1,8 @@
+[
+ {"start":0,"end":1.6,"ar":"ارفع صوتك","wt":[0,0.53],"key":1,"object":"microphone","action":"record","transition":"grille-to-wave"},
+ {"start":1.6,"end":3.1,"ar":"وسوالف","wt":[1.6],"key":0,"object":"waveform","action":"pulse","transition":"wave-to-lines"},
+ {"start":3.1,"end":4.7,"ar":"يحوّل كلماتك","wt":[3.1,3.73],"key":1,"object":"text-card","action":"transcribe","transition":"lines-to-tracks"},
+ {"start":4.7,"end":6.5,"ar":"مشهدًا بعد مشهد","wt":[4.7,5.21,5.62],"key":2,"object":"timeline","action":"scrub","transition":"clip-to-screen"},
+ {"start":6.5,"end":8.4,"ar":"إلى فيديو متحرّك","wt":[6.5,6.88,7.48],"key":2,"object":"phone","action":"play","transition":"screen-to-button"},
+ {"start":8.4,"end":10,"ar":"جاهز للتحميل","wt":[8.4,8.96],"key":1,"object":"download","action":"download","transition":"check"}
+]
